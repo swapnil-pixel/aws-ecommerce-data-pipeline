@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ecommerce pipeline architecture</title>
-<meta name="claude:search" content="An AWS reference architecture diagram for a daily e-commerce data pipeline. It shows an S3 data lake in raw, processed and curated layers, AWS Glue PySpark jobs, Apache Iceberg tables in the Glue Data Catalog, Amazon Athena, and Apache Airflow in Docker on an EC2 instance. Numbered steps explain a daily run, and short notes explain the design choices. Similar to an AWS solution architecture diagram.">
+<meta name="claude:search" content="An AWS reference architecture diagram for a daily e-commerce data pipeline with CI/CD. GitHub Actions deploys code to S3, Glue and Lambda; an EventBridge-scheduled Lambda lands raw files and a manifest in S3; Airflow on EC2 waits for the manifest with an S3 sensor, then runs two Glue PySpark jobs into Apache Iceberg tables and Athena quality checks. Numbered steps and design notes; similar to an AWS solution architecture diagram.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Caslon+Text:wght@400&display=swap" rel="stylesheet">
 <style>
@@ -20,7 +20,7 @@ h2{font:600 22px/1.2 Inter,sans-serif;margin:0 0 18px}
 .lead{font-size:17px;max-width:68ch;color:var(--muted);margin:0}
 figure{margin:28px 0 0}
 .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
-svg.arch{display:block;width:100%;min-width:920px;height:auto;color:var(--ink)}
+svg.arch{display:block;width:100%;min-width:1100px;height:auto;color:var(--ink)}
 figcaption{font-size:14px;color:var(--muted);margin-top:10px}
 .key{display:inline-block;width:28px;height:0;vertical-align:middle;margin:0 6px 0 2px;border-top:2px solid var(--muted)}
 .key.o{border-top:2px dashed #e7157b}
@@ -41,202 +41,176 @@ li span{color:var(--muted);font-size:15px}
 .why div{border-top:1px solid var(--line);padding:14px 0 18px}
 .why b{display:block;color:var(--teal);margin-bottom:4px}
 .why p{margin:0;font-size:15px;color:var(--muted)}
+.dep{stroke:#7d878f;stroke-width:1.5;stroke-dasharray:3 4;fill:none}
+.key.d{border-top:2px dotted var(--muted)}
+.badge{fill:#e7157b}.badget{font:700 12px Inter,sans-serif;fill:#fff}.bA{fill:var(--teal)}
 </style>
 </head>
 <body>
 <section class="band"><div class="wrap">
-<h1>One Airflow DAG turns each day's raw orders into Iceberg tables</h1>
-<p class="lead">Reference architecture for the e-commerce data pipeline: an S3 data lake in three layers, AWS Glue PySpark jobs, Apache Iceberg tables in the Glue Data Catalog, Amazon Athena for SQL, and Apache Airflow in Docker on EC2, all in us-east-1.</p>
-
+<h1>Git deploys the code, a manifest starts the run, Airflow does the rest</h1>
+<p class="lead">Reference architecture for the e-commerce data pipeline, all in us-east-1: GitHub Actions deploys through S3; an EventBridge-scheduled Lambda plays the source system; Airflow on EC2 waits for its manifest, runs two Glue PySpark jobs into Apache Iceberg tables and checks them with Athena.</p>
 <figure>
 <div class="scroll">
-<svg class="arch" viewBox="0 0 1280 600" role="img" aria-label="AWS architecture: Airflow on EC2 orchestrates Glue jobs that move data from S3 raw to processed to curated Iceberg tables, queried by Athena">
-<defs>
-<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d878f"/></marker>
-<marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e7157b"/></marker>
-</defs>
-
-<!-- AWS Cloud and region -->
-<rect x="170" y="14" width="940" height="572" rx="10" fill="none" stroke="currentColor" stroke-width="1.4"/>
-<text class="t" x="188" y="38">AWS Cloud</text>
-<rect x="186" y="48" width="908" height="528" rx="8" fill="none" stroke="#7d878f" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text class="s" x="200" y="68">Region us-east-1 (N. Virginia)</text>
-
-<!-- Data engineer (outside) -->
-<g>
-<circle cx="83" cy="138" r="12" fill="none" stroke="currentColor" stroke-width="1.8"/>
-<path d="M60 178c0-14 10-22 23-22s23 8 23 22" fill="none" stroke="currentColor" stroke-width="1.8"/>
-<text class="t" x="83" y="204" text-anchor="middle">Data engineer</text>
-<text class="s" x="83" y="221" text-anchor="middle">Airflow UI, Athena,</text>
-<text class="s" x="83" y="236" text-anchor="middle">CloudShell</text>
-</g>
-<path class="flow" d="M118 172H222" marker-end="url(#ar)"/>
-
-<!-- Source system (outside) -->
-<rect class="box" x="16" y="320" width="136" height="96" rx="8" stroke-dasharray="4 3"/>
-<text class="t" x="84" y="352" text-anchor="middle">Order system</text>
-<text class="s" x="84" y="372" text-anchor="middle">daily export</text>
-<text class="s" x="84" y="390" text-anchor="middle">(simulated by the</text>
-<text class="s" x="84" y="406" text-anchor="middle">Python generator)</text>
-<path class="flow" d="M152 368H206" marker-end="url(#ar)"/>
-
-<!-- VPC with EC2 + Airflow -->
-<rect x="206" y="82" width="434" height="190" rx="8" fill="none" stroke="#8c4fff" stroke-width="1.3"/>
-<text class="s" x="220" y="102">VPC, public subnet</text>
-<text class="s" x="626" y="102" text-anchor="end" style="fill:#dd344c">Security group: TCP 8080 from My IP only</text>
-<rect x="222" y="114" width="402" height="144" rx="8" fill="var(--panel)" stroke="#ed7100" stroke-width="1.4"/>
-<g transform="translate(234 124)"><rect width="36" height="36" rx="6" fill="#ed7100"/><rect x="11" y="11" width="14" height="14" fill="none" stroke="#fff" stroke-width="2"/><path d="M14 6v5M18 6v5M22 6v5M14 25v5M18 25v5M22 25v5M6 14h5M6 22h5M25 14h5M25 22h5" stroke="#fff" stroke-width="1.6"/></g>
-<text class="t" x="280" y="139">EC2 t3.large, Amazon Linux 2023</text>
-<text class="s" x="280" y="156">Docker Compose, role ecom-airflow-ec2-role</text>
-<g>
-<rect class="box" x="236" y="174" width="120" height="70" rx="6"/>
-<g transform="translate(246 184)"><rect width="20" height="20" rx="4" fill="#e7157b"/><path d="M10 10V3a3.5 3.5 0 0 1 3.5 3.5zM10 10h7a3.5 3.5 0 0 1-3.5 3.5zM10 10v7a3.5 3.5 0 0 1-3.5-3.5zM10 10H3a3.5 3.5 0 0 1 3.5-3.5z" fill="#fff"/></g>
-<text class="g" x="272" y="199">Webserver</text>
-<text class="s" x="246" y="226">Airflow UI :8080</text>
-</g>
-<g>
-<rect class="box" x="364" y="174" width="120" height="70" rx="6"/>
-<g transform="translate(374 184)"><rect width="20" height="20" rx="4" fill="#e7157b"/><path d="M10 10V3a3.5 3.5 0 0 1 3.5 3.5zM10 10h7a3.5 3.5 0 0 1-3.5 3.5zM10 10v7a3.5 3.5 0 0 1-3.5-3.5zM10 10H3a3.5 3.5 0 0 1 3.5-3.5z" fill="#fff"/></g>
-<text class="g" x="400" y="199">Scheduler</text>
-<text class="s" x="374" y="226">LocalExecutor</text>
-</g>
-<g>
-<rect class="box" x="492" y="174" width="120" height="70" rx="6"/>
-<g transform="translate(502 184)"><rect width="20" height="20" rx="4" fill="#336791"/><ellipse cx="10" cy="6" rx="6" ry="2.5" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M4 6v8c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V6" fill="none" stroke="#fff" stroke-width="1.5"/></g>
-<text class="g" x="528" y="199">Postgres</text>
-<text class="s" x="502" y="226">Airflow metadata</text>
-</g>
-
-<!-- Security and operations -->
-<rect x="680" y="82" width="394" height="190" rx="8" fill="var(--panel)" stroke="#dd344c" stroke-width="1.3"/>
-<g transform="translate(694 92)"><rect width="36" height="36" rx="6" fill="#dd344c"/><path d="M18 7l9 4v6c0 6-4 9-9 11c-5-2-9-5-9-11v-6z" fill="none" stroke="#fff" stroke-width="2"/><path d="M14 18l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/></g>
-<text class="t" x="742" y="115">Security and operations</text>
-<text class="s" x="696" y="150">IAM role for Glue: our bucket and the Data Catalog only</text>
-<text class="s" x="696" y="170">IAM role for EC2: start ecom_* Glue jobs, Athena, S3</text>
-<text class="s" x="696" y="190">No access keys anywhere: every service uses a role</text>
-<text class="s" x="696" y="210">Session Manager login, SSH port 22 closed</text>
-<text class="s" x="696" y="230">CloudWatch Logs for every Glue run</text>
-<text class="s" x="696" y="250">S3 encryption on, public access blocked, $10 budget alert</text>
-
-<!-- Orchestration bus -->
-<path class="orc" d="M423 258V296"/>
-<text class="s" x="432" y="289" style="fill:#e7157b">Airflow DAG ecom_daily_pipeline, daily</text>
-<path class="orc" d="M274 296H1086"/>
-<path class="orc" d="M274 296V320" marker-end="url(#ap)"/>
-<path class="orc" d="M457 296V320" marker-end="url(#ap)"/>
-<path class="orc" d="M823 296V320" marker-end="url(#ap)"/>
-<path class="orc" d="M1086 296V504H1074" marker-end="url(#ap)"/>
-
-<!-- Data plane -->
-<g>
-<rect class="box" x="206" y="320" width="136" height="96" rx="8" style="stroke:#7aa116"/>
-<g transform="translate(256 330)"><rect width="36" height="36" rx="6" fill="#7aa116"/><ellipse cx="18" cy="11" rx="9" ry="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M9 11l3 15h12l3-15" fill="none" stroke="#fff" stroke-width="2"/></g>
-<text class="t" x="274" y="388" text-anchor="middle">S3 raw/</text>
-<text class="s" x="274" y="405" text-anchor="middle">JSON, CSV as sent</text>
-</g>
-<g>
-<rect class="box" x="389" y="320" width="136" height="96" rx="8" style="stroke:#8c4fff"/>
-<g transform="translate(439 330)"><rect width="36" height="36" rx="6" fill="#8c4fff"/><path d="M9 12h18M9 18h12M9 24h18" stroke="#fff" stroke-width="2"/><path d="M24 15l4 3l-4 3" fill="none" stroke="#fff" stroke-width="2"/></g>
-<text class="t" x="457" y="388" text-anchor="middle">Glue job 1</text>
-<text class="s" x="457" y="405" text-anchor="middle">validate, dedupe</text>
-</g>
-<g>
-<rect class="box" x="572" y="320" width="136" height="96" rx="8" style="stroke:#7aa116"/>
-<g transform="translate(622 330)"><rect width="36" height="36" rx="6" fill="#7aa116"/><ellipse cx="18" cy="11" rx="9" ry="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M9 11l3 15h12l3-15" fill="none" stroke="#fff" stroke-width="2"/></g>
-<text class="t" x="640" y="388" text-anchor="middle">S3 processed/</text>
-<text class="s" x="640" y="405" text-anchor="middle">Parquet by date</text>
-</g>
-<g>
-<rect class="box" x="755" y="320" width="136" height="96" rx="8" style="stroke:#8c4fff"/>
-<g transform="translate(805 330)"><rect width="36" height="36" rx="6" fill="#8c4fff"/><path d="M9 12h18M9 18h12M9 24h18" stroke="#fff" stroke-width="2"/><path d="M24 15l4 3l-4 3" fill="none" stroke="#fff" stroke-width="2"/></g>
-<text class="t" x="823" y="388" text-anchor="middle">Glue job 2</text>
-<text class="s" x="823" y="405" text-anchor="middle">MERGE, SCD Type 2</text>
-</g>
-<g>
-<rect x="938" y="320" width="136" height="96" rx="8" fill="var(--tint)" stroke="var(--teal)" stroke-width="2.2"/>
-<g transform="translate(988 330)"><rect width="36" height="36" rx="6" fill="#7aa116"/><ellipse cx="18" cy="11" rx="9" ry="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M9 11l3 15h12l3-15" fill="none" stroke="#fff" stroke-width="2"/></g>
-<text class="t" x="1006" y="388" text-anchor="middle">S3 curated/</text>
-<text class="s" x="1006" y="405" text-anchor="middle">Apache Iceberg</text>
-</g>
-<path class="flow" d="M342 368H389" marker-end="url(#ar)"/>
-<text class="s" x="365" y="360" text-anchor="middle">read</text>
-<path class="flow" d="M525 368H572" marker-end="url(#ar)"/>
-<text class="s" x="548" y="360" text-anchor="middle">write</text>
-<path class="flow" d="M708 368H755" marker-end="url(#ar)"/>
-<text class="s" x="731" y="360" text-anchor="middle">read</text>
-<path class="flow" d="M891 368H938" marker-end="url(#ar)"/>
-<text class="s" x="914" y="360" text-anchor="middle">MERGE</text>
-
-<!-- Catalog row -->
-<g>
-<rect class="box" x="206" y="456" width="136" height="96" rx="8" style="stroke:#8c4fff"/>
-<g transform="translate(256 466)"><rect width="36" height="36" rx="6" fill="#8c4fff"/><circle cx="18" cy="19" r="5" fill="none" stroke="#fff" stroke-width="2"/><path d="M13 16l-5-3M13 22l-5 3M23 16l5-3M23 22l5 3M18 14V8" stroke="#fff" stroke-width="1.8"/></g>
-<text class="t" x="274" y="524" text-anchor="middle">Glue crawler</text>
-<text class="s" x="274" y="541" text-anchor="middle">finds raw schema</text>
-</g>
-<g>
-<rect class="box" x="389" y="456" width="502" height="96" rx="8" style="stroke:#8c4fff"/>
-<g transform="translate(403 470)"><rect width="36" height="36" rx="6" fill="#8c4fff"/><rect x="9" y="10" width="18" height="16" fill="none" stroke="#fff" stroke-width="2"/><path d="M9 15.5h18M9 21h18M15 10v16" stroke="#fff" stroke-width="1.6"/></g>
-<text class="t" x="453" y="486">Glue Data Catalog</text>
-<text class="s" x="453" y="506">Databases ecom_raw, ecom_processed, ecom_curated</text>
-<text class="s" x="453" y="524">Schemas, partitions and pointers to Iceberg metadata</text>
-</g>
-<g>
-<rect class="box" x="938" y="456" width="136" height="96" rx="8" style="stroke:#8c4fff"/>
-<g transform="translate(988 466)"><rect width="36" height="36" rx="6" fill="#8c4fff"/><circle cx="16" cy="16" r="6.5" fill="none" stroke="#fff" stroke-width="2"/><path d="M21 21l6 6" stroke="#fff" stroke-width="2.4"/></g>
-<text class="t" x="1006" y="524" text-anchor="middle">Amazon Athena</text>
-<text class="s" x="1006" y="541" text-anchor="middle">SQL, quality checks</text>
-</g>
-<path class="flow" d="M274 416V456" marker-end="url(#ar)"/>
-<text class="s" x="282" y="441">crawl</text>
-<path class="flow" d="M342 504H389" marker-end="url(#ar)"/>
-<path class="flow" d="M640 416V456" marker-end="url(#ar)" stroke-dasharray="3 3"/>
-<text class="s" x="648" y="441">Athena DDL</text>
-<path class="flow" d="M823 416V456" marker-end="url(#ar)" stroke-dasharray="3 3"/>
-<text class="s" x="831" y="441">commit snapshot</text>
-<path class="flow" d="M891 504H938" marker-end="url(#ar)"/>
-<text class="s" x="914" y="496" text-anchor="middle">tables</text>
-<path class="flow" d="M1006 416V456" marker-end="url(#ar)"/>
-<text class="s" x="1014" y="441">query</text>
-
-<!-- Analysts (outside) -->
-<rect class="box" x="1128" y="470" width="136" height="96" rx="8" stroke-dasharray="4 3"/>
-<text class="t" x="1196" y="504" text-anchor="middle">Analysts, BI</text>
-<text class="s" x="1196" y="524" text-anchor="middle">dashboards and</text>
-<text class="s" x="1196" y="540" text-anchor="middle">reports via SQL</text>
-<path class="flow" d="M1074 532H1128" marker-end="url(#ar)"/>
-
-<!-- Step numbers -->
-<g><circle class="num" cx="274" cy="308" r="9"/><text class="numt" x="274" y="312" text-anchor="middle">1</text></g>
-<g><circle class="num" cx="457" cy="308" r="9"/><text class="numt" x="457" y="312" text-anchor="middle">2</text></g>
-<g><circle class="num" cx="823" cy="308" r="9"/><text class="numt" x="823" y="312" text-anchor="middle">3</text></g>
-<g><circle class="num" cx="1086" cy="420" r="9"/><text class="numt" x="1086" y="424" text-anchor="middle">4</text></g>
-</svg>
+<svg class="arch" viewBox="0 0 1560 700" role="img" aria-label="AWS architecture with CI/CD: GitHub Actions deploys code to S3; EventBridge runs a Lambda that lands raw files and a manifest; Airflow on EC2 waits for the manifest, runs two Glue jobs into Iceberg, and checks the result in Athena"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d878f"/></marker><marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e7157b"/></marker></defs><rect x="220" y="14" width="1180" height="672" rx="10" fill="none" stroke="currentColor" stroke-width="1.4"/>
+<text class="t" x="238" y="38">AWS Cloud</text>
+<rect x="236" y="48" width="1148" height="626" rx="8" fill="none" stroke="#7d878f" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text class="s" x="250" y="68">Region us-east-1 (N. Virginia)</text>
+<circle cx="106" cy="76" r="12" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M83 116c0-14 10-22 23-22s23 8 23 22" fill="none" stroke="currentColor" stroke-width="1.8"/>
+<text class="t" x="106" y="140" text-anchor="middle">Developer</text>
+<path class="flow" d="M106 148V194" marker-end="url(#ar)"/>
+<text class="s" x="114" y="176" text-anchor="start">git push</text>
+<rect class="box" x="16" y="196" width="180" height="176" rx="8" style="stroke:#24292f"/>
+<g transform="translate(28 208)"><rect width="36" height="36" rx="6" fill="#24292f"/><circle cx="18" cy="18" r="9" fill="none" stroke="#fff" stroke-width="2"/><path d="M14 27v-4c0-2 1-3 2-3.5c-3-.5-5-2-5-5c0-1.5.5-2.5 1.5-3.5c0-1 0-2 .5-3c1 0 2 .5 3 1.3a9 9 0 0 1 4 0c1-.8 2-1.3 3-1.3c.5 1 .5 2 .5 3c1 1 1.5 2 1.5 3.5c0 3-2 4.5-5 5c1 .5 2 1.5 2 3.5v4" fill="#24292f" stroke="#fff" stroke-width="1.4"/></g>
+<text class="t" x="74" y="224">GitHub repo</text><text class="s" x="74" y="240">code, SQL, IAM</text>
+<line x1="28" y1="258" x2="184" y2="258" stroke="var(--line)"/>
+<text class="t" x="28" y="280">GitHub Actions (CI/CD)</text>
+<text class="s" x="28" y="300" text-anchor="start">1. test every push</text>
+<text class="s" x="28" y="318" text-anchor="start">2. deploy to AWS</text>
+<text class="s" x="28" y="336" text-anchor="start">OIDC login: no keys</text>
+<rect class="box" x="256" y="82" width="176" height="200" rx="8" style="stroke:#7aa116"/>
+<g transform="translate(268 94)"><rect width="36" height="36" rx="6" fill="#7aa116"/><ellipse cx="18" cy="11" rx="9" ry="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M9 11l3 15h12l3-15" fill="none" stroke="#fff" stroke-width="2"/></g>
+<text class="t" x="312" y="108">S3 scripts/</text><text class="s" x="312" y="124">deploy artifacts</text>
+<text class="s" x="270" y="160" text-anchor="start">glue_jobs/  → Glue jobs</text>
+<text class="s" x="270" y="180" text-anchor="start">airflow/dags/  → EC2</text>
+<text class="s" x="270" y="200" text-anchor="start">lambda/  → Lambda code</text>
+<text class="s" x="270" y="220" text-anchor="start">+ Glue job settings</text>
+<text class="s" x="270" y="240" text-anchor="start">   updated from code</text>
+<path class="dep" d="M196 250H256" marker-end="url(#ar)"/>
+<circle class="bA" cx="226" cy="236" r="11"/><text class="badget" x="226" y="240" text-anchor="middle">A</text>
+<rect x="462" y="82" width="644" height="200" rx="8" fill="none" stroke="#8c4fff" stroke-width="1.3"/>
+<text class="s" x="476" y="102">VPC, public subnet</text>
+<text class="s" x="1092" y="102" text-anchor="end" style="fill:#dd344c">Security group: TCP 8080 from My IP only</text>
+<rect x="476" y="112" width="616" height="158" rx="8" fill="var(--panel)" stroke="#ed7100" stroke-width="1.4"/>
+<g transform="translate(488 122)"><rect width="36" height="36" rx="6" fill="#ed7100"/><rect x="11" y="11" width="14" height="14" fill="none" stroke="#fff" stroke-width="2"/><path d="M14 6v5M18 6v5M22 6v5M14 25v5M18 25v5M22 25v5M6 14h5M6 22h5M25 14h5M25 22h5" stroke="#fff" stroke-width="1.6"/></g>
+<text class="t" x="534" y="137">EC2 t3.large: Airflow 2.10 in Docker Compose</text>
+<text class="s" x="534" y="154">bootstraps itself from S3 at first boot; role ecom-airflow-ec2-role</text>
+<rect class="box" x="490" y="176" width="140" height="80" rx="6"/>
+<g transform="translate(500 186)"><rect width="20" height="20" rx="4" fill="#7aa116"/><path d="M5 8a5 5 0 0 1 9-2M15 12a5 5 0 0 1-9 2" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M14 3v3h-3M6 17v-3h3" fill="none" stroke="#fff" stroke-width="1.6"/></g>
+<text class="g" x="526" y="201">dag-sync</text>
+<text class="s" x="500" y="236" text-anchor="start">pulls DAGs from S3</text>
+<rect class="box" x="640" y="176" width="140" height="80" rx="6"/>
+<g transform="translate(650 186)"><rect width="20" height="20" rx="4" fill="#e7157b"/><path d="M10 10V3a3.5 3.5 0 0 1 3.5 3.5zM10 10h7a3.5 3.5 0 0 1-3.5 3.5zM10 10v7a3.5 3.5 0 0 1-3.5-3.5zM10 10H3a3.5 3.5 0 0 1 3.5-3.5z" fill="#fff"/></g>
+<text class="g" x="676" y="201">Webserver</text>
+<text class="s" x="650" y="236" text-anchor="start">Airflow UI :8080</text>
+<rect class="box" x="790" y="176" width="140" height="80" rx="6"/>
+<g transform="translate(800 186)"><rect width="20" height="20" rx="4" fill="#e7157b"/><path d="M10 10V3a3.5 3.5 0 0 1 3.5 3.5zM10 10h7a3.5 3.5 0 0 1-3.5 3.5zM10 10v7a3.5 3.5 0 0 1-3.5-3.5zM10 10H3a3.5 3.5 0 0 1 3.5-3.5z" fill="#fff"/></g>
+<text class="g" x="826" y="201">Scheduler</text>
+<text class="s" x="800" y="236" text-anchor="start">runs the DAG</text>
+<rect class="box" x="940" y="176" width="140" height="80" rx="6"/>
+<g transform="translate(950 186)"><rect width="20" height="20" rx="4" fill="#336791"/><ellipse cx="10" cy="6" rx="6" ry="2.5" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M4 6v8c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V6" fill="none" stroke="#fff" stroke-width="1.5"/></g>
+<text class="g" x="976" y="201">Postgres</text>
+<text class="s" x="950" y="236" text-anchor="start">Airflow metadata</text>
+<path class="dep" d="M432 216H476" marker-end="url(#ar)"/>
+<circle class="bA" cx="454" cy="202" r="11"/><text class="badget" x="454" y="206" text-anchor="middle">B</text>
+<rect x="1124" y="82" width="244" height="200" rx="8" fill="var(--panel)" stroke="#dd344c" stroke-width="1.3"/>
+<g transform="translate(1136 92)"><rect width="36" height="36" rx="6" fill="#dd344c"/><path d="M18 7l9 4v6c0 6-4 9-9 11c-5-2-9-5-9-11v-6z" fill="none" stroke="#fff" stroke-width="2"/><path d="M14 18l3 3l5-6" fill="none" stroke="#fff" stroke-width="2"/></g>
+<text class="t" x="1180" y="108">Security and operations</text><text class="s" x="1180" y="124">least privilege</text>
+<text class="s" x="1138" y="158" text-anchor="start">Roles for Glue, Lambda, EC2, CI/CD</text>
+<text class="s" x="1138" y="178" text-anchor="start">No access keys anywhere</text>
+<text class="s" x="1138" y="198" text-anchor="start">Session Manager, SSH closed</text>
+<text class="s" x="1138" y="218" text-anchor="start">CloudWatch Logs per Glue run</text>
+<text class="s" x="1138" y="238" text-anchor="start">S3 encrypted, public blocked</text>
+<text class="s" x="1138" y="258" text-anchor="start">$10 budget alert</text>
+<path class="orc" d="M860 256V316"/>
+<text class="s" x="870" y="306" style="fill:#e7157b">DAG ecom_daily_pipeline</text>
+<path class="orc" d="M611 316H1340"/>
+<path class="orc" d="M611 316V378" marker-end="url(#ap)"/>
+<path class="orc" d="M766 316V378" marker-end="url(#ap)"/>
+<path class="orc" d="M1066 316V378" marker-end="url(#ap)"/>
+<path class="orc" d="M1340 316V566H1298" marker-end="url(#ap)"/>
+<circle class="badge" cx="611" cy="347" r="11"/><text class="badget" x="611" y="351" text-anchor="middle">3</text>
+<text class="s" x="624" y="352" text-anchor="start" style="fill:#e7157b">S3 sensor waits</text>
+<text class="s" x="624" y="366" text-anchor="start" style="fill:#e7157b">for the manifest</text>
+<circle class="badge" cx="766" cy="347" r="11"/><text class="badget" x="766" y="351" text-anchor="middle">4</text>
+<circle class="badge" cx="1066" cy="347" r="11"/><text class="badget" x="1066" y="351" text-anchor="middle">5</text>
+<circle class="badge" cx="1340" cy="440" r="11"/><text class="badget" x="1340" y="444" text-anchor="middle">6</text>
+<text class="s" x="1334" y="306" text-anchor="end" style="fill:#e7157b">quality checks</text>
+<rect class="box" style="stroke:#e7157b" x="256" y="380" width="112" height="100" rx="8"/>
+<g transform="translate(294.0 390)"><rect width="36" height="36" rx="6" fill="#e7157b"/><circle cx="18" cy="18" r="9" fill="none" stroke="#fff" stroke-width="2"/><path d="M18 12v6l4 3" fill="none" stroke="#fff" stroke-width="2"/></g>
+<text class="t" x="312.0" y="444" text-anchor="middle">EventBridge</text>
+<text class="s" x="312.0" y="461" text-anchor="middle">schedule</text>
+<text class="s" x="312.0" y="476" text-anchor="middle">00:30 UTC daily</text>
+<rect class="box" style="stroke:#ed7100" x="396" y="380" width="122" height="100" rx="8"/>
+<g transform="translate(439.0 390)"><rect width="36" height="36" rx="6" fill="#ed7100"/><path d="M11 9h5l9 18h-4l-6-12l-5 12h-4z" fill="#fff"/></g>
+<text class="t" x="457.0" y="444" text-anchor="middle">Lambda</text>
+<text class="s" x="457.0" y="461" text-anchor="middle">source system</text>
+<text class="s" x="457.0" y="476" text-anchor="middle">nightly export</text>
+<rect class="box" style="stroke:#7aa116" x="546" y="380" width="130" height="100" rx="8"/>
+<g transform="translate(593.0 390)"><rect width="36" height="36" rx="6" fill="#7aa116"/><ellipse cx="18" cy="11" rx="9" ry="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M9 11l3 15h12l3-15" fill="none" stroke="#fff" stroke-width="2"/></g>
+<text class="t" x="611.0" y="444" text-anchor="middle">S3 raw/</text>
+<text class="s" x="611.0" y="461" text-anchor="middle">JSON, CSV as sent</text>
+<text class="s" x="611.0" y="476" text-anchor="middle">+ control/ manifest</text>
+<rect class="box" style="stroke:#8c4fff" x="706" y="380" width="120" height="100" rx="8"/>
+<g transform="translate(748.0 390)"><rect width="36" height="36" rx="6" fill="#8c4fff"/><path d="M9 12h18M9 18h12M9 24h18" stroke="#fff" stroke-width="2"/><path d="M24 15l4 3l-4 3" fill="none" stroke="#fff" stroke-width="2"/></g>
+<text class="t" x="766.0" y="444" text-anchor="middle">Glue job 1</text>
+<text class="s" x="766.0" y="461" text-anchor="middle">validate, dedupe</text>
+<text class="s" x="766.0" y="476" text-anchor="middle">raw → processed</text>
+<rect class="box" style="stroke:#7aa116" x="856" y="380" width="120" height="100" rx="8"/>
+<g transform="translate(898.0 390)"><rect width="36" height="36" rx="6" fill="#7aa116"/><ellipse cx="18" cy="11" rx="9" ry="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M9 11l3 15h12l3-15" fill="none" stroke="#fff" stroke-width="2"/></g>
+<text class="t" x="916.0" y="444" text-anchor="middle">S3 processed/</text>
+<text class="s" x="916.0" y="461" text-anchor="middle">Parquet by date</text>
+<text class="s" x="916.0" y="476" text-anchor="middle">+ _rejected/</text>
+<rect class="box" style="stroke:#8c4fff" x="1006" y="380" width="120" height="100" rx="8"/>
+<g transform="translate(1048.0 390)"><rect width="36" height="36" rx="6" fill="#8c4fff"/><path d="M9 12h18M9 18h12M9 24h18" stroke="#fff" stroke-width="2"/><path d="M24 15l4 3l-4 3" fill="none" stroke="#fff" stroke-width="2"/></g>
+<text class="t" x="1066.0" y="444" text-anchor="middle">Glue job 2</text>
+<text class="s" x="1066.0" y="461" text-anchor="middle">MERGE, SCD2</text>
+<text class="s" x="1066.0" y="476" text-anchor="middle">→ Iceberg</text>
+<rect fill="var(--tint)" stroke="var(--teal)" stroke-width="2.2" x="1156" y="380" width="140" height="100" rx="8"/>
+<g transform="translate(1208.0 390)"><rect width="36" height="36" rx="6" fill="#7aa116"/><ellipse cx="18" cy="11" rx="9" ry="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M9 11l3 15h12l3-15" fill="none" stroke="#fff" stroke-width="2"/></g>
+<text class="t" x="1226.0" y="444" text-anchor="middle">S3 curated/</text>
+<text class="s" x="1226.0" y="461" text-anchor="middle">Apache Iceberg</text>
+<text class="s" x="1226.0" y="476" text-anchor="middle">star schema</text>
+<path class="flow" d="M368 430H396" marker-end="url(#ar)"/>
+<circle class="badge" cx="382" cy="410" r="11"/><text class="badget" x="382" y="414" text-anchor="middle">1</text>
+<path class="flow" d="M518 430H546" marker-end="url(#ar)"/>
+<circle class="badge" cx="532" cy="410" r="11"/><text class="badget" x="532" y="414" text-anchor="middle">2</text>
+<path class="flow" d="M676 430H706" marker-end="url(#ar)"/>
+<path class="flow" d="M826 430H856" marker-end="url(#ar)"/>
+<path class="flow" d="M976 430H1006" marker-end="url(#ar)"/>
+<path class="flow" d="M1126 430H1156" marker-end="url(#ar)"/>
+<path class="dep" d="M420 282V380" marker-end="url(#ar)"/>
+<text class="s" x="426" y="300" text-anchor="start">code</text>
+<rect class="box" style="stroke:#8c4fff" x="546" y="540" width="130" height="100" rx="8"/>
+<g transform="translate(593.0 550)"><rect width="36" height="36" rx="6" fill="#8c4fff"/><circle cx="18" cy="19" r="5" fill="none" stroke="#fff" stroke-width="2"/><path d="M13 16l-5-3M13 22l-5 3M23 16l5-3M23 22l5 3M18 14V8" stroke="#fff" stroke-width="1.8"/></g>
+<text class="t" x="611.0" y="604" text-anchor="middle">Glue crawler</text>
+<text class="s" x="611.0" y="621" text-anchor="middle">finds raw schema</text>
+<rect class="box" x="706" y="540" width="420" height="100" rx="8" style="stroke:#8c4fff"/>
+<g transform="translate(720 554)"><rect width="36" height="36" rx="6" fill="#8c4fff"/><rect x="9" y="10" width="18" height="16" fill="none" stroke="#fff" stroke-width="2"/><path d="M9 15.5h18M9 21h18M15 10v16" stroke="#fff" stroke-width="1.6"/></g>
+<text class="t" x="766" y="570">Glue Data Catalog</text>
+<text class="s" x="766" y="588" text-anchor="start">databases ecom_raw, ecom_processed, ecom_curated</text>
+<text class="s" x="766" y="606" text-anchor="start">Iceberg tables: fact_orders, dim_customers,</text>
+<text class="s" x="766" y="622" text-anchor="start">dim_products, agg_daily_sales</text>
+<rect class="box" style="stroke:#8c4fff" x="1156" y="540" width="140" height="100" rx="8"/>
+<g transform="translate(1208.0 550)"><rect width="36" height="36" rx="6" fill="#8c4fff"/><circle cx="16" cy="16" r="6.5" fill="none" stroke="#fff" stroke-width="2"/><path d="M21 21l6 6" stroke="#fff" stroke-width="2.4"/></g>
+<text class="t" x="1226.0" y="604" text-anchor="middle">Amazon Athena</text>
+<text class="s" x="1226.0" y="621" text-anchor="middle">SQL on Iceberg</text>
+<text class="s" x="1226.0" y="636" text-anchor="middle">checks + analytics</text>
+<path class="dep" d="M611 480V540" marker-end="url(#ar)"/>
+<path class="dep" d="M676 590H706" marker-end="url(#ar)"/>
+<path class="dep" d="M916 480V540" marker-end="url(#ar)"/>
+<path class="dep" d="M1066 480V540" marker-end="url(#ar)"/>
+<text class="s" x="1074" y="514" text-anchor="start">commit</text>
+<path class="dep" d="M1126 600H1156" marker-end="url(#ar)"/>
+<path class="flow" d="M1226 480V540" marker-end="url(#ar)"/>
+<text class="s" x="1234" y="514" text-anchor="start">read</text>
+<circle cx="1480" cy="560" r="12" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M1457 600c0-14 10-22 23-22s23 8 23 22" fill="none" stroke="currentColor" stroke-width="1.8"/>
+<text class="t" x="1480" y="624" text-anchor="middle">Analysts, BI</text>
+<path class="flow" d="M1450 590H1298" marker-end="url(#ar)"/>
+<circle class="badge" cx="1420" cy="574" r="11"/><text class="badget" x="1420" y="578" text-anchor="middle">7</text></svg>
 </div>
-<figcaption><span class="key"></span>data flow <span class="key o"></span>Airflow orchestration, numbered in run order. Dotted grey arrows register tables in the Data Catalog.</figcaption>
+<figcaption><span class="key"></span>data flow <span class="key o"></span>Airflow triggers, numbered in run order <span class="key d"></span>code deployment and catalog updates</figcaption>
 </figure>
 </div></section>
-
 <section class="band steps"><div class="wrap">
-<h2>A daily run, step by step</h2>
-<ol>
-<li><div class="n">1</div><div><b>Land the raw files</b><span>Task extract_to_raw pulls the day's export (orders JSON, customers and products CSV) into s3://…/raw/ingest_date=YYYY-MM-DD/.</span></div></li>
-<li><div class="n">2</div><div><b>Clean into Parquet</b><span>Glue job 1 applies the schema, sends invalid rows to _rejected/ with a reason, removes duplicates and writes Parquet to processed/.</span></div></li>
-<li><div class="n">3</div><div><b>Load Iceberg tables</b><span>Glue job 2 upserts fact_orders with MERGE, keeps customer history in dim_customers (SCD Type 2) and rebuilds agg_daily_sales.</span></div></li>
-<li><div class="n">4</div><div><b>Gate on data quality</b><span>Seven Athena SQL checks (duplicates, null keys, one current row per customer) fail the run before bad data reaches reports.</span></div></li>
-</ol>
+<h2>Deploying a change</h2>
+<ol style="margin-bottom:28px"><li><span class="n" style="background:var(--teal)">A</span><div><b>Push to Git</b><span>GitHub Actions tests the code, then uploads Glue scripts, DAGs and the Lambda zip to S3 scripts/, updates the Glue job settings and the Lambda code.</span></div></li><li><span class="n" style="background:var(--teal)">B</span><div><b>DAGs reach Airflow</b><span>The dag-sync container on EC2 copies new DAGs from S3 within 60 seconds. Nobody edits code on a server.</span></div></li></ol>
+<h2>Every night, step by step</h2>
+<ol><li><span class="n">1</span><div><b>Schedule fires</b><span>EventBridge runs the Lambda at 00:30 UTC for yesterday.</span></div></li><li><span class="n">2</span><div><b>Source export lands</b><span>Lambda writes orders JSON, customers and products CSV to raw/, then manifest.json last.</span></div></li><li><span class="n">3</span><div><b>Sensor releases the run</b><span>The Airflow S3 sensor has been checking every 2 minutes; the manifest means the delivery is complete.</span></div></li><li><span class="n">4</span><div><b>Glue job 1</b><span>Validates, quarantines bad rows, removes duplicates, writes Parquet to processed/.</span></div></li><li><span class="n">5</span><div><b>Glue job 2</b><span>MERGEs into the Iceberg tables: orders upsert, customer history (SCD2), products, daily sales.</span></div></li><li><span class="n">6</span><div><b>Quality gate</b><span>Seven Athena SQL checks; any failure turns the run red.</span></div></li><li><span class="n">7</span><div><b>Analysts query</b><span>Fresh, trusted tables in Athena by about 00:45 UTC.</span></div></li></ol>
 </div></section>
-
 <section class="band"><div class="wrap">
 <h2>Why it is built this way</h2>
-<div class="why">
-<div><b>Three lake layers</b><p>Raw keeps the source untouched for replay, processed is clean and typed, curated is shaped for analytics.</p></div>
-<div><b>Apache Iceberg</b><p>Row-level MERGE on S3 with ACID commits, plus time travel, schema evolution and snapshot history.</p></div>
-<div><b>SCD Type 2 customers</b><p>Orders are credited to the city a customer lived in when they ordered, not where they live today.</p></div>
-<div><b>Idempotent by date</b><p>Every step takes one ingest date and overwrites or merges only that day, so retries and backfills are safe.</p></div>
-<div><b>Quality gate</b><p>Bad records are quarantined with a reason, and the DAG fails loudly instead of publishing wrong numbers.</p></div>
-<div><b>Least privilege</b><p>Two IAM roles scoped to one bucket and the ecom_* jobs; no keys on disk, no SSH, UI open to one IP.</p></div>
-</div>
+<div class="why"><div><b>Why Lambda for the source</b><p>The pipeline must not fake its own input. A separate, serverless system drops files on a schedule, like a real upstream team, for free at this size.</p></div><div><b>Why a manifest and a sensor</b><p>Files arrive one by one. The manifest is written last, so Glue never starts on half a delivery, and a late export just waits.</p></div><div><b>Why CI/CD through S3</b><p>Glue, Lambda and Airflow all read code from one place that only GitHub Actions writes. Every change is reviewed, versioned and repeatable.</p></div><div><b>Why Glue only from Airflow</b><p>One orchestrator owns order, retries and backfills. Switching the DAG on loads every missed day in sequence.</p></div></div>
 </div></section>
 </body>
 </html>
