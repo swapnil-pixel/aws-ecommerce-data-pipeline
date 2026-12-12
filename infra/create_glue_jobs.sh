@@ -21,6 +21,7 @@ aws glue create-job --region "$REGION" \
   --role "$ROLE_ARN" \
   --glue-version 5.0 --worker-type G.1X --number-of-workers 2 \
   --timeout 30 --max-retries 0 \
+  --execution-property MaxConcurrentRuns=3 \
   --command "Name=glueetl,ScriptLocation=s3://${BUCKET}/scripts/raw_to_processed.py,PythonVersion=3" \
   --default-arguments "{${COMMON_ARGS}}"
 
@@ -30,6 +31,7 @@ aws glue create-job --region "$REGION" \
   --role "$ROLE_ARN" \
   --glue-version 5.0 --worker-type G.1X --number-of-workers 2 \
   --timeout 30 --max-retries 0 \
+  --execution-property MaxConcurrentRuns=1 \
   --command "Name=glueetl,ScriptLocation=s3://${BUCKET}/scripts/processed_to_curated.py,PythonVersion=3" \
   --default-arguments "{${COMMON_ARGS},\"--datalake-formats\":\"iceberg\"}"
 
