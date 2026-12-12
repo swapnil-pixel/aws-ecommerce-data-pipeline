@@ -63,8 +63,8 @@ ol.acts{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .verb{font-size:11px;font-weight:700;letter-spacing:.02em;color:#fff;border-radius:6px;padding:3px 0;text-align:center;margin-top:2px}
 .v-click{background:var(--blue)}.v-type,.v-paste{background:var(--violet)}.v-select{background:var(--green)}.v-search{background:var(--slate)}.v-check{background:var(--teal)}.v-wait{background:var(--amber)}.v-tick{background:#0e7490}
 .txt b{font-weight:600}
-.cp{display:inline-flex;gap:6px;align-items:center;font:500 14px 'JetBrains Mono',monospace;background:var(--hi);color:var(--hitext);border:1px dashed var(--hiline);border-radius:6px;padding:1px 7px;margin:1px 0}
-.cp::after{content:'copy';font:600 10px Inter,sans-serif;opacity:.75}
+.cp{display:inline;overflow-wrap:anywhere;text-align:left;font:500 14px 'JetBrains Mono',monospace;background:var(--hi);color:var(--hitext);border:1px dashed var(--hiline);border-radius:6px;padding:1px 7px;margin:1px 0}
+.cp::after{content:" copy";font:600 10px Inter,sans-serif;opacity:.75}
 .cp.ok::after{content:'copied ✓'}
 .mock{border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--card);box-shadow:0 8px 24px light-dark(#0f172014,#0006)}
 .mbar{background:var(--mock);color:#fff;font-size:12.5px;padding:8px 12px;display:flex;gap:8px;align-items:center}
@@ -106,7 +106,7 @@ th{font-size:12.5px;color:var(--mute);font-weight:600}
     <h1>Build the AWS data pipeline, one step at a time</h1>
     <p>Tick each action as you do it. When a step is done, say <b>next</b> in the chat and the next step appears here.</p>
     <div class="road" id="road"></div>
-    <div class="vals"><label for="bk">Your bucket name (fills every step):</label><input id="bk" spellcheck="false" autocomplete="off" placeholder="ecom-datalake-swapnil-4821"></div>
+    <div class="vals"><label for="bk">Your bucket name (fills every step):</label><input id="bk" spellcheck="false" autocomplete="off" placeholder="ecom-datalake-swapnil-4821"><label for="gh">GitHub user:</label><input id="gh" spellcheck="false" autocomplete="off" placeholder="swapnil-pixel" style="width:min(100%,200px)"></div>
   </div>
 </header>
 <main><div class="wrap" id="app"></div></main>
@@ -243,11 +243,72 @@ const STEPS=[
 }`},
  table:{head:['Setting','Value','Why'],rows:[['Runtime','Python 3.12','The generator is plain Python; boto3 is built into Lambda'],['Timeout','1 minute','One day takes under a second; several days a few seconds'],['ECOM_BUCKET','your bucket','The code reads the bucket from here, so no name is hard-coded'],['ecom-lambda-write-raw','PutObject on raw/ and control/ only','A source system may only drop files, never read or delete the lake']]},
  notes:[['why','Why a Lambda and not your laptop?','It runs inside AWS with a role that may only drop files in raw/ and control/, the same way an upstream team would deliver. No CloudShell, no keys on your machine, and the code still comes only from Git.'],['tip','What it writes when you run it','raw/… gets the 3 data files. control/manifests/ingest_date=…/manifest.json is written last and lists every file with its row count. The Airflow sensor waits for that manifest before starting Glue.'],['warn','Do not edit the code in the console','Code reaches Lambda only through Git and CI/CD (Step 7). Anything typed in the console is overwritten on the next deploy.']],
- done:'Function <b>ecom-source-data-generator</b> exists (it still has the sample code; that is expected) with Python 3.12, a 1 minute timeout, <b>ECOM_BUCKET</b> set, and its role shows the inline policy <b>ecom-lambda-write-raw</b>.'}
+ done:'Function <b>ecom-source-data-generator</b> exists (it still has the sample code; that is expected) with Python 3.12, a 1 minute timeout, <b>ECOM_BUCKET</b> set, and its role shows the inline policy <b>ecom-lambda-write-raw</b>.'},
+{n:6,time:'10 min',title:'Let GitHub log in to AWS (OIDC) and create the deploy role',
+ goal:'GitHub Actions needs permission to deploy into your account. Instead of storing access keys in GitHub, AWS will trust short-lived tokens that GitHub issues only for your repo and your master branch.',
+ where:['Search: IAM','Identity providers','Roles'],
+ acts:[
+  ['search','Top search bar: type <b>IAM</b>, click <b>IAM</b>.'],
+  ['click','Left menu: <b>Identity providers</b> → <b>Add provider</b>.'],
+  ['select','Provider type: <b>OpenID Connect</b>.'],
+  ['type','Provider URL: [[https://token.actions.githubusercontent.com]] (if a <b>Get thumbprint</b> button shows, click it).'],
+  ['type','Audience: [[sts.amazonaws.com]] → <b>Add provider</b>.'],
+  ['click','Left menu: <b>Roles</b> → <b>Create role</b>.'],
+  ['select','Trusted entity type: <b>Web identity</b>.'],
+  ['select','Identity provider: <b>token.actions.githubusercontent.com</b>. Audience: <b>sts.amazonaws.com</b>.'],
+  ['type','GitHub organization: [[{{GH}}]] · GitHub repository: [[aws-ecommerce-data-pipeline]] · GitHub branch: [[master]] → <b>Next</b>.'],
+  ['click','Add permissions page: tick nothing, just click <b>Next</b> (a tight inline policy comes next).'],
+  ['type','Role name: [[ecom-github-deploy-role]] · Add tag Key [[Project]] Value [[ecom-pipeline]] → <b>Create role</b>.'],
+  ['click','Open <b>ecom-github-deploy-role</b> → <b>Add permissions ▾</b> → <b>Create inline policy</b> → <b>JSON</b>.'],
+  ['paste','Delete everything, paste the policy below → <b>Next</b> → Policy name [[ecom-github-deploy-access]] → <b>Create policy</b>.'],
+  ['check','<b>Trust relationships</b> tab: the JSON must contain <code>repo:{{GH}}/aws-ecommerce-data-pipeline:ref:refs/heads/master</code>.'],
+  ['tick','Top of the role page: copy the <b>ARN</b> (arn:aws:iam::…:role/ecom-github-deploy-role) into your notepad. Step 7 needs it.']],
+ mock:{bar:'IAM › Identity providers › Add provider',title:'Configure provider',rows:[['Provider type','OpenID Connect',1],['Provider URL','https://token.actions.githubusercontent.com',1],['Audience','sts.amazonaws.com',1]],btn:'Add provider'},
+ mock2:{bar:'IAM › Roles › Create role',title:'Select trusted entity: Web identity',rows:[['Trusted entity type','Web identity',1],['Identity provider','token.actions.githubusercontent.com',1],['Audience','sts.amazonaws.com',1],['GitHub organization','{{GH}}',1],['GitHub repository','aws-ecommerce-data-pipeline',1],['GitHub branch','master',1],['Role name','ecom-github-deploy-role',1]],btn:'Create role'},
+ code:{label:'Inline policy ecom-github-deploy-access (your bucket is filled in)',text:`{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListBucketForSync",
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": "arn:aws:s3:::{{B}}",
+      "Condition": {"StringLike": {"s3:prefix": ["scripts/*", "scripts"]}}
+    },
+    {
+      "Sid": "WriteDeployArtifacts",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::{{B}}/scripts/*"
+    },
+    {
+      "Sid": "ManageGlueJobs",
+      "Effect": "Allow",
+      "Action": ["glue:GetJob", "glue:CreateJob", "glue:UpdateJob", "glue:TagResource"],
+      "Resource": "arn:aws:glue:us-east-1:*:job/ecom_*"
+    },
+    {
+      "Sid": "PassGlueRoleToGlueOnly",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::*:role/ecom-glue-service-role",
+      "Condition": {"StringEquals": {"iam:PassedToService": "glue.amazonaws.com"}}
+    },
+    {
+      "Sid": "UpdateGeneratorLambda",
+      "Effect": "Allow",
+      "Action": ["lambda:UpdateFunctionCode", "lambda:GetFunction"],
+      "Resource": "arn:aws:lambda:us-east-1:*:function:ecom-source-data-generator"
+    }
+  ]
+}`},
+ table:{head:['Statement','Lets GitHub Actions…','Why so narrow'],rows:[['ListBucketForSync + WriteDeployArtifacts','list and write only under scripts/','It can never touch raw, processed or curated data'],['ManageGlueJobs','create and update jobs named ecom_*','Other Glue jobs in the account stay untouchable'],['PassGlueRoleToGlueOnly','attach ecom-glue-service-role to a Glue job','Needed to create a job with a role; only for Glue'],['UpdateGeneratorLambda','replace the code of one Lambda','Cannot create, delete or invoke functions']]},
+ notes:[['why','How the login works','On each run GitHub gives the workflow a signed token saying “repo {{GH}}/aws-ecommerce-data-pipeline, branch master”. AWS checks it against the provider and the trust policy, then hands out credentials that expire in about an hour.'],['warn','Wrong owner or branch = AccessDenied','If your branch is main, or the repo is under another GitHub account, the trust policy must say so. Fill the GitHub user box at the top before typing.'],['tip','The identity provider is created once','One GitHub provider per AWS account. If it already exists, skip the first 5 actions.']],
+ done:'The role <b>ecom-github-deploy-role</b> exists, its trust policy names your repo and the master branch, it has the inline policy <b>ecom-github-deploy-access</b>, and its ARN is in your notepad.'}
 ];
 
 const KEY='ecom-build-v1';
-let st={ticks:{},bucket:'',cur:0};
+let st={ticks:{},bucket:'',gh:'',cur:0};
 try{st=Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 if(!st.seen||st.seen<STEPS.length){st.cur=STEPS.length-1;st.seen=STEPS.length;save()}
@@ -255,7 +316,8 @@ st.cur=Math.min(Math.max(0,st.cur|0),STEPS.length-1);
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const B=()=>st.bucket.trim()||'ecom-datalake-yourname-1234';
-const sub=s=>String(s).replace(/\{\{B\}\}/g,B());
+const GH=()=>(st.gh||'').trim()||'swapnil-pixel';
+const sub=s=>String(s).replace(/\{\{B\}\}/g,B()).replace(/\{\{GH\}\}/g,GH());
 const rich=s=>sub(s).replace(/\[\[(.+?)\]\]/g,(m,v)=>`<button class="cp" data-v="${esc(v)}">${esc(v)}</button>`);
 const stepDone=s=>s.acts.every((a,i)=>st.ticks[s.n+'-'+i]);
 
@@ -303,6 +365,8 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{const a=e.target.closest&&e.target.closest('.act');if(a&&(e.key===' '||e.key==='Enter')){e.preventDefault();a.click()}});
 const bk=document.getElementById('bk');bk.value=st.bucket;
 bk.addEventListener('input',()=>{st.bucket=bk.value;save();render()});
+const gh=document.getElementById('gh');gh.value=st.gh||'';
+gh.addEventListener('input',()=>{st.gh=gh.value;save();render()});
 render();
 }
 </script>
