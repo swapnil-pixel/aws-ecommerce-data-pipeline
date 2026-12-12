@@ -50,6 +50,6 @@ SELECT a.customer_id, a.city AS city_before, b.city AS city_after
 FROM ecom_raw.customers a
 JOIN ecom_raw.customers b
   ON a.customer_id = b.customer_id
- AND a.ingest_date = '2026-12-01'
- AND b.ingest_date = '2026-12-03'
+ AND a.ingest_date = '2026-12-10'
+ AND b.ingest_date = '2026-12-11'
 WHERE a.city <> b.city;

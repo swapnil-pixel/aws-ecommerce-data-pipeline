@@ -3,12 +3,22 @@ ecom_daily_pipeline
 
 Daily batch pipeline for the e-commerce data lake:
 
-    extract_to_raw  ->  raw_to_processed  ->  processed_to_curated  ->  data_quality_checks
-    (Python: source     (Glue job 1)          (Glue job 2, Iceberg)     (Athena SQL)
-     export to S3)
+    wait_for_source_export  ->  raw_to_processed  ->  processed_to_curated  ->  data_quality_checks
+    (S3 sensor: waits for       (Glue job 1)          (Glue job 2, Iceberg)     (Athena SQL)
+     the day's manifest)
+
+The source system (Lambda ecom-source-data-generator, run by an EventBridge
+schedule at 00:30 UTC) lands the raw files in S3 and writes
+control/manifests/ingest_date=YYYY-MM-DD/manifest.json last. The sensor
+waits for that manifest, so Glue never starts on a half-delivered export.
 
 Each run processes one ingest date = the run's logical date ({{ ds }}).
 Every step is idempotent, so retries and backfills are safe.
+catchup=True: when the DAG is switched on, Airflow runs every day since
+start_date, in order (max_active_runs=1), which loads the history.
+
+Deployment: GitHub Actions copies this file to s3://BUCKET/scripts/airflow/dags/,
+and the dag-sync container on EC2 pulls it into the dags folder within a minute.
 
 Settings come from Airflow Variables, set as environment variables in
 docker-compose.yml (AIRFLOW_VAR_ECOM_BUCKET, AIRFLOW_VAR_AWS_REGION).
@@ -25,6 +35,7 @@ from airflow.models import Variable
 from airflow.operators.empty import EmptyOperator
 from airflow.operators.python import PythonOperator
 from airflow.providers.amazon.aws.operators.glue import GlueJobOperator
+from airflow.providers.amazon.aws.sensors.s3 import S3KeySensor
 
 BUCKET = Variable.get("ecom_bucket", default_var="YOUR_BUCKET_NAME")
 REGION = Variable.get("aws_region", default_var="us-east-1")
@@ -41,14 +52,6 @@ default_args = {
 # --------------------------------------------------------------------------
 # Task callables
 # --------------------------------------------------------------------------
-def extract_to_raw(ds: str, **_) -> None:
-    """Pull the day's export from the 'source system' and land it in raw/."""
-    from data_generator.generate_data import generate_for_date, parse_date
-
-    files = generate_for_date(parse_date(ds), bucket=BUCKET, region=REGION)
-    print(f"Landed {len(files)} files for {ds} in s3://{BUCKET}/raw/")
-
-
 def run_athena_query(sql: str) -> list:
     """Run one Athena query, wait for it, return the result rows (no header)."""
     athena = boto3.client("athena", region_name=REGION)
@@ -119,9 +122,9 @@ def data_quality_checks(ds: str, **_) -> None:
 with DAG(
     dag_id="ecom_daily_pipeline",
     description="Daily e-commerce pipeline: S3 raw -> Glue -> Iceberg -> quality checks",
-    start_date=datetime(2026, 12, 1),
-    schedule="@daily",
-    catchup=False,          # turn on for automatic backfill of missed days
+    start_date=datetime(2026, 12, 10),
+    schedule="@daily",      # midnight UTC; the run for day D starts on D+1
+    catchup=True,           # runs every missed day since start_date, in order
     max_active_runs=1,      # SCD Type 2 needs days loaded in order
     default_args=default_args,
     tags=["ecommerce", "glue", "iceberg"],
@@ -129,9 +132,15 @@ with DAG(
 
     start = EmptyOperator(task_id="start")
 
-    extract = PythonOperator(
-        task_id="extract_to_raw",
-        python_callable=extract_to_raw,
+    wait_for_export = S3KeySensor(
+        task_id="wait_for_source_export",
+        bucket_name=BUCKET,
+        bucket_key="control/manifests/ingest_date={{ ds }}/manifest.json",
+        aws_conn_id="aws_default",
+        mode="reschedule",              # frees the worker slot between checks
+        poke_interval=120,              # check every 2 minutes
+        timeout=6 * 60 * 60,            # fail if the export is 6 hours late
+        retries=0,
     )
 
     raw_to_processed = GlueJobOperator(
@@ -159,4 +168,4 @@ with DAG(
 
     end = EmptyOperator(task_id="end")
 
-    start >> extract >> raw_to_processed >> processed_to_curated >> quality >> end
+    start >> wait_for_export >> raw_to_processed >> processed_to_curated >> quality >> end

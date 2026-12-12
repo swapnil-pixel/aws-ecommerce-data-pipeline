@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build-along: AWS data pipeline</title>
+<meta name="claude:search" content="A step-by-step build-along for an AWS e-commerce data pipeline with S3, Lambda, GitHub Actions CI/CD, Glue, Iceberg, Athena and Airflow. One step is shown at a time as a card with tickable actions, a sketch of the AWS console screen with the fields to set, copy buttons and tips. A roadmap of 25 steps at the top shows progress; like an interactive tutorial or checklist wizard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f7f8,#0d1114);--card:light-dark(#fff,#161c21);--ink:light-dark(#0f1720,#e8edf1);--mute:light-dark(#56636f,#9aa7b2);
+--line:light-dark(#e2e6ea,#28313a);--band:light-dark(#0b5d63,#0e3f43);--teal:light-dark(#0b7a82,#4cc3c9);
+--hi:light-dark(#fff4e6,#3a2a14);--hiline:light-dark(#f08a1c,#f5a24b);--hitext:light-dark(#b45309,#f5b46b);
+--blue:#2563eb;--violet:#7c3aed;--green:#15803d;--slate:#475569;--amber:#b45309;
+--okbg:light-dark(#e9f7ef,#11261a);--okln:light-dark(#22a05a,#3fbf77);
+--wbg:light-dark(#fff6e5,#2e2412);--wln:light-dark(#e0a020,#d9a43a);
+--ibg:light-dark(#eaf2ff,#121f33);--iln:light-dark(#3b82f6,#5b9bf8);
+--mock:light-dark(#232f3e,#0a0f14)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;line-height:1.1;margin:0}
+code,.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.88em}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--hiline);outline-offset:2px}
+header{background:var(--band);color:#fff;padding:22px 16px 18px}
+.wrap{max-width:980px;margin:0 auto}
+header h1{font-size:clamp(26px,4vw,38px)}
+header p{margin:6px 0 0;color:#cfe7e8;max-width:62ch}
+.road{display:grid;gap:8px;margin-top:18px}
+.ph{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:10px;align-items:center}
+.ph b{font-size:13px;color:#cfe7e8;font-weight:500}
+.dots{display:flex;flex-wrap:wrap;gap:6px}
+.dot{width:34px;height:34px;border-radius:50%;border:2px solid #ffffff55;background:transparent;color:#ffffffaa;font-size:13px;font-weight:600;display:grid;place-items:center;padding:0}
+.dot.rel{border-color:#fff;color:#fff}
+.dot.done{background:#3fbf77;border-color:#3fbf77;color:#06240f}
+.dot.cur{background:#fff;color:var(--band);box-shadow:0 0 0 4px #ffffff40}
+.dot:disabled{cursor:default}
+.vals{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:16px;font-size:14px;color:#cfe7e8}
+.vals input{font:500 16px 'JetBrains Mono',monospace;padding:8px 10px;border-radius:8px;border:0;width:min(100%,330px);background:#ffffff;color:#0f1720}
+main{padding:22px 16px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.top{padding:20px 22px 16px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.kick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--mute)}
+.num{background:var(--teal);color:var(--card);font-weight:700;padding:3px 10px;border-radius:999px}
+.top h2{font-size:clamp(24px,3.4vw,32px)}
+.goal{font-size:17px;color:var(--mute);margin:0}
+.where{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.where span{background:light-dark(#eef2f5,#202a33);border:1px solid var(--line);padding:3px 10px;border-radius:999px}
+.where i{color:var(--mute);font-style:normal}
+.body{padding:18px 22px 22px;display:grid;gap:18px}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+h3{font-size:15px;text-transform:none;color:var(--mute);font-weight:600;margin-bottom:8px}
+ol.acts{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.act{display:grid;grid-template-columns:28px 76px minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;transition:background .15s}
+.act:hover{background:light-dark(#f4f7f9,#1c242b)}
+.act.on{background:var(--okbg);border-color:var(--okln)}
+.act.on .txt{opacity:.7}
+.box{width:22px;height:22px;border:2px solid var(--mute);border-radius:6px;display:grid;place-items:center;margin-top:1px;font-size:14px;color:#fff}
+.act.on .box{background:var(--okln);border-color:var(--okln)}
+.verb{font-size:11px;font-weight:700;letter-spacing:.02em;color:#fff;border-radius:6px;padding:3px 0;text-align:center;margin-top:2px}
+.v-click{background:var(--blue)}.v-type,.v-paste{background:var(--violet)}.v-select{background:var(--green)}.v-search{background:var(--slate)}.v-check{background:var(--teal)}.v-wait{background:var(--amber)}.v-tick{background:#0e7490}
+.txt b{font-weight:600}
+.cp{display:inline-flex;gap:6px;align-items:center;font:500 14px 'JetBrains Mono',monospace;background:var(--hi);color:var(--hitext);border:1px dashed var(--hiline);border-radius:6px;padding:1px 7px;margin:1px 0}
+.cp::after{content:'copy';font:600 10px Inter,sans-serif;opacity:.75}
+.cp.ok::after{content:'copied ✓'}
+.mock{border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--card);box-shadow:0 8px 24px light-dark(#0f172014,#0006)}
+.mbar{background:var(--mock);color:#fff;font-size:12.5px;padding:8px 12px;display:flex;gap:8px;align-items:center}
+.mbar::before{content:'';width:9px;height:9px;border-radius:50%;background:#ff9900;flex:none}
+.mtitle{padding:10px 14px;font-weight:600;border-bottom:1px solid var(--line);background:light-dark(#f8fafb,#1a2128)}
+.mrow{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:10px;padding:8px 14px;border-bottom:1px solid var(--line);font-size:13.5px;align-items:center}
+.mrow .l{color:var(--mute)}
+.mrow .v{font-family:'JetBrains Mono',monospace;font-size:12.5px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere}
+.mrow.h .l{color:var(--hitext);font-weight:600}
+.mrow.h .l::after{content:' ← set'}
+.mrow.h .v{border:2px solid var(--hiline);background:var(--hi)}
+.mfoot{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;background:light-dark(#f8fafb,#1a2128)}
+.mfoot span{border-radius:999px;padding:5px 14px;font-size:13px;font-weight:600;border:1px solid var(--line)}
+.mfoot .go{background:#ff9900;color:#111;border-color:#ff9900;box-shadow:0 0 0 3px #ff990055}
+.cap{font-size:12.5px;color:var(--mute);margin-top:6px}
+.notes{display:grid;gap:10px}
+.note{border-left:4px solid;border-radius:8px;padding:10px 14px;font-size:15px}
+.note b:first-child{display:block;font-size:13px;margin-bottom:2px}
+.n-why{background:var(--ibg);border-color:var(--iln)}.n-warn{background:var(--wbg);border-color:var(--wln)}.n-tip{background:var(--okbg);border-color:var(--okln)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{font-size:12.5px;color:var(--mute);font-weight:600}
+.done{display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:12px;border:2px solid var(--okln);background:var(--okbg);font-weight:500}
+.done::before{content:'✓';display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:var(--okln);color:#fff;font-weight:700}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px;flex-wrap:wrap}
+.nav button{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600}
+.nav .pri{background:var(--teal);color:var(--card);border-color:var(--teal)}
+.nav button:disabled{opacity:.45;cursor:default}
+.lock{margin-top:16px;padding:14px 16px;border:1px dashed var(--line);border-radius:12px;color:var(--mute);font-size:15px}
+.tree{font-family:'JetBrains Mono',monospace;font-size:12.5px;line-height:1.6;background:light-dark(#f4f7f9,#11171c);border:1px solid var(--line);border-radius:10px;padding:12px 14px;white-space:pre;overflow-x:auto}
+@media(max-width:600px){.ph{grid-template-columns:minmax(0,1fr);gap:4px}.act{grid-template-columns:24px minmax(0,1fr)}.act .verb{grid-column:2;justify-self:start;padding:2px 8px}.act .txt{grid-column:2}.mrow{grid-template-columns:minmax(0,1fr)}}
+.code{position:relative;background:light-dark(#0f1720,#0a0f14);color:#e6edf3;border-radius:10px;border:1px solid var(--line)}.code pre{margin:0;padding:14px 16px;font:13px/1.55 'JetBrains Mono',monospace;overflow-x:auto}.cbtn{position:absolute;top:8px;right:8px;min-height:36px;padding:0 14px;border-radius:8px;border:0;background:#ff9900;color:#111;font-weight:700}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Build the AWS data pipeline, one step at a time</h1>
+    <p>Tick each action as you do it. When a step is done, say <b>next</b> in the chat and the next step appears here.</p>
+    <div class="road" id="road"></div>
+    <div class="vals"><label for="bk">Your bucket name (fills every step):</label><input id="bk" spellcheck="false" autocomplete="off" placeholder="ecom-datalake-swapnil-4821"></div>
+  </div>
+</header>
+<main><div class="wrap" id="app"></div></main>
+<script>
+{
+const PHASES=[
+ ['A · Setup',[1,2]],['B · Storage + IAM',[3,4]],['C · CI/CD',[5,6,7]],['D · Source system',[8,9]],
+ ['E · Catalog + tables',[10,11,12,13,14]],['F · Airflow',[15,16,17,18,19,20]],['G · Results + Git flow',[21,22,23,24,25]]];
+const TITLES={1:'Sign in and set the region',2:'Budget alert',3:'Create the S3 bucket',4:'Glue IAM role',5:'Lambda function (source system)',6:'GitHub OIDC + deploy role',7:'GitHub variables + first deploy',8:'Run the source export (backfill)',9:'Nightly EventBridge schedule',10:'Glue databases',11:'Athena setup',12:'Crawler on raw',13:'Explore raw data',14:'Processed + Iceberg tables',15:'EC2 IAM role',16:'Launch EC2 (bootstrap)',17:'Connect and check Airflow',18:'Airflow UI + AWS connection',19:'Switch on the DAG',20:'Watch Glue runs and logs',21:'Analytics queries',22:'Iceberg time travel',23:'Change code through Git',24:'How the nightly run works',25:'Stop and clean up'};
+
+/* Released steps. A new one is added each time you say "next" in the chat. */
+const STEPS=[
+{n:1,time:'2 min',title:'Sign in and set the region',
+ goal:'Be in the AWS console, in us-east-1. Everything in this project lives in that one region.',
+ where:['console.aws.amazon.com','top-right corner'],
+ acts:[
+  ['click','Open <a href="https://console.aws.amazon.com" target="_blank" rel="noopener">console.aws.amazon.com</a> and sign in.'],
+  ['check','Top-right, left of your account name: find the <b>region name</b> (for example Mumbai or Ohio).'],
+  ['select','Click it and choose <b>United States (N. Virginia) us-east-1</b>.'],
+  ['check','Click <b>your account name</b> (far top-right). An IAM user name is ideal; an account ID only means you are root, which is fine for building it yourself.']],
+ mock:{bar:'AWS console › top bar',title:'Top navigation bar',rows:[['Search','(search bar)'],['CloudShell','>_ icon'],['Region','United States (N. Virginia) us-east-1',1],['Account','your-user @ 1234-5678-9012']]},
+ notes:[['warn','Most common mistake','If a resource seems to “disappear” later, check the region first. Some pages switch it back.']],
+ done:'The top-right of the console says <b>N. Virginia</b>.'},
+{n:2,time:'3 min',title:'Create a $10 budget alert',
+ goal:'Get an email if the project costs pass $10, so a forgotten EC2 instance never surprises you.',
+ where:['Search: Budgets','Budgets','Create budget'],
+ acts:[
+  ['search','Top search bar: type <b>Budgets</b>, click <b>Budgets</b> (Billing and Cost Management).'],
+  ['click','Orange button <b>Create budget</b>.'],
+  ['select','Budget setup: <b>Use a template (simplified)</b>.'],
+  ['select','Templates: <b>Monthly cost budget</b>.'],
+  ['type','Budget name: [[ecom-project-budget]]'],
+  ['type','Budgeted amount ($): [[10]]'],
+  ['type','Email recipients: your email.'],
+  ['click','<b>Create budget</b> (bottom right).']],
+ mock:{bar:'Billing and Cost Management › Budgets › Create budget',title:'Monthly cost budget',rows:[['Budget setup','Use a template (simplified)',1],['Template','Monthly cost budget',1],['Budget name','ecom-project-budget',1],['Budgeted amount ($)','10.00',1],['Email recipients','you@email.com',1]],btn:'Create budget'},
+ table:{head:['You get an email when','Meaning'],rows:[['Actual cost reaches $8.50 (85%)','Getting close'],['Actual cost reaches $10','Over budget'],['Forecast passes $10','Something is still running']]},
+ notes:[['tip','Expected cost','Under $2 for the whole project if you stop EC2 when you finish.'],['warn','“Access denied”?','You are an IAM user and billing access is off. Do this step as root, or skip it; it is a safety net, not part of the pipeline.']],
+ done:'<b>ecom-project-budget</b> is in the Budgets list (it can show $0.00 or no data for a few hours).'},
+{n:3,time:'4 min',title:'Create the S3 bucket (the data lake)',
+ goal:'One bucket holds everything: raw files, cleaned Parquet, Iceberg tables, Glue scripts and Athena results.',
+ where:['Search: S3','Buckets','Create bucket'],
+ acts:[
+  ['search','Top search bar: type <b>S3</b>, click <b>S3</b>.'],
+  ['click','Orange button <b>Create bucket</b>.'],
+  ['check','AWS Region shows <b>US East (N. Virginia) us-east-1</b>. If not, cancel and fix the region (Step 1).'],
+  ['select','Bucket type: <b>General purpose</b>.'],
+  ['type','Bucket name: [[{{B}}]] (lowercase, numbers and hyphens only; must be unique in the whole world, so change the 4 digits if it is taken).'],
+  ['check','Object Ownership: leave <b>ACLs disabled (recommended)</b>.'],
+  ['check','Block Public Access: leave <b>Block all public access</b> ticked.'],
+  ['select','Bucket Versioning: <b>Disable</b>.'],
+  ['click','Tags: <b>Add new tag</b> → Key [[Project]], Value [[ecom-pipeline]]'],
+  ['check','Default encryption: leave <b>SSE-S3</b> and Bucket Key <b>Enable</b>.'],
+  ['click','Scroll down, click <b>Create bucket</b>.'],
+  ['tick','Paste the bucket name into the box at the top of this page and into a notepad. You will use it about 20 times.']],
+ mock:{bar:'S3 › Buckets › Create bucket',title:'General configuration',rows:[['AWS Region','US East (N. Virginia) us-east-1'],['Bucket type','General purpose',1],['Bucket name','{{B}}',1],['Object Ownership','ACLs disabled (recommended)'],['Block all public access','✓ On'],['Bucket Versioning','Disable',1],['Tags','Project = ecom-pipeline',1],['Encryption type','SSE-S3 · Bucket Key: Enable']],btn:'Create bucket'},
+ tree:'{{B}}/\n├── scripts/         ← Step 7: CI/CD (GitHub Actions) deploys code here\n│   ├── glue_jobs/   ←          the two Glue PySpark scripts\n│   ├── airflow/     ←          DAGs + docker-compose (EC2 pulls them)\n│   └── lambda/      ←          each deployed Lambda zip\n├── raw/             ← Step 8: Lambda source system lands JSON + CSV\n├── control/         ← Step 8: manifest.json per day (Airflow sensor waits for it)\n├── processed/       ← Glue job 1 writes Parquet (+ _rejected/ bad rows)\n├── curated/         ← Glue job 2 writes Iceberg tables\n└── athena-results/  ← Step 11: Athena query output',
+ notes:[['why','Why no folders now?','S3 has no real folders. Each “folder” appears by itself the moment the first file is uploaded under that path, so the bucket stays empty for now.'],['why','Why versioning off?','Glue overwrites a day’s files on every re-run; versioning would keep paying for every old copy. Iceberg already keeps the history we need.']],
+ done:'Your bucket is in the S3 bucket list, Region <b>US East (N. Virginia)</b>, and it is empty.'},
+{n:4,time:'6 min',title:'Create the IAM role for Glue',
+ goal:'Glue jobs and the crawler need permission to read and write your bucket. A role gives them that without any password or access key.',
+ where:['Search: IAM','Roles','Create role'],
+ acts:[
+  ['search','Top search bar: type <b>IAM</b>, click <b>IAM</b>.'],
+  ['click','Left menu: <b>Roles</b>, then orange <b>Create role</b>.'],
+  ['select','Trusted entity type: <b>AWS service</b>.'],
+  ['select','Service or use case: choose <b>Glue</b> from the dropdown, then click <b>Next</b>.'],
+  ['type','Add permissions: in the search box type [[AWSGlueServiceRole]] and press Enter.'],
+  ['tick','Tick the box next to <b>AWSGlueServiceRole</b> (not the one with “Notebook” in it), then <b>Next</b>.'],
+  ['type','Role name: [[ecom-glue-service-role]]'],
+  ['click','Step 3 “Add tags”: <b>Add new tag</b> → Key [[Project]], Value [[ecom-pipeline]]'],
+  ['click','<b>Create role</b>. A green banner appears.'],
+  ['click','In the roles list, search [[ecom-glue]] and click <b>ecom-glue-service-role</b>.'],
+  ['click','<b>Permissions</b> tab → <b>Add permissions ▾</b> → <b>Create inline policy</b>.'],
+  ['click','Policy editor: click the <b>JSON</b> toggle (top right of the editor).'],
+  ['paste','Select everything in the editor, delete it, and paste the policy below (use its Copy button). Then <b>Next</b>.'],
+  ['type','Policy name: [[ecom-glue-s3-access]] then <b>Create policy</b>.']],
+ mock:{bar:'IAM › Roles › Create role',title:'Trusted entity → Permissions → Name',rows:[['Trusted entity type','AWS service',1],['Service or use case','Glue',1],['Permissions policies','✓ AWSGlueServiceRole',1],['Role name','ecom-glue-service-role',1],['Tags','Project = ecom-pipeline',1]],btn:'Create role'},
+ mock2:{bar:'IAM › Roles › ecom-glue-service-role › Create inline policy',title:'Specify permissions',rows:[['Policy editor','JSON  (not Visual)',1],['Editor content','the policy below',1],['Policy name','ecom-glue-s3-access',1]],btn:'Create policy'},
+ code:{label:'Inline policy (your bucket name is already filled in)',text:`{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListDataLakeBucket",
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket", "s3:GetBucketLocation"],
+      "Resource": "arn:aws:s3:::{{B}}"
+    },
+    {
+      "Sid": "ReadWriteDataLakeObjects",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::{{B}}/*"
+    }
+  ]
+}`},
+ table:{head:['Policy on the role','Type','What it allows'],rows:[['AWSGlueServiceRole','AWS managed','Glue Data Catalog (databases, tables), CloudWatch Logs; S3 only for buckets named aws-glue-*'],['ecom-glue-s3-access','Customer inline','Read, write and delete in your one bucket, nothing else']]},
+ notes:[['why','Why two policies?','The AWS managed one covers the Glue catalog and logs, but only touches buckets whose names start with aws-glue-. The inline one adds exactly your bucket: least privilege.'],['warn','Check the bucket name','The policy must show your real bucket name, not ecom-datalake-yourname-1234. Type it in the box at the top of this page before copying. A wrong name gives “Access Denied” later in the crawler and Glue jobs.'],['tip','Two Resource lines','arn:aws:s3:::bucket is the bucket itself (for listing); arn:aws:s3:::bucket/* is every file inside it (for reading and writing). Both are needed.']],
+ done:'The role <b>ecom-glue-service-role</b> shows 2 policies on its Permissions tab: <b>AWSGlueServiceRole</b> and <b>ecom-glue-s3-access</b>.'},
+{n:5,time:'7 min',title:'Create the Lambda function (the source system)',
+ goal:'In a real company the shop’s order system exports a file every night. Here a Lambda function plays that system: it writes each day’s raw files and a manifest to S3. You only create the empty function now; CI/CD puts the code into it in Step 7.',
+ where:['Search: Lambda','Functions','Create function'],
+ acts:[
+  ['search','Top search bar: type <b>Lambda</b>, click <b>Lambda</b>. Check the region is still N. Virginia.'],
+  ['click','Orange <b>Create function</b>.'],
+  ['select','<b>Author from scratch</b>.'],
+  ['type','Function name: [[ecom-source-data-generator]]'],
+  ['select','Runtime: <b>Python 3.12</b>. Architecture: <b>x86_64</b>.'],
+  ['click','Expand <b>Change default execution role</b> → select <b>Create a new role with basic Lambda permissions</b>.'],
+  ['click','<b>Create function</b>. Leave the sample “Hello from Lambda” code: CI/CD replaces it.'],
+  ['click','<b>Configuration</b> tab → <b>General configuration</b> → <b>Edit</b> → Memory [[256]] MB, Timeout [[1]] min [[0]] sec → <b>Save</b>.'],
+  ['click','<b>Configuration</b> → <b>Environment variables</b> → <b>Edit</b> → <b>Add environment variable</b> → Key [[ECOM_BUCKET]], Value [[{{B}}]] → <b>Save</b>.'],
+  ['click','<b>Configuration</b> → <b>Tags</b> → <b>Manage tags</b> → Key [[Project]], Value [[ecom-pipeline]] → <b>Save</b>.'],
+  ['click','<b>Configuration</b> → <b>Permissions</b> → click the blue role name (starts with <b>ecom-source-data-generator-role-</b>). IAM opens in a new tab.'],
+  ['click','In IAM: <b>Add permissions ▾</b> → <b>Create inline policy</b> → <b>JSON</b>.'],
+  ['paste','Delete everything in the editor, paste the policy below → <b>Next</b>.'],
+  ['type','Policy name: [[ecom-lambda-write-raw]] → <b>Create policy</b>.']],
+ mock:{bar:'Lambda › Functions › Create function',title:'Basic information',rows:[['Option','Author from scratch',1],['Function name','ecom-source-data-generator',1],['Runtime','Python 3.12',1],['Architecture','x86_64'],['Execution role','Create a new role with basic Lambda permissions',1]],btn:'Create function'},
+ mock2:{bar:'Lambda › ecom-source-data-generator › Configuration',title:'After creating',rows:[['Memory','256 MB',1],['Timeout','1 min 0 sec',1],['Environment variable','ECOM_BUCKET = {{B}}',1],['Tags','Project = ecom-pipeline',1],['Role policies','AWSLambdaBasicExecutionRole… + ecom-lambda-write-raw',1]]},
+ code:{label:'Inline policy for the Lambda role (your bucket is filled in)',text:`{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "WriteSourceExport",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject"],
+      "Resource": [
+        "arn:aws:s3:::{{B}}/raw/*",
+        "arn:aws:s3:::{{B}}/control/*"
+      ]
+    }
+  ]
+}`},
+ table:{head:['Setting','Value','Why'],rows:[['Runtime','Python 3.12','The generator is plain Python; boto3 is built into Lambda'],['Timeout','1 minute','One day takes under a second; a 10-day backfill a few seconds'],['ECOM_BUCKET','your bucket','The code reads the bucket from here, so no name is hard-coded'],['ecom-lambda-write-raw','PutObject on raw/ and control/ only','A source system may only drop files, never read or delete the lake']]},
+ notes:[['why','Why Lambda for the source?','The export runs inside AWS on a schedule, with no server and no person involved, exactly like a vendor or upstream team dropping files into your landing zone.'],['tip','The two folders it writes','raw/… gets the 3 data files. control/manifests/ingest_date=…/manifest.json is written last and lists every file with its row count. Airflow waits for that manifest before starting Glue.'],['warn','Do not edit the code in the console','Code reaches Lambda only through Git and CI/CD (Step 7). Anything typed in the console is overwritten on the next deploy.']],
+ done:'Function <b>ecom-source-data-generator</b> exists with Python 3.12, a 1 minute timeout, <b>ECOM_BUCKET</b> set, and its role shows the inline policy <b>ecom-lambda-write-raw</b>.'}
+];
+
+const KEY='ecom-build-v1';
+let st={ticks:{},bucket:'',cur:0};
+try{st=Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+if(!st.seen||st.seen<STEPS.length){st.cur=STEPS.length-1;st.seen=STEPS.length;save()}
+st.cur=Math.min(Math.max(0,st.cur|0),STEPS.length-1);
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const B=()=>st.bucket.trim()||'ecom-datalake-yourname-1234';
+const sub=s=>String(s).replace(/\{\{B\}\}/g,B());
+const rich=s=>sub(s).replace(/\[\[(.+?)\]\]/g,(m,v)=>`<button class="cp" data-v="${esc(v)}">${esc(v)}</button>`);
+const stepDone=s=>s.acts.every((a,i)=>st.ticks[s.n+'-'+i]);
+
+function road(){
+  const rel=new Set(STEPS.map(s=>s.n)), cur=STEPS[st.cur].n;
+  document.getElementById('road').innerHTML=PHASES.map(([name,ns])=>`<div class="ph"><b>${name}</b><div class="dots">${ns.map(n=>{
+    const s=STEPS.find(x=>x.n===n);const c=['dot',rel.has(n)?'rel':'',s&&stepDone(s)?'done':'',n===cur?'cur':''].join(' ');
+    return `<button class="${c}" data-go="${n}" title="${esc(n+'. '+TITLES[n])}" ${rel.has(n)?'':'disabled'}>${n}</button>`}).join('')}</div></div>`).join('');
+}
+function mock(m){
+  return `<div class="mock"><div class="mbar">${esc(sub(m.bar))}</div><div class="mtitle">${esc(m.title)}</div>${m.rows.map(r=>`<div class="mrow ${r[2]?'h':''}"><span class="l">${esc(r[0])}</span><span class="v">${esc(sub(r[1]))}</span></div>`).join('')}${m.btn?`<div class="mfoot"><span>Cancel</span><span class="go">${esc(m.btn)}</span></div>`:''}</div><div class="cap">Sketch of the console. Orange boxes are the fields you set; labels may differ slightly.</div>`;
+}
+function render(){
+  const s=STEPS[st.cur], left=s.acts.filter((a,i)=>!st.ticks[s.n+'-'+i]).length;
+  const last=st.cur===STEPS.length-1;
+  document.getElementById('app').innerHTML=`<article class="card">
+   <div class="top"><div class="kick"><span class="num">Step ${s.n} of 25</span><span>${PHASES.find(p=>p[1].includes(s.n))[0]}</span><span>· about ${s.time}</span><span>· ${left?left+' action'+(left>1?'s':'')+' left':'all done'}</span></div>
+    <h2>${esc(s.title)}</h2><p class="goal">${esc(s.goal)}</p>
+    <div class="where">${s.where.map(w=>`<span>${esc(w)}</span>`).join('<i>›</i>')}</div></div>
+   <div class="body"><div class="grid">
+     <div><h3>Do this (click a row to tick it)</h3><ol class="acts">${s.acts.map((a,i)=>`<li class="act ${st.ticks[s.n+'-'+i]?'on':''}" data-t="${s.n}-${i}" tabindex="0" role="checkbox" aria-checked="${!!st.ticks[s.n+'-'+i]}"><span class="box">${st.ticks[s.n+'-'+i]?'✓':''}</span><span class="verb v-${a[0]}">${a[0].toUpperCase()}</span><span class="txt">${rich(a[1])}</span></li>`).join('')}</ol></div>
+     <div><h3>What the screen looks like</h3>${mock(s.mock)}${s.mock2?'<div style="height:14px"></div>'+mock(s.mock2):''}</div></div>
+    ${s.code?`<div><h3>${esc(s.code.label)}</h3><div class="code"><button class="cbtn" data-code>Copy</button><pre>${esc(sub(s.code.text))}</pre></div></div>`:''}
+    ${s.tree?`<div><h3>What this bucket will hold</h3><div class="tree">${esc(sub(s.tree))}</div></div>`:''}
+    ${s.table?`<div class="scroll"><table><thead><tr>${s.table.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${s.table.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}
+    <div class="notes">${s.notes.map(n=>`<div class="note n-${n[0]}"><b>${esc(n[1])}</b>${rich(n[2])}</div>`).join('')}</div>
+    <div class="done">${rich(s.done)}</div></div></article>
+   <div class="nav"><button id="prev" ${st.cur?'':'disabled'}>← Step ${st.cur?STEPS[st.cur-1].n:''}</button>${last?'':`<button class="pri" id="next">Step ${STEPS[st.cur+1].n} →</button>`}</div>
+   ${last?`<div class="lock">Finished this step? Say <b>next</b> in the chat and Step ${s.n+1}: <b>${esc(TITLES[s.n+1]||'')}</b> appears here.</div>`:''}`;
+  road();
+}
+const go=i=>{st.cur=i;save();render();window.scrollTo({top:0,behavior:'smooth'})};
+document.addEventListener('click',e=>{
+  const cb=e.target.closest('[data-code]');
+  if(cb){navigator.clipboard?.writeText(cb.nextElementSibling.textContent).then(()=>{cb.textContent='Copied ✓';setTimeout(()=>cb.textContent='Copy',1400)}).catch(()=>{});return}
+  const cp=e.target.closest('.cp');
+  if(cp){e.stopPropagation();navigator.clipboard?.writeText(cp.dataset.v).then(()=>{cp.classList.add('ok');setTimeout(()=>cp.classList.remove('ok'),1200)}).catch(()=>{});return}
+  const a=e.target.closest('.act');
+  if(a&&!e.target.closest('a')){st.ticks[a.dataset.t]=!st.ticks[a.dataset.t];save();render();return}
+  const d=e.target.closest('[data-go]');
+  if(d)go(STEPS.findIndex(s=>s.n===+d.dataset.go));
+  if(e.target.id==='prev')go(st.cur-1);
+  if(e.target.id==='next')go(st.cur+1);
+});
+document.addEventListener('keydown',e=>{const a=e.target.closest&&e.target.closest('.act');if(a&&(e.key===' '||e.key==='Enter')){e.preventDefault();a.click()}});
+const bk=document.getElementById('bk');bk.value=st.bucket;
+bk.addEventListener('input',()=>{st.bucket=bk.value;save();render()});
+render();
+}
+</script>
+</body>
+</html>

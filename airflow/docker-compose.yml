@@ -1,10 +1,16 @@
 # Airflow 2.10 with LocalExecutor + Postgres, sized for one EC2 t3.large.
 # Based on the official Apache Airflow docker-compose, trimmed for this project.
 #
-#   cp .env.example .env        # then edit ECOM_BUCKET
-#   docker compose up airflow-init
-#   docker compose up -d
+# On EC2 this folder is copied from s3://BUCKET/scripts/airflow/ and started by
+# the instance's user data (infra/ec2_user_data.sh), which also writes .env.
+#
+#   docker compose up -d          # start (or apply a changed compose file)
+#   docker compose ps             # status
 #   open http://<EC2 public IP>:8080
+#
+# DAG deployment: GitHub Actions uploads airflow/dags/ to
+# s3://BUCKET/scripts/airflow/dags/ and the dag-sync service below pulls it
+# into ./dags every 60 seconds. Nobody edits DAGs on the server.
 #
 # AWS access: no keys here. boto3 inside the containers uses the EC2
 # instance role (ecom-airflow-ec2-role) through the instance metadata service.
@@ -24,12 +30,9 @@ x-airflow-common: &airflow-common
     AIRFLOW_VAR_ECOM_BUCKET: ${ECOM_BUCKET:?set ECOM_BUCKET in .env}
     AIRFLOW_VAR_AWS_REGION: ${AWS_REGION:-us-east-1}
     AWS_DEFAULT_REGION: ${AWS_REGION:-us-east-1}
-    # lets the DAG import data_generator.generate_data
-    PYTHONPATH: /opt/airflow
   volumes:
     - ./dags:/opt/airflow/dags
     - ./logs:/opt/airflow/logs
-    - ../data_generator:/opt/airflow/data_generator
   user: "${AIRFLOW_UID:-50000}:0"
   depends_on: &airflow-common-depends-on
     postgres:
@@ -101,6 +104,25 @@ services:
     user: "0:0"
     volumes:
       - .:/sources
+
+  # Pulls DAGs deployed by CI/CD from S3, like Amazon MWAA does.
+  dag-sync:
+    image: amazon/aws-cli:latest
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        while true; do
+          aws s3 sync "s3://$${ECOM_BUCKET}/scripts/airflow/dags/" /dags/ \
+            --delete --exclude "__pycache__/*" --only-show-errors
+          sleep 60
+        done
+    environment:
+      ECOM_BUCKET: ${ECOM_BUCKET:?set ECOM_BUCKET in .env}
+      AWS_DEFAULT_REGION: ${AWS_REGION:-us-east-1}
+    volumes:
+      - ./dags:/dags
+    restart: always
 
 volumes:
   postgres-db-volume:

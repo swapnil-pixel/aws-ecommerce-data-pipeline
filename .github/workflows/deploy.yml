@@ -1,0 +1,90 @@
+# CI/CD: every push to master tests the code and deploys it to AWS.
+#
+#   glue_jobs/*.py        -> s3://BUCKET/scripts/glue_jobs/   + Glue job definitions created/updated
+#   data_generator/*.py   -> Lambda ecom-source-data-generator (zip also kept in s3://BUCKET/scripts/lambda/)
+#   airflow/ (dags, compose) -> s3://BUCKET/scripts/airflow/  (EC2 dag-sync pulls DAGs within 60 s)
+#
+# AWS login uses GitHub OIDC: no access keys are stored in GitHub.
+# Set these in GitHub -> Settings -> Secrets and variables -> Actions -> Variables:
+#   AWS_DEPLOY_ROLE_ARN   arn:aws:iam::<account id>:role/ecom-github-deploy-role
+#   ECOM_BUCKET           your data lake bucket name
+name: Deploy to AWS
+
+on:
+  push:
+    branches: [master, main]
+  workflow_dispatch: {}      # "Run workflow" button in the Actions tab
+
+permissions:
+  id-token: write            # needed for the OIDC login
+  contents: read
+
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  BUCKET: ${{ vars.ECOM_BUCKET }}
+  LAMBDA_NAME: ecom-source-data-generator
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Syntax check every Python file
+        run: python -m py_compile data_generator/*.py glue_jobs/*.py airflow/dags/*.py infra/*.py
+      - name: Generator produces a day of data and a manifest
+        run: |
+          python data_generator/generate_data.py --start-date 2026-12-10 --output-dir /tmp/sample
+          test -s /tmp/sample/raw/orders/ingest_date=2026-12-10/orders_20261210.json
+          test -s /tmp/sample/control/manifests/ingest_date=2026-12-10/manifest.json
+          cat /tmp/sample/control/manifests/ingest_date=2026-12-10/manifest.json
+
+  deploy:
+    name: Deploy
+    needs: test
+    runs-on: ubuntu-latest
+    if: vars.AWS_DEPLOY_ROLE_ARN != '' && vars.ECOM_BUCKET != ''
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to AWS (OIDC, no keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Upload Glue scripts
+        run: |
+          aws s3 sync glue_jobs/ "s3://$BUCKET/scripts/glue_jobs/" \
+            --delete --exclude "*" --include "*.py"
+
+      - name: Create or update Glue jobs
+        run: |
+          pip install --quiet boto3
+          python infra/deploy_glue_jobs.py --bucket "$BUCKET" --region "$AWS_REGION"
+
+      - name: Deploy Lambda (source system)
+        run: |
+          cd data_generator
+          zip -q ../generator.zip generate_data.py lambda_function.py
+          cd ..
+          aws s3 cp generator.zip "s3://$BUCKET/scripts/lambda/generator-${GITHUB_SHA}.zip"
+          aws lambda update-function-code --function-name "$LAMBDA_NAME" \
+            --zip-file fileb://generator.zip --query 'LastModified' --output text
+
+      - name: Upload Airflow DAGs and compose file
+        run: |
+          aws s3 sync airflow/ "s3://$BUCKET/scripts/airflow/" --delete \
+            --exclude "logs/*" --exclude ".env" --exclude "*__pycache__*"
+
+      - name: Summary
+        run: |
+          echo "### Deployed ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
+          aws s3 ls "s3://$BUCKET/scripts/" --recursive | awk '{print "- " $4}' >> "$GITHUB_STEP_SUMMARY"

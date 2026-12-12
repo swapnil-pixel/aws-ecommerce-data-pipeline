@@ -16,15 +16,25 @@ The data is deliberately messy, like a real source system:
   * customers who move city (drives the SCD Type 2 dimension)
   * products whose price changes (drives the SCD Type 1 dimension)
 
+After the three data files, a manifest is written last:
+
+    control/manifests/ingest_date=YYYY-MM-DD/manifest.json
+
+It lists each file and its row count. Its arrival tells downstream systems
+(the Airflow S3 sensor) that the day's export is complete.
+
 Output is deterministic: the same date always produces the same data, so
 re-running a day is safe (idempotent).
 
-Usage:
+In AWS this runs as the Lambda function ecom-source-data-generator
+(see lambda_function.py), started daily by an EventBridge schedule.
+
+Local usage:
     # write files to a local folder
-    python3 generate_data.py --start-date 2026-12-01 --end-date 2026-12-03 --output-dir ./sample_data
+    python3 generate_data.py --start-date 2026-12-10 --end-date 2026-12-11 --output-dir ./sample_data
 
     # upload straight to S3 (needs boto3 and AWS credentials)
-    python3 generate_data.py --start-date 2026-12-01 --end-date 2026-12-03 --bucket YOUR_BUCKET_NAME
+    python3 generate_data.py --start-date 2026-12-10 --end-date 2026-12-11 --bucket YOUR_BUCKET_NAME
 """
 
 import argparse
@@ -303,6 +313,19 @@ def build_files(d: date) -> Dict[str, str]:
     }
 
 
+def manifest_key(d: date) -> str:
+    return f"control/manifests/ingest_date={d.isoformat()}/manifest.json"
+
+
+def build_manifest(d: date, files: Dict[str, str]) -> str:
+    """Control file listing the day's files and row counts (CSV rows exclude the header)."""
+    entries = []
+    for key, body in files.items():
+        lines = body.count("\n")
+        entries.append({"key": key, "rows": lines - 1 if key.endswith(".csv") else lines})
+    return json.dumps({"ingest_date": d.isoformat(), "files": entries}, indent=2)
+
+
 def write_local(files: Dict[str, str], output_dir: str) -> None:
     for key, body in files.items():
         path = os.path.join(output_dir, key)
@@ -323,8 +346,9 @@ def upload_s3(files: Dict[str, str], bucket: str, region: Optional[str] = None) 
 
 def generate_for_date(d: date, bucket: Optional[str] = None,
                       output_dir: Optional[str] = None, region: Optional[str] = None) -> Dict[str, str]:
-    """Entry point used by Airflow: build one day's files and deliver them."""
+    """Build one day's files plus the manifest, and deliver them (manifest last)."""
     files = build_files(d)
+    files[manifest_key(d)] = build_manifest(d, files)  # dict order: manifest is delivered last
     if bucket:
         upload_s3(files, bucket, region)
     if output_dir:
