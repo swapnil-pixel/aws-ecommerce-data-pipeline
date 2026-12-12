@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code walkthrough: AWS data pipeline</title>
+<meta name="claude:search" content="An interactive code walkthrough of an AWS e-commerce data pipeline: the CI/CD workflow, Glue job deployer, Lambda test data generator, Airflow DAG and two PySpark Glue jobs with Iceberg MERGE and SCD Type 2. Pick a script from a flow map to see what it does, its inputs and outputs, each code block with a plain explanation, small simulations and self-check questions. Like an annotated source tour or code review guide.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f7f8,#0d1114);--card:light-dark(#fff,#161c21);--ink:light-dark(#0f1720,#e8edf1);--mute:light-dark(#56636f,#9aa7b2);
+--line:light-dark(#e2e6ea,#28313a);--band:light-dark(#0b5d63,#0e3f43);--teal:light-dark(#0b7a82,#4cc3c9);--soft:light-dark(#eef4f5,#18252a);
+--hi:light-dark(#fff4e6,#3a2a14);--hiline:light-dark(#f08a1c,#f5a24b);
+--okbg:light-dark(#e9f7ef,#11261a);--okln:light-dark(#22a05a,#3fbf77);--badbg:light-dark(#fdecec,#2e1515);--badln:light-dark(#d93a3a,#f06b6b);
+--wbg:light-dark(#fff6e5,#2e2412);--wln:light-dark(#e0a020,#d9a43a);--ibg:light-dark(#eaf2ff,#121f33);--iln:light-dark(#3b82f6,#5b9bf8);
+--code:#0f1720}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;line-height:1.1;margin:0}
+code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.86em;background:var(--soft);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+button{font:inherit;cursor:pointer;color:inherit}
+:focus-visible{outline:3px solid var(--hiline);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto}
+header{background:var(--band);color:#fff;padding:26px 16px 22px}
+header h1{font-size:clamp(28px,4.2vw,42px)}
+header p{margin:8px 0 0;color:#cfe7e8;max-width:70ch}
+.map{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,5fr);gap:14px;margin-top:22px}
+.lane{background:#ffffff14;border:1px solid #ffffff2a;border-radius:14px;padding:12px}
+.lane>b{display:block;font-size:13px;color:#cfe7e8;font-weight:500;margin-bottom:8px}
+.chain{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.chain i{align-self:center;color:#ffffff88;font-style:normal}
+.node{flex:1 1 120px;text-align:left;background:#ffffff10;border:1.5px solid #ffffff40;border-radius:10px;padding:9px 11px;color:#fff;min-height:64px}
+.node small{display:block;color:#cfe7e8;font-size:12px}
+.node span{font:500 12.5px 'JetBrains Mono',monospace;overflow-wrap:normal}
+.node[aria-current=true]{background:#fff;color:var(--band);border-color:#fff}
+.node[aria-current=true] small{color:var(--band)}
+@media(max-width:860px){.map{grid-template-columns:minmax(0,1fr)}}
+main{padding:22px 16px 64px}
+.head{display:grid;gap:10px;margin-bottom:18px}
+.path{font:500 14px 'JetBrains Mono',monospace;color:var(--teal)}
+.head h2{font-size:clamp(24px,3.4vw,34px)}
+.head p{margin:0;font-size:17px;max-width:75ch}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:6px 0 4px}
+.fact{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.fact b{display:block;font-size:12.5px;color:var(--mute);font-weight:600;margin-bottom:2px}
+.fact span{font-size:14.5px;overflow-wrap:anywhere}
+.sec{margin-top:26px}
+.sec>h3{font-size:20px;margin-bottom:12px}
+.flowbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.flowbar button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13.5px;min-height:36px}
+.flowbar button.on{background:var(--teal);color:var(--card);border-color:var(--teal)}
+.flowbar button span{font-weight:700;margin-right:5px}
+.step{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.step>button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:12px 16px}
+.step>button:focus-visible{outline:3px solid var(--hiline);outline-offset:-3px}
+.sn{width:30px;height:30px;border-radius:50%;background:var(--teal);color:var(--card);display:grid;place-items:center;font-weight:700;font-size:14px}
+.st b{display:block;font-size:16px}
+.st small{color:var(--mute);font-size:13px}
+.chev{transition:transform .2s;color:var(--mute)}
+.step.open .chev{transform:rotate(180deg)}
+.sbody{display:none;padding:0 16px 16px;gap:14px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.step.open .sbody{display:grid}
+@media(max-width:900px){.step.open .sbody{grid-template-columns:minmax(0,1fr)}}
+.code{position:relative;background:var(--code);color:#e6edf3;border-radius:10px;border:1px solid var(--line)}
+.code pre{margin:0;padding:42px 16px 14px;font:12.5px/1.6 'JetBrains Mono',monospace;overflow-x:auto;tab-size:4}
+.code .ln{position:absolute;top:8px;right:76px;font:11px Inter,sans-serif;color:#8b98a5}
+.cbtn{position:absolute;top:6px;right:6px;border:0;border-radius:7px;background:#ff9900;color:#111;font-weight:700;font-size:12px;padding:5px 10px;min-height:30px}
+.k{color:#ff7b72}.s{color:#a5d6ff}.c{color:#8b98a5;font-style:italic}.n{color:#79c0ff}.f{color:#d2a8ff}
+.exp{font-size:15px;display:grid;gap:10px;align-content:start}
+.exp ul{margin:0;padding-left:18px;display:grid;gap:6px}
+.exp p{margin:0}
+.note{border-left:4px solid;border-radius:8px;padding:9px 12px;font-size:14.5px}
+.note b{display:block;font-size:12.5px}
+.n-why{background:var(--ibg);border-color:var(--iln)}.n-warn{background:var(--wbg);border-color:var(--wln)}.n-tip{background:var(--okbg);border-color:var(--okln)}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+td,th{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{font-size:12.5px;color:var(--mute);font-weight:600;background:var(--soft)}
+td code{white-space:nowrap}
+.scroll{overflow-x:auto}
+.demo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px}
+.demo .ctl{display:flex;flex-wrap:wrap;gap:8px}
+.demo .ctl button{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--soft);font-weight:600;font-size:14px}
+.demo .ctl button.on{background:var(--teal);color:var(--card);border-color:var(--teal)}
+.demo .say{font-size:15px;background:var(--soft);border-radius:10px;padding:10px 12px}
+.chip{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;border:1px solid}
+.ok{background:var(--okbg);border-color:var(--okln)}.bad{background:var(--badbg);border-color:var(--badln)}.warn{background:var(--wbg);border-color:var(--wln)}.info{background:var(--ibg);border-color:var(--iln)}
+tr.hl td{background:var(--hi)}
+tr.gone td{opacity:.45;text-decoration:line-through}
+tr.new td{background:var(--okbg)}
+.tasks{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.task{border:2px solid var(--line);border-radius:10px;padding:8px 10px;font:500 12.5px 'JetBrains Mono',monospace;background:var(--card);transition:background .3s,border-color .3s}
+.task small{display:block;font:600 11px Inter,sans-serif;color:var(--mute)}
+.task.run{border-color:#3b82f6;background:var(--ibg)}.task.wait{border-color:#14b8a6;background:var(--soft)}.task.done{border-color:var(--okln);background:var(--okbg)}
+.arrow{color:var(--mute)}
+.quiz{display:grid;gap:8px}
+.quiz details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.quiz summary{cursor:pointer;font-weight:600}
+.quiz details p{margin:8px 0 2px;color:var(--mute)}
+.pager{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:28px}
+.pager button{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.pager .pri{background:var(--teal);color:var(--card);border-color:var(--teal)}
+@media(max-width:600px){table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <h1>Every script in the pipeline, block by block</h1>
+  <p>Pick a script on the map. Each one shows what it does, what it reads and writes, every important code block with a plain explanation, a small simulation, and questions to check yourself.</p>
+  <nav class="map" id="map" aria-label="Scripts"></nav>
+ </div>
+</header>
+<main><div class="wrap" id="app"></div></main>
+
+<!-- ================= CODE SNIPPETS (exact code from the repo) ================= -->
+<script type="text/plain" id="c-wf-trigger">on:
+  push:
+    branches: [master, main]
+  workflow_dispatch: {}      # "Run workflow" button in the Actions tab
+
+permissions:
+  id-token: write            # needed for the OIDC login
+  contents: read
+
+concurrency:
+  group: deploy-aws
+  cancel-in-progress: false</script>
+<script type="text/plain" id="c-wf-test">test:
+  runs-on: ubuntu-latest
+  steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Syntax check every Python file
+      run: python -m py_compile data_generator/*.py glue_jobs/*.py airflow/dags/*.py infra/*.py
+    - name: Generator produces a day of data and a manifest
+      run: |
+        python data_generator/generate_data.py --start-date 2026-12-10 --output-dir /tmp/sample
+        test -s /tmp/sample/raw/orders/ingest_date=2026-12-10/orders_20261210.json
+        test -s /tmp/sample/control/manifests/ingest_date=2026-12-10/manifest.json</script>
+<script type="text/plain" id="c-wf-login">deploy:
+  needs: test
+  runs-on: ubuntu-latest
+  if: vars.AWS_DEPLOY_ROLE_ARN != '' && vars.ECOM_BUCKET != ''
+  steps:
+    - uses: actions/checkout@v4
+    - name: Log in to AWS (OIDC, no keys)
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+        aws-region: ${{ env.AWS_REGION }}</script>
+<script type="text/plain" id="c-wf-glue">- name: Upload Glue scripts
+  run: |
+    aws s3 sync glue_jobs/ "s3://$BUCKET/scripts/glue_jobs/" \
+      --delete --exclude "*" --include "*.py"
+
+- name: Create or update Glue jobs
+  run: |
+    pip install --quiet boto3
+    python infra/deploy_glue_jobs.py --bucket "$BUCKET" --region "$AWS_REGION"</script>
+<script type="text/plain" id="c-wf-rest">- name: Deploy Lambda (source system)
+  run: |
+    cd data_generator
+    zip -q ../generator.zip generate_data.py lambda_function.py
+    cd ..
+    aws s3 cp generator.zip "s3://$BUCKET/scripts/lambda/generator-${GITHUB_SHA}.zip"
+    aws lambda update-function-code --function-name "$LAMBDA_NAME" \
+      --zip-file fileb://generator.zip --query 'LastModified' --output text
+
+- name: Upload Airflow DAGs and compose file
+  run: |
+    aws s3 sync airflow/ "s3://$BUCKET/scripts/airflow/" --delete \
+      --exclude "logs/*" --exclude ".env" --exclude "*__pycache__*"</script>
+
+<script type="text/plain" id="c-dg-def">def job_definitions(bucket: str, role_arn: str) -> dict:
+    common_args = {
+        "--BUCKET": bucket,
+        "--INGEST_DATE": "2026-12-10",  # default only; Airflow passes the real date
+        "--job-language": "python",
+        "--enable-metrics": "true",
+        "--enable-continuous-cloudwatch-log": "true",
+        "--enable-spark-ui": "true",
+        "--spark-event-logs-path": f"s3://{bucket}/spark-logs/",
+        "--TempDir": f"s3://{bucket}/temp/",
+    }</script>
+<script type="text/plain" id="c-dg-job">    def job(script: str, description: str, max_concurrent: int, extra_args: dict) -> dict:
+        return {
+            "Description": description,
+            "Role": role_arn,
+            "Command": {
+                "Name": "glueetl",
+                "ScriptLocation": f"s3://{bucket}/scripts/glue_jobs/{script}",
+                "PythonVersion": "3",
+            },
+            "DefaultArguments": {**common_args, **extra_args},
+            "ExecutionProperty": {"MaxConcurrentRuns": max_concurrent},
+            "GlueVersion": "5.0",
+            "WorkerType": "G.1X",
+            "NumberOfWorkers": 2,
+            "Timeout": 30,
+            "MaxRetries": 0,  # Airflow owns retries
+        }
+
+    return {
+        "ecom_raw_to_processed": job(
+            "raw_to_processed.py", "Raw JSON/CSV -> ... Parquet", 3, {}),
+        "ecom_processed_to_curated": job(
+            "processed_to_curated.py", "Processed Parquet -> Iceberg", 1,
+            {"--datalake-formats": "iceberg"}),
+    }</script>
+<script type="text/plain" id="c-dg-main">def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--bucket", required=True)
+    parser.add_argument("--region", default="us-east-1")
+    args = parser.parse_args()
+
+    account = boto3.client("sts").get_caller_identity()["Account"]
+    role_arn = f"arn:aws:iam::{account}:role/{GLUE_ROLE_NAME}"
+    glue = boto3.client("glue", region_name=args.region)
+
+    for name, definition in job_definitions(args.bucket, role_arn).items():
+        try:
+            glue.get_job(JobName=name)
+            glue.update_job(JobName=name, JobUpdate=definition)
+            print(f"updated {name}")
+        except glue.exceptions.EntityNotFoundException:
+            glue.create_job(Name=name, Tags=TAGS, **definition)
+            print(f"created {name}")</script>
+
+<script type="text/plain" id="c-lf-dates">def dates_from_event(event: dict):
+    if event.get("start_date"):
+        start = parse_date(event["start_date"])
+        end = parse_date(event.get("end_date") or event["start_date"])
+    elif event.get("date"):
+        start = end = parse_date(event["date"])
+    else:
+        start = end = (datetime.now(timezone.utc) - timedelta(days=1)).date()
+
+    if end < start:
+        raise ValueError(f"end_date {end} is before start_date {start}")
+    if (end - start).days + 1 > MAX_DAYS_PER_CALL:
+        raise ValueError(f"at most {MAX_DAYS_PER_CALL} days per call")
+
+    d = start
+    while d <= end:
+        yield d
+        d += timedelta(days=1)</script>
+<script type="text/plain" id="c-lf-handler">def lambda_handler(event, context):
+    bucket = os.environ["ECOM_BUCKET"]
+    region = os.environ.get("AWS_REGION", "us-east-1")
+    done = []
+    for d in dates_from_event(event or {}):
+        files = generate_for_date(d, bucket=bucket, region=region)
+        print(f"{d}: delivered {len(files)} files to s3://{bucket}/")
+        done.append(d.isoformat())
+    return {"bucket": bucket, "dates": done}</script>
+
+<script type="text/plain" id="c-gd-rng">EPOCH = date(2026, 11, 1)      # the shop "opens" on this date
+BASE_CUSTOMERS = 150           # customers on opening day
+NEW_CUSTOMERS_PER_DAY = 3      # sign-ups per day after that
+CUSTOMER_MOVE_RATE = 0.03      # daily chance a customer changes city
+PRICE_CHANGE_RATE = 0.02       # daily chance a product changes price
+
+def rng(*parts) -> random.Random:
+    """A random generator seeded by the given parts, so output is repeatable."""
+    return random.Random("|".join(str(p) for p in parts))</script>
+<script type="text/plain" id="c-gd-cust">def customer_count(d: date) -> int:
+    return BASE_CUSTOMERS + max(day_index(d), 0) * NEW_CUSTOMERS_PER_DAY
+
+def customer_version(n: int, d: date) -> int:
+    """How many times customer n has moved city up to date d."""
+    start = max(customer_signup_date(n), EPOCH)
+    moves = 0
+    for i in range(1, (d - start).days + 1):
+        if rng("move", n, start + timedelta(days=i)).random() < CUSTOMER_MOVE_RATE:
+            moves += 1
+    return moves
+
+def customer_record(n: int, d: date) -> Dict:
+    base = rng("customer", n)
+    first, last = base.choice(FIRST_NAMES), base.choice(LAST_NAMES)
+    version = customer_version(n, d)
+    city, state, country = rng("city", n, version).choice(CITIES)
+    ...
+
+def generate_customers(d: date) -> List[Dict]:
+    rows = [customer_record(n, d) for n in range(1, customer_count(d) + 1)]
+    # messy source: a few emails in upper case with spaces, one duplicate row
+    r = rng("customers-mess", d)
+    for row in r.sample(rows, 3):
+        row["email"] = "  " + row["email"].upper() + " "
+    rows.append(dict(r.choice(rows)))
+    return rows</script>
+<script type="text/plain" id="c-gd-prod">def product_price(pid: str, base_price: float, d: date) -> float:
+    price = base_price
+    for i in range(0, max(day_index(d), 0) + 1):
+        r = rng("price", pid, EPOCH + timedelta(days=i))
+        if r.random() < PRICE_CHANGE_RATE:
+            price = round(base_price * r.uniform(0.85, 1.15), 0) - 1  # e.g. 2499
+    return float(price)</script>
+<script type="text/plain" id="c-gd-base">def base_orders(d: date) -> List[Dict]:
+    """The clean orders placed on day d (no duplicates, no late data)."""
+    r = rng("orders", d)
+    prices = {p[0]: product_price(p[0], p[4], d) for p in PRODUCTS}
+    n_customers = customer_count(d)
+    orders = []
+    for i in range(1, r.randint(*ORDERS_PER_DAY) + 1):
+        pid = r.choice(PRODUCTS)[0]
+        qty = r.choices([1, 2, 3, 4, 5], weights=[60, 20, 10, 6, 4])[0]
+        price = prices[pid]
+        discount = round(price * qty * r.choice([0, 0, 0, 0.05, 0.10, 0.15]), 2)
+        placed = datetime.combine(d, datetime.min.time()) + timedelta(seconds=r.randint(0, 86399))
+        orders.append({
+            "order_id": f"ORD-{d:%Y%m%d}-{i:05d}",
+            "customer_id": f"C{r.randint(1, n_customers):05d}",
+            "product_id": pid,
+            "order_timestamp": fmt_ts(placed),
+            "quantity": qty, "unit_price": price, "discount_amount": discount,
+            "order_status": r.choice(STATUSES),
+            "payment_method": r.choice(PAYMENT_METHODS),
+            "updated_at": fmt_ts(placed + timedelta(minutes=r.randint(1, 30))),
+        })
+    return orders</script>
+<script type="text/plain" id="c-gd-mess">def generate_orders(d: date) -> List[Dict]:
+    r = rng("orders-file", d)
+    orders = base_orders(d)
+    yesterday = d - timedelta(days=1)
+
+    # 1. Late-arriving orders: placed yesterday, only arriving in today's file
+    late_r = rng("late", d)
+    for i in range(1, late_r.randint(5, 12) + 1):
+        late = dict(late_r.choice(base_orders(yesterday)))
+        late["order_id"] = f"ORD-{yesterday:%Y%m%d}-9{i:04d}"
+        orders.append(late)
+
+    # 2. Status updates for yesterday's PENDING / SHIPPED orders
+    for o in base_orders(yesterday):
+        if o["order_status"] in ("PENDING", "SHIPPED") and r.random() < 0.5:
+            upd = dict(o)
+            upd["order_status"] = "COMPLETED" if o["order_status"] == "SHIPPED" else r.choice(["SHIPPED", "CANCELLED"])
+            upd["updated_at"] = fmt_ts(datetime.combine(d, datetime.min.time()) + timedelta(hours=r.randint(6, 20)))
+            orders.append(upd)
+
+    # 3. Exact duplicates (the source system sends some records twice)
+    orders.extend(dict(o) for o in r.sample(orders, max(1, len(orders) // 50)))
+
+    # 4. Invalid records that must be rejected
+    bad = r.sample(base_orders(d), 4)
+    bad[0]["customer_id"] = None
+    bad[1]["quantity"] = -2
+    bad[2]["order_status"] = "UNKNOWN"
+    bad[3]["order_id"] = None
+    ...
+    r.shuffle(orders)
+    return orders</script>
+<script type="text/plain" id="c-gd-out">def build_files(d: date) -> Dict[str, str]:
+    """Return {s3_key: file_content} for one ingest date."""
+    part = f"ingest_date={d.isoformat()}"
+    stamp = d.strftime("%Y%m%d")
+    return {
+        f"raw/orders/{part}/orders_{stamp}.json": to_json_lines(generate_orders(d)),
+        f"raw/customers/{part}/customers_{stamp}.csv": to_csv(generate_customers(d)),
+        f"raw/products/{part}/products_{stamp}.csv": to_csv(generate_products(d)),
+    }
+
+def build_manifest(d: date, files: Dict[str, str]) -> str:
+    """Control file listing the day's files and row counts (CSV rows exclude the header)."""
+    entries = []
+    for key, body in files.items():
+        lines = body.count("\n")
+        entries.append({"key": key, "rows": lines - 1 if key.endswith(".csv") else lines})
+    return json.dumps({"ingest_date": d.isoformat(), "files": entries}, indent=2)
+
+def generate_for_date(d, bucket=None, output_dir=None, region=None):
+    """Build one day's files plus the manifest, and deliver them (manifest last)."""
+    files = build_files(d)
+    files[manifest_key(d)] = build_manifest(d, files)  # dict order: manifest is delivered last
+    if bucket:
+        upload_s3(files, bucket, region)
+    if output_dir:
+        write_local(files, output_dir)
+    return files</script>
+
+<script type="text/plain" id="c-dag-set">BUCKET = Variable.get("ecom_bucket", default_var="YOUR_BUCKET_NAME")
+REGION = Variable.get("aws_region", default_var="us-east-1")
+ATHENA_OUTPUT = f"s3://{BUCKET}/athena-results/airflow/"
+
+default_args = {
+    "owner": "data-engineering",
+    "retries": 1,
+    "retry_delay": timedelta(minutes=2),
+    "execution_timeout": timedelta(minutes=45),
+}</script>
+<script type="text/plain" id="c-dag-dag">with DAG(
+    dag_id="ecom_daily_pipeline",
+    description="Daily e-commerce pipeline: S3 raw -> Glue -> Iceberg -> quality checks",
+    start_date=datetime(2026, 12, 10),
+    schedule="@daily",      # midnight UTC; the run for day D starts on D+1
+    catchup=True,           # runs every missed day since start_date, in order
+    max_active_runs=1,      # SCD Type 2 needs days loaded in order
+    default_args=default_args,
+    tags=["ecommerce", "glue", "iceberg"],
+) as dag:</script>
+<script type="text/plain" id="c-dag-sensor">    wait_for_export = S3KeySensor(
+        task_id="wait_for_source_export",
+        bucket_name=BUCKET,
+        bucket_key="control/manifests/ingest_date={{ ds }}/manifest.json",
+        aws_conn_id="aws_default",
+        mode="reschedule",              # frees the worker slot between checks
+        poke_interval=120,              # check every 2 minutes
+        timeout=23 * 60 * 60,           # wait up to 23 hours for the delivery
+        soft_fail=True,                 # no delivery that day -> skipped, not failed
+        retries=0,
+    )</script>
+<script type="text/plain" id="c-dag-glue">    raw_to_processed = GlueJobOperator(
+        task_id="raw_to_processed",
+        job_name="ecom_raw_to_processed",
+        script_args={"--INGEST_DATE": "{{ ds }}", "--BUCKET": BUCKET},
+        region_name=REGION,
+        wait_for_completion=True,
+        verbose=False,
+    )
+
+    processed_to_curated = GlueJobOperator(
+        task_id="processed_to_curated",
+        job_name="ecom_processed_to_curated",
+        script_args={"--INGEST_DATE": "{{ ds }}", "--BUCKET": BUCKET},
+        region_name=REGION,
+        wait_for_completion=True,
+        verbose=False,
+    )</script>
+<script type="text/plain" id="c-dag-athena">def run_athena_query(sql: str) -> list:
+    """Run one Athena query, wait for it, return the result rows (no header)."""
+    athena = boto3.client("athena", region_name=REGION)
+    qid = athena.start_query_execution(
+        QueryString=sql,
+        ResultConfiguration={"OutputLocation": ATHENA_OUTPUT},
+    )["QueryExecutionId"]
+
+    while True:
+        status = athena.get_query_execution(QueryExecutionId=qid)["QueryExecution"]["Status"]
+        if status["State"] in ("SUCCEEDED", "FAILED", "CANCELLED"):
+            break
+        time.sleep(2)
+    if status["State"] != "SUCCEEDED":
+        raise AirflowException(f"Athena query failed: {status.get('StateChangeReason')}\n{sql}")
+
+    rows = athena.get_query_results(QueryExecutionId=qid)["ResultSet"]["Rows"]
+    return [[c.get("VarCharValue") for c in r["Data"]] for r in rows[1:]]</script>
+<script type="text/plain" id="c-dag-dq">def data_quality_checks(ds: str, **_) -> None:
+    """Fail the run if the curated data breaks any rule."""
+    checks = [
+        # (name, SQL returning one number, rule)
+        ("orders loaded for this ingest date",
+         f"SELECT count(*) FROM ecom_curated.fact_orders WHERE ingest_date = DATE '{ds}'",
+         lambda n: n > 0),
+        ("no duplicate order_id in fact_orders",
+         "SELECT count(*) FROM (SELECT order_id FROM ecom_curated.fact_orders "
+         "GROUP BY order_id HAVING count(*) > 1)",
+         lambda n: n == 0),
+        # ... 5 more: null keys, negative amounts, one current row per
+        #     customer, unknown products, daily aggregate exists
+    ]
+
+    failed = []
+    for name, sql, rule in checks:
+        value = int(run_athena_query(sql)[0][0])
+        ok = rule(value)
+        print(f"[{'PASS' if ok else 'FAIL'}] {name}: {value}")
+        if not ok:
+            failed.append(name)
+
+    if failed:
+        raise AirflowException(f"Data quality checks failed: {failed}")</script>
+<script type="text/plain" id="c-dag-deps">    start = EmptyOperator(task_id="start")
+    quality = PythonOperator(task_id="data_quality_checks",
+                             python_callable=data_quality_checks)
+    end = EmptyOperator(task_id="end")
+
+    start >> wait_for_export >> raw_to_processed >> processed_to_curated >> quality >> end</script>
+
+<script type="text/plain" id="c-j1-setup">args = getResolvedOptions(sys.argv, ["JOB_NAME", "BUCKET", "INGEST_DATE"])
+BUCKET = args["BUCKET"]
+INGEST_DATE = args["INGEST_DATE"]
+RAW = f"s3://{BUCKET}/raw"
+PROCESSED = f"s3://{BUCKET}/processed"
+
+sc = SparkContext()
+glue_context = GlueContext(sc)
+spark = glue_context.spark_session
+job = Job(glue_context)
+job.init(args["JOB_NAME"], args)
+
+# Overwrite only the partitions we write, never the whole table
+spark.conf.set("spark.sql.sources.partitionOverwriteMode", "dynamic")</script>
+<script type="text/plain" id="c-j1-schema">VALID_STATUSES = ["PENDING", "SHIPPED", "COMPLETED", "CANCELLED"]
+
+# Schema-on-read: we decide the types, not the file
+ORDERS_SCHEMA = StructType([
+    StructField("order_id", StringType()),
+    StructField("customer_id", StringType()),
+    StructField("product_id", StringType()),
+    StructField("order_timestamp", StringType()),
+    StructField("quantity", IntegerType()),
+    StructField("unit_price", DecimalType(10, 2)),
+    StructField("discount_amount", DecimalType(10, 2)),
+    StructField("order_status", StringType()),
+    StructField("payment_method", StringType()),
+    StructField("updated_at", StringType()),
+])
+
+orders_raw = spark.read.schema(ORDERS_SCHEMA).json(f"{RAW}/orders/ingest_date={INGEST_DATE}/")
+raw_count = orders_raw.count()
+
+orders = (orders_raw
+          .withColumn("order_id", F.trim("order_id"))
+          .withColumn("order_status", F.upper(F.trim("order_status")))
+          .withColumn("order_ts", F.to_timestamp("order_timestamp", "yyyy-MM-dd HH:mm:ss"))
+          .withColumn("updated_at", F.to_timestamp("updated_at", "yyyy-MM-dd HH:mm:ss"))
+          ...)</script>
+<script type="text/plain" id="c-j1-valid"># Validation rules: each failed rule gives a reason; a row with no reason is valid
+reject_reason = (F.when(F.col("order_id").isNull(), "missing order_id")
+                  .when(F.col("customer_id").isNull(), "missing customer_id")
+                  .when(F.col("product_id").isNull(), "missing product_id")
+                  .when(F.col("order_ts").isNull(), "invalid order_timestamp")
+                  .when(F.col("quantity").isNull() | (F.col("quantity") <= 0), "quantity must be positive")
+                  .when(F.col("unit_price").isNull() | (F.col("unit_price") < 0), "invalid unit_price")
+                  .when(~F.col("order_status").isin(VALID_STATUSES), "unknown order_status"))
+orders = orders.withColumn("reject_reason", reject_reason)
+
+rejected = orders.where(F.col("reject_reason").isNotNull())
+valid = orders.where(F.col("reject_reason").isNull()).drop("reject_reason")</script>
+<script type="text/plain" id="c-j1-dedupe">def latest_per_key(df: DataFrame, key: str, order_col: str) -> DataFrame:
+    """Keep one row per key: the one with the newest order_col."""
+    w = Window.partitionBy(key).orderBy(F.col(order_col).desc())
+    return df.withColumn("_rn", F.row_number().over(w)).where("_rn = 1").drop("_rn")
+
+# Exact duplicates and status updates: keep the latest version of each order
+valid = latest_per_key(valid, "order_id", "updated_at")
+
+valid = (valid
+         .withColumn("discount_amount", F.coalesce("discount_amount", F.lit(0)).cast(DecimalType(10, 2)))
+         .withColumn("total_amount",
+                     F.round(F.col("quantity") * F.col("unit_price") - F.col("discount_amount"), 2)
+                      .cast(DecimalType(12, 2)))
+         .withColumn("order_date", F.to_date("order_ts"))
+         .withColumn("processed_at", F.current_timestamp())
+         .select("order_id", "customer_id", "product_id", "order_ts", "order_date", ...))</script>
+<script type="text/plain" id="c-j1-write">def write_partition(df: DataFrame, entity: str) -> None:
+    (df.withColumn("ingest_date", F.lit(INGEST_DATE))
+       .write.mode("overwrite")
+       .partitionBy("ingest_date")
+       .parquet(f"{PROCESSED}/{entity}"))
+
+write_partition(valid, "orders")
+write_partition(rejected.withColumn("rejected_at", F.current_timestamp()), "_rejected/orders")</script>
+<script type="text/plain" id="c-j1-dims">customers_raw = spark.read.option("header", "true").csv(f"{RAW}/customers/ingest_date={INGEST_DATE}/")
+customers = (customers_raw
+             .select([F.trim(F.col(c)).alias(c) for c in customers_raw.columns])
+             .withColumn("email", F.lower("email"))
+             .withColumn("signup_date", F.to_date("signup_date"))
+             .withColumn("updated_at", F.to_timestamp("updated_at", "yyyy-MM-dd HH:mm:ss"))
+             .where(F.col("customer_id").isNotNull()))
+customers = latest_per_key(customers, "customer_id", "updated_at")
+write_partition(customers, "customers")
+
+products_raw = spark.read.option("header", "true").csv(f"{RAW}/products/ingest_date={INGEST_DATE}/")
+products = (products_raw
+            .select([F.trim(F.col(c)).alias(c) for c in products_raw.columns])
+            .withColumn("unit_price", F.col("unit_price").cast(DecimalType(10, 2)))
+            .withColumn("is_active", F.lower("is_active") == "true")
+            ...)
+products = latest_per_key(products, "product_id", "updated_at")
+write_partition(products, "products")
+
+print(f"[summary] ingest_date={INGEST_DATE} raw_orders={raw_count} "
+      f"valid_orders={valid.count()} rejected_orders={rejected.count()} ...")
+job.commit()</script>
+
+<script type="text/plain" id="c-j2-conf">CATALOG = "glue_catalog"
+DB = f"{CATALOG}.ecom_curated"
+FACT_ORDERS = f"{DB}.fact_orders"
+
+# Iceberg + Glue Data Catalog configuration
+conf = SparkConf()
+conf.set("spark.sql.extensions", "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions")
+conf.set(f"spark.sql.catalog.{CATALOG}", "org.apache.iceberg.spark.SparkCatalog")
+conf.set(f"spark.sql.catalog.{CATALOG}.warehouse", f"s3://{BUCKET}/curated/")
+conf.set(f"spark.sql.catalog.{CATALOG}.catalog-impl", "org.apache.iceberg.aws.glue.GlueCatalog")
+conf.set(f"spark.sql.catalog.{CATALOG}.io-impl", "org.apache.iceberg.aws.s3.S3FileIO")
+
+sc = SparkContext(conf=conf)
+...
+BATCH_TS = F.to_timestamp(F.lit(f"{INGEST_DATE} 00:00:00"))  # SCD2 effective date
+END_OF_TIME = F.to_timestamp(F.lit("9999-12-31 00:00:00"))
+BEGINNING_OF_TIME = F.to_timestamp(F.lit("1900-01-01 00:00:00"))</script>
+<script type="text/plain" id="c-j2-help">def read_processed(entity: str) -> DataFrame:
+    base = f"{PROCESSED}/{entity}"
+    return (spark.read.option("basePath", base)
+            .parquet(f"{base}/ingest_date={INGEST_DATE}")
+            .withColumn("ingest_date", F.to_date(F.lit(INGEST_DATE))))
+
+def align_to_table(df: DataFrame, table: str, keep=()) -> DataFrame:
+    """Select the target table's columns, cast to the target's exact types."""
+    target = spark.table(table).schema
+    cols = [F.col(f.name).cast(f.dataType).alias(f.name) for f in target]
+    return df.select(*cols, *[F.col(c) for c in keep])
+
+def row_hash(*cols: str):
+    return F.sha2(F.concat_ws("||", *[F.coalesce(F.col(c).cast("string"), F.lit("")) for c in cols]), 256)</script>
+<script type="text/plain" id="c-j2-prod">products = (read_processed("products")
+            .withColumn("record_hash", row_hash("product_name", "category", "brand", "unit_price", "is_active"))
+            .withColumn("last_loaded_at", F.current_timestamp()))
+align_to_table(products, DIM_PRODUCTS).createOrReplaceTempView("src_products")
+
+spark.sql(f"""
+    MERGE INTO {DIM_PRODUCTS} t
+    USING src_products s
+    ON t.product_id = s.product_id
+    WHEN MATCHED AND t.record_hash <> s.record_hash THEN UPDATE SET *
+    WHEN NOT MATCHED THEN INSERT *
+""")</script>
+<script type="text/plain" id="c-j2-scd2a">SCD2_COLS = ["first_name", "last_name", "email", "phone", "city", "state", "country"]
+
+incoming = read_processed("customers").withColumn("record_hash", row_hash(*SCD2_COLS))
+current = (spark.table(DIM_CUSTOMERS).where("is_current = true")
+           .select("customer_id", F.col("record_hash").alias("current_hash")))
+
+compared = incoming.join(current, "customer_id", "left")
+new_or_changed = compared.where(F.col("current_hash").isNull() |
+                                (F.col("current_hash") != F.col("record_hash")))
+changed = new_or_changed.where(F.col("current_hash").isNotNull())
+# count BEFORE the MERGE (afterwards the comparison would find nothing new)
+n_new_or_changed, n_changed = new_or_changed.count(), changed.count()
+
+versioned = (new_or_changed
+             .withColumn("effective_from", F.when(F.col("current_hash").isNull(), BEGINNING_OF_TIME)
+                                            .otherwise(BATCH_TS))
+             .withColumn("effective_to", END_OF_TIME)
+             .withColumn("is_current", F.lit(True))
+             .withColumn("last_loaded_at", F.current_timestamp()))</script>
+<script type="text/plain" id="c-j2-scd2b"># Rows with merge_key = customer_id close the old version;
+# rows with merge_key = NULL never match, so they insert the new version.
+to_close = align_to_table(versioned.where(F.col("current_hash").isNotNull()), DIM_CUSTOMERS) \
+    .withColumn("merge_key", F.col("customer_id"))
+to_insert = align_to_table(versioned, DIM_CUSTOMERS).withColumn("merge_key", F.lit(None).cast("string"))
+to_close.unionByName(to_insert).createOrReplaceTempView("src_customers")
+
+spark.sql(f"""
+    MERGE INTO {DIM_CUSTOMERS} t
+    USING src_customers s
+    ON t.customer_id = s.merge_key AND t.is_current = true
+    WHEN MATCHED THEN UPDATE SET
+        t.is_current = false,
+        t.effective_to = s.effective_from,
+        t.last_loaded_at = s.last_loaded_at
+    WHEN NOT MATCHED AND s.merge_key IS NULL THEN INSERT
+        (customer_id, first_name, ..., effective_from, effective_to, is_current, record_hash, last_loaded_at)
+    VALUES
+        (s.customer_id, s.first_name, ..., s.effective_from, s.effective_to, s.is_current, s.record_hash, s.last_loaded_at)
+""")</script>
+<script type="text/plain" id="c-j2-fact">orders = read_processed("orders").withColumn("loaded_at", F.current_timestamp())
+align_to_table(orders, FACT_ORDERS).createOrReplaceTempView("src_orders")
+
+spark.sql(f"""
+    MERGE INTO {FACT_ORDERS} t
+    USING src_orders s
+    ON t.order_id = s.order_id
+    WHEN MATCHED AND s.updated_at > t.updated_at THEN UPDATE SET *
+    WHEN NOT MATCHED THEN INSERT *
+""")</script>
+<script type="text/plain" id="c-j2-agg">touched_dates = [r.order_date for r in orders.select("order_date").distinct().collect()]
+
+daily = (spark.table(FACT_ORDERS).alias("f")
+         .where(F.col("f.order_date").isin(touched_dates))
+         .where(F.col("f.order_status") != "CANCELLED")
+         .join(spark.table(DIM_PRODUCTS).alias("p"), F.col("f.product_id") == F.col("p.product_id"), "left")
+         .groupBy(F.col("f.order_date").alias("order_date"),
+                  F.coalesce(F.col("p.category"), F.lit("Unknown")).alias("category"))
+         .agg(F.countDistinct("f.order_id").alias("total_orders"),
+              F.sum("f.quantity").alias("total_units"),
+              F.sum("f.total_amount").alias("gross_revenue"),
+              F.countDistinct("f.customer_id").alias("unique_customers"))
+         .withColumn("last_loaded_at", F.current_timestamp()))
+
+align_to_table(daily, AGG_DAILY_SALES).writeTo(AGG_DAILY_SALES).overwritePartitions()
+
+print(f"[summary] ingest_date={INGEST_DATE} products={products.count()} "
+      f"customers_new_or_changed={n_new_or_changed} customers_changed={n_changed} ...")
+job.commit()</script>
+
+<script>
+{
+const S=[
+{id:'workflow',lane:'deploy',file:'.github/workflows/deploy.yml',name:'CI/CD workflow',lang:'yaml',
+ short:'Tests every push, then deploys all code to AWS.',
+ facts:[['Runs on','GitHub’s servers (ubuntu-latest)'],['Triggered by','git push to master, or “Run workflow”'],['Reads','your repo'],['Writes','s3://bucket/scripts/, Glue job settings, Lambda code']],
+ steps:[
+  {t:'When it runs, and how it logs in',sub:'triggers, permissions',code:'c-wf-trigger',
+   ex:['<b>on: push</b>: every push to <code>master</code> starts the workflow. <b>workflow_dispatch</b> adds a manual “Run workflow” button.','<b>id-token: write</b> lets GitHub ask for a short-lived identity token. AWS trusts that token (OIDC), so no AWS keys are stored in GitHub.','<b>concurrency</b>: two quick pushes deploy one after the other, never at the same time.'],
+   note:['why','Why OIDC?','Access keys in GitHub secrets can leak and never expire. The OIDC token lasts minutes and only works for your repo and branch.']},
+  {t:'Test job',sub:'quality gate before deploy',code:'c-wf-test',
+   ex:['Installs Python 3.12 on a fresh machine.','<code>py_compile</code> checks every Python file for syntax errors. A typo fails here, not in AWS at 2 a.m.','Runs the generator locally and checks that the orders file and the manifest exist and are not empty (<code>test -s</code>).'],
+   note:['tip','Fail fast','If this job fails, the deploy job never starts: broken code cannot reach AWS.']},
+  {t:'Deploy job: AWS login',sub:'needs: test',code:'c-wf-login',
+   ex:['<b>needs: test</b>: waits for the test job to pass.','<b>if:</b> skips deploying until you set the two repo variables, so a fresh fork does not fail.','<b>configure-aws-credentials</b> swaps the GitHub token for temporary credentials of <code>ecom-github-deploy-role</code>.']},
+  {t:'Deploy Glue code and job settings',sub:'s3 sync + deploy_glue_jobs.py',code:'c-wf-glue',
+   ex:['<code>aws s3 sync … --delete</code> makes <code>scripts/glue_jobs/</code> an exact copy of the Git folder: new files uploaded, removed files deleted.','Then runs <code>infra/deploy_glue_jobs.py</code> (next script on the map), which creates or updates the two Glue jobs.']},
+  {t:'Deploy Lambda and Airflow files',sub:'zip, update-function-code, s3 sync',code:'c-wf-rest',
+   ex:['Zips the two generator files and pushes them into the Lambda with <code>update-function-code</code>. A copy named with the commit id stays in <code>scripts/lambda/</code> for history.','Syncs <code>airflow/</code> (DAGs + docker-compose) to <code>scripts/airflow/</code>. It never uploads <code>.env</code> or logs.','On EC2 the dag-sync container copies new DAGs into Airflow within 60 seconds.']}],
+ funcs:[['test','Syntax check + generator smoke test'],['deploy','Login, then Glue, Lambda and Airflow deploys']],
+ quiz:[['You push a DAG with a syntax error. What happens?','The test job fails at py_compile, so the deploy job never runs. AWS keeps the last good version.'],['Why does the workflow need id-token: write?','To request the OIDC token that AWS exchanges for temporary role credentials; no stored keys.']]},
+
+{id:'deployer',lane:'deploy',file:'infra/deploy_glue_jobs.py',name:'Glue job deployer',lang:'python',
+ short:'Creates or updates both Glue jobs from code.',
+ facts:[['Runs on','GitHub Actions (called by deploy.yml)'],['Triggered by','every deploy'],['Reads','job settings written in this file'],['Writes','Glue jobs ecom_raw_to_processed, ecom_processed_to_curated']],
+ steps:[
+  {t:'Shared job arguments',sub:'job_definitions()',code:'c-dg-def',
+   ex:['<code>--BUCKET</code> and <code>--INGEST_DATE</code> become parameters inside the Glue scripts. The date here is only a default: Airflow passes the real one every run.','The <code>--enable-*</code> flags switch on metrics, live CloudWatch logs and the Spark UI.','<code>--TempDir</code> and <code>--spark-event-logs-path</code> keep Glue’s working files inside your bucket.']},
+  {t:'One definition per job',sub:'job() helper',code:'c-dg-job',
+   ex:['<b>ScriptLocation</b> points at the file CI/CD just uploaded, so the job always runs the code in Git.','<b>Glue 5.0, G.1X × 2</b>: the smallest useful Spark cluster, about a few cents per run.','<b>MaxConcurrentRuns</b>: 3 for job 1, but <b>1 for job 2</b>, because SCD Type 2 must load days one at a time.','<b>--datalake-formats iceberg</b> on job 2 loads the Iceberg libraries.','<b>MaxRetries 0</b>: Airflow decides about retries, so failures are not retried twice.']},
+  {t:'Create or update',sub:'main()',code:'c-dg-main',
+   ex:['Finds the account id with STS, builds the Glue role ARN.','For each job: if <code>get_job</code> finds it, <code>update_job</code>; if it raises <code>EntityNotFoundException</code>, <code>create_job</code> with tags.','Running it twice is safe: the second run just updates to the same settings (idempotent).'],
+   note:['why','Why jobs as code?','A change to workers or timeout goes through Git review like any code, and a new environment gets identical jobs.']}],
+ funcs:[['job_definitions(bucket, role_arn)','Returns the full settings for both jobs'],['main()','Reads args, then creates or updates each job']],
+ quiz:[['Why is MaxConcurrentRuns 1 for job 2?','Two days loading at once would race on the SCD Type 2 customer history and could create two current rows.'],['Where does the Glue job get its code from?','From ScriptLocation: s3://bucket/scripts/glue_jobs/…, uploaded by CI/CD from Git.']]},
+
+{id:'lambda',lane:'run',file:'data_generator/lambda_function.py',name:'Lambda handler',lang:'python',
+ short:'Test data tool: you run it by hand to “deliver” a day.',
+ facts:[['Runs on','AWS Lambda, Python 3.12'],['Triggered by','you: Lambda console → Test'],['Reads','the Test event JSON, ECOM_BUCKET'],['Writes','raw/… files + control/…/manifest.json']],
+ steps:[
+  {t:'Work out which dates to generate',sub:'dates_from_event()',code:'c-lf-dates',
+   ex:['<code>{}</code> → yesterday (UTC). That matches the run Airflow is waiting for today.','<code>{"date": "2026-12-10"}</code> → one day.','<code>{"start_date": …, "end_date": …}</code> → a range, oldest first.','Guards: end before start, or more than 31 days, raise an error instead of doing something odd.','<code>yield</code> hands back one date at a time (a generator).']},
+  {t:'Deliver each day',sub:'lambda_handler()',code:'c-lf-handler',
+   ex:['Lambda calls <code>lambda_handler(event, context)</code> every time you click Test.','Reads the bucket from the environment variable, so nothing is hard-coded.','For each date calls <code>generate_for_date</code> from generate_data.py, which uploads the files and then the manifest.','Returns a small JSON summary that you see in the Test result.'],
+   note:['warn','Not part of the pipeline','It only simulates the source team’s delivery. The pipeline starts when the manifest appears.']}],
+ funcs:[['dates_from_event(event)','Turns the Test JSON into a list of dates'],['lambda_handler(event, context)','Entry point; generates and uploads each date']],
+ quiz:[['You click Test with {} on 2026-12-12. Which date is generated?','2026-12-11 (yesterday in UTC).'],['Why is the bucket an environment variable?','The same code works in any account or bucket; only configuration changes.']]},
+
+{id:'generator',lane:'run',file:'data_generator/generate_data.py',name:'Data generator',lang:'python',
+ short:'Builds realistic, messy shop data for one date.',
+ facts:[['Runs on','inside the Lambda (or your laptop for tests)'],['Called by','lambda_handler, or the CLI'],['Reads','nothing: everything comes from the date'],['Writes','3 data files + manifest per date']],
+ steps:[
+  {t:'Repeatable randomness',sub:'settings and rng()',code:'c-gd-rng',
+   ex:['The shop “opens” on <b>EPOCH</b> (2026-11-01) with 150 customers and gains 3 a day.','<code>rng("orders", date)</code> seeds Python’s random generator with text. The same date always gives the same numbers.','So the same date always produces identical files: re-running a day never creates new data (idempotent).']},
+  {t:'Customers and their moves',sub:'customer_version(), generate_customers()',code:'c-gd-cust',
+   ex:['Each day every customer has a 3% chance to move city. <code>customer_version</code> counts the moves so far.','The city is picked with <code>rng("city", n, version)</code>: a new version means a new city. This feeds the SCD Type 2 table.','Messy data on purpose: 3 emails in capitals with spaces, plus one duplicated row.']},
+  {t:'Product prices',sub:'product_price()',code:'c-gd-prod',
+   ex:['Walks day by day from EPOCH; each product has a 2% daily chance of a new price (±15%, ending in 9).','Prices change but names do not: this feeds the SCD Type 1 table, where the old price is simply overwritten.']},
+  {t:'Clean orders for a day',sub:'base_orders()',code:'c-gd-base',
+   ex:['300 to 450 orders a day, ids like <code>ORD-20261211-00042</code>.','Quantity is weighted (mostly 1), discount is 0, 5, 10 or 15%, time is random within the day.','<code>updated_at</code> is a few minutes after the order: it is how later steps know which version is newest.']},
+  {t:'Make it messy like a real source',sub:'generate_orders()',code:'c-gd-mess',
+   ex:['<b>Late orders</b>: 5 to 12 orders placed yesterday arrive only in today’s file.','<b>Status updates</b>: half of yesterday’s PENDING/SHIPPED orders come again with a new status and a later <code>updated_at</code>.','<b>Exact duplicates</b>: about 2% of rows are sent twice.','<b>Invalid rows</b>: missing customer, quantity −2, status UNKNOWN, missing order id.','Finally the list is shuffled, like a real export.'],
+   note:['tip','Each mess has a fix','Duplicates and updates → Glue job 1 dedupe and job 2 MERGE. Invalid rows → job 1 rejects. Late orders → job 2 rebuilds older dates.']},
+  {t:'Files, manifest, delivery',sub:'build_files(), build_manifest(), generate_for_date()',code:'c-gd-out',
+   ex:['<code>build_files</code> returns <code>{S3 key: file text}</code>: orders as JSON lines, customers and products as CSV, all under <code>ingest_date=YYYY-MM-DD/</code>.','<code>build_manifest</code> lists every file with its row count.','The manifest is added to the dict last, and dicts keep insertion order, so it is uploaded last.','Then uploads to S3 (Lambda) or writes to a folder (local test).'],
+   note:['why','Why the manifest last?','The Airflow sensor waits for it. If it exists, all three data files are already complete.']}],
+ funcs:[['rng(*parts)','Seeded random generator: same input, same output'],['generate_customers(d)','Full customer snapshot for a day, with moves and mess'],['generate_products(d)','40 products with today’s prices'],['base_orders(d)','Clean orders placed on day d'],['generate_orders(d)','Adds late, updated, duplicate and invalid rows'],['build_files(d)','S3 key → file text for the 3 files'],['build_manifest(d, files)','Control file with row counts'],['generate_for_date(d, …)','Builds everything and delivers it, manifest last'],['main()','Command line: --start-date, --end-date, --bucket or --output-dir']],
+ quiz:[['Why must the generator be deterministic?','So re-running a day produces identical files, and the pipeline’s idempotency can be tested.'],['Which function creates the SCD Type 2 changes?','customer_version / customer_record: a move changes the city for that customer.']]},
+
+{id:'dag',lane:'run',file:'airflow/dags/ecom_daily_pipeline.py',name:'Airflow DAG',lang:'python',
+ short:'Waits for the delivery, runs both Glue jobs, checks the result.',
+ facts:[['Runs on','Airflow scheduler on EC2 (Docker)'],['Triggered by','schedule @daily, or Trigger DAG'],['Reads','the manifest in S3, Athena results'],['Writes','nothing itself: starts Glue and Athena']],
+ steps:[
+  {t:'Settings and defaults',sub:'Variables, default_args',code:'c-dag-set',
+   ex:['<code>Variable.get("ecom_bucket")</code> reads <code>AIRFLOW_VAR_ECOM_BUCKET</code> from the container environment (set from .env).','<b>default_args</b> apply to every task: 1 retry after 2 minutes, and a task is killed after 45 minutes.']},
+  {t:'The DAG itself',sub:'schedule, catchup, max_active_runs',code:'c-dag-dag',
+   ex:['<b>@daily</b>: one run per day. The run for 2026-12-11 starts at 2026-12-12 00:00 UTC, and <code>{{ ds }}</code> = 2026-12-11.','<b>catchup=True</b>: switching the DAG on creates runs for every day since 2026-12-10.','<b>max_active_runs=1</b>: days load strictly in order.','<b>tags</b> let you filter the DAG list in the UI.']},
+  {t:'Wait for the delivery',sub:'S3KeySensor',code:'c-dag-sensor',
+   ex:['Checks every 2 minutes whether <code>control/manifests/ingest_date={{ ds }}/manifest.json</code> exists.','<b>reschedule</b> mode: between checks the task sleeps and frees its worker slot.','Waits up to 23 hours. <b>soft_fail</b>: if nothing arrives the run is marked skipped, not failed.'],
+   note:['tip','Your manual flow','DAG switched on → sensor waiting → you click Test on the Lambda → within 2 minutes the sensor turns green.']},
+  {t:'Run the two Glue jobs',sub:'GlueJobOperator × 2',code:'c-dag-glue',
+   ex:['Starts the Glue job by name and passes <code>--INGEST_DATE</code> = the run’s date.','<code>wait_for_completion=True</code>: the task stays running until Glue finishes, then turns green or red.','The code comes from S3 (deployed by CI/CD); Airflow only says “run it for this date”.']},
+  {t:'Athena helper',sub:'run_athena_query()',code:'c-dag-athena',
+   ex:['Starts a query, polls every 2 seconds until it finishes, raises an error if it failed.','Returns the rows without the header row, as lists of strings.']},
+  {t:'Quality gate',sub:'data_quality_checks()',code:'c-dag-dq',
+   ex:['A list of <code>(name, SQL, rule)</code>. Each SQL returns one number; the rule says whether that number is OK.','All 7 checks run; each prints PASS or FAIL in the task log.','If any fail, one <code>AirflowException</code> lists them all and the run turns red.']},
+  {t:'Wire the tasks',sub:'dependencies',code:'c-dag-deps',
+   ex:['<code>&gt;&gt;</code> means “then”. Each task starts only after the previous one succeeded.','<code>start</code> and <code>end</code> are empty markers that make the graph easy to read.']}],
+ funcs:[['run_athena_query(sql)','Runs SQL in Athena and returns the rows'],['data_quality_checks(ds)','Runs 7 checks; fails the task on any violation'],['wait_for_source_export','S3KeySensor on the manifest'],['raw_to_processed / processed_to_curated','GlueJobOperator tasks']],
+ quiz:[['The run for 2026-12-11 starts when, and what is {{ ds }}?','At 2026-12-12 00:00 UTC; ds = 2026-12-11.'],['What happens if no data is delivered for a day?','The sensor waits 23 hours, then soft-fails: that run is skipped and the next day can proceed.'],['Why max_active_runs=1?','SCD Type 2 history must be built in date order.']]},
+
+{id:'job1',lane:'run',file:'glue_jobs/raw_to_processed.py',name:'Glue job 1',lang:'python',
+ short:'Raw JSON/CSV → validated, de-duplicated Parquet.',
+ facts:[['Runs on','AWS Glue 5.0 (Spark 3.5), 2 × G.1X'],['Triggered by','Airflow task raw_to_processed'],['Reads','raw/{orders,customers,products}/ingest_date=D/'],['Writes','processed/…/ingest_date=D/ + _rejected/orders/']],
+ steps:[
+  {t:'Parameters and Spark setup',sub:'getResolvedOptions, dynamic overwrite',code:'c-j1-setup',
+   ex:['<code>getResolvedOptions</code> reads <code>--BUCKET</code> and <code>--INGEST_DATE</code> that Airflow passed.','Creates the Spark session through GlueContext; <code>job.init</code> / <code>job.commit</code> mark the start and end for Glue.','<b>Dynamic partition overwrite</b>: writing day D replaces only folder <code>ingest_date=D</code>, never other days.'],
+   note:['why','Idempotent','Re-running day D rewrites exactly the same folder. No duplicates, no lost days.']},
+  {t:'Read orders with a fixed schema',sub:'ORDERS_SCHEMA, cleaning',code:'c-j1-schema',
+   ex:['We give Spark the schema instead of letting it guess. A bad value becomes NULL instead of breaking the job.','Money uses <code>DecimalType(10,2)</code>, never float, so totals are exact.','Trims spaces, upper-cases status and payment method, parses text timestamps.']},
+  {t:'Validate every order',sub:'reject_reason',code:'c-j1-valid',
+   ex:['A chain of <code>when</code> conditions gives the <b>first</b> rule a row breaks.','Rows with a reason go to <code>rejected</code>; rows without go to <code>valid</code>.','Nothing is silently dropped: rejected rows are saved with their reason.']},
+  {t:'Remove duplicates, add totals',sub:'latest_per_key()',code:'c-j1-dedupe',
+   ex:['A window groups rows by <code>order_id</code>, sorts newest <code>updated_at</code> first, numbers them, keeps number 1.','That removes exact duplicates and keeps only the newest status if an order appears twice.','Adds <code>total_amount = quantity × unit_price − discount</code> and <code>order_date</code> (the business date).']},
+  {t:'Write Parquet',sub:'write_partition()',code:'c-j1-write',
+   ex:['Adds the <code>ingest_date</code> column and writes Parquet partitioned by it.','Valid orders → <code>processed/orders/</code>; rejected → <code>processed/_rejected/orders/</code> with <code>rejected_at</code>.']},
+  {t:'Customers, products, summary',sub:'snapshots',code:'c-j1-dims',
+   ex:['Customers and products are full daily snapshots in CSV: trim every column, lower-case emails, cast types.','<code>latest_per_key</code> removes the duplicated customer row.','The <code>[summary]</code> line in CloudWatch shows raw, valid and rejected counts for the day.']}],
+ demo:'job1',
+ funcs:[['latest_per_key(df, key, order_col)','Keeps the newest row per key (window + row_number)'],['write_partition(df, entity)','Writes one ingest_date partition as Parquet']],
+ quiz:[['Why give Spark a schema instead of inferring it?','Inference can guess wrong types per file; a fixed schema is stable and bad values become NULL, caught by validation.'],['A row has quantity −2 and no customer_id. Which reason is saved?','“missing customer_id”: the first rule in the chain that fails.'],['What does dynamic partition overwrite protect?','All other days’ folders; only ingest_date=D is replaced.']]},
+
+{id:'job2',lane:'run',file:'glue_jobs/processed_to_curated.py',name:'Glue job 2',lang:'python',
+ short:'Processed Parquet → Iceberg star schema with MERGE.',
+ facts:[['Runs on','AWS Glue 5.0 + Iceberg, 2 × G.1X'],['Triggered by','Airflow task processed_to_curated'],['Reads','processed/…/ingest_date=D/'],['Writes','Iceberg: dim_products, dim_customers, fact_orders, agg_daily_sales']],
+ steps:[
+  {t:'Connect Spark to Iceberg',sub:'SparkConf',code:'c-j2-conf',
+   ex:['Registers a catalog named <code>glue_catalog</code>: Iceberg tables whose metadata lives in the Glue Data Catalog and whose files live under <code>curated/</code>.','The extensions enable SQL like <code>MERGE INTO</code>.','Three fixed timestamps for SCD Type 2: batch date, “end of time” 9999-12-31, “beginning of time” 1900-01-01.']},
+  {t:'Helpers',sub:'read_processed(), align_to_table(), row_hash()',code:'c-j2-help',
+   ex:['<b>read_processed</b> reads one day of Parquet.','<b>align_to_table</b> selects the table’s columns in its order and casts to its exact types, so MERGE never fails on a type mismatch.','<b>row_hash</b> joins the tracked columns into one string and SHA-256 hashes it. Comparing one hash is easier than comparing 7 columns.']},
+  {t:'dim_products: SCD Type 1',sub:'MERGE, overwrite changes',code:'c-j2-prod',
+   ex:['Matched product with a different hash → <code>UPDATE SET *</code> (old price is replaced).','New product → <code>INSERT *</code>.','Same hash → nothing happens, so re-runs change nothing.']},
+  {t:'dim_customers: find what changed',sub:'SCD Type 2, part 1',code:'c-j2-scd2a',
+   ex:['Joins today’s customers to the <b>current</b> rows in the table by <code>customer_id</code>.','No current row → new customer. Different hash → changed customer.','Counts are taken before the MERGE, because afterwards nothing would look new.','New customers are valid from 1900-01-01; changed ones from the batch date. Both stay valid until 9999-12-31.']},
+  {t:'dim_customers: close and insert in one MERGE',sub:'SCD Type 2, part 2',code:'c-j2-scd2b',
+   ex:['Each changed customer appears <b>twice</b> in the source: once with <code>merge_key = customer_id</code>, once with <code>merge_key = NULL</code>.','The first copy matches the current row → it is closed (<code>is_current=false</code>, <code>effective_to</code> = batch date).','The NULL copy can never match → it is inserted as the new current row.','One atomic MERGE: readers never see a customer with zero or two current rows.'],
+   note:['tip','Try it below','The simulation under the steps shows a customer moving city, MERGE by MERGE.']},
+  {t:'fact_orders: upsert',sub:'MERGE on order_id',code:'c-j2-fact',
+   ex:['Known order and the incoming <code>updated_at</code> is newer → update (for example PENDING → SHIPPED).','Unknown order → insert (including late orders from yesterday).','Older or equal version → ignored, so re-runs and out-of-order copies are harmless.']},
+  {t:'agg_daily_sales: rebuild touched dates',sub:'overwritePartitions()',code:'c-j2-agg',
+   ex:['Collects every <code>order_date</code> in today’s batch, including yesterday’s late orders.','Recomputes totals per date and category from the fact table, without cancelled orders.','<code>overwritePartitions()</code> replaces only those dates. Rebuilding (not adding) keeps numbers right on re-runs.']}],
+ demo:'job2',
+ funcs:[['read_processed(entity)','Reads one ingest_date of processed Parquet'],['align_to_table(df, table)','Matches column order and types to the Iceberg table'],['row_hash(*cols)','SHA-256 of the tracked columns, for change detection']],
+ quiz:[['Why does each changed customer appear twice in src_customers?','One copy (merge_key = id) closes the old row; the other (merge_key NULL) never matches and inserts the new row, all in one MERGE.'],['A status update arrives with an older updated_at than the table. What happens?','Nothing: the MERGE only updates when s.updated_at > t.updated_at.'],['Why rebuild agg_daily_sales instead of adding to it?','Adding would double-count on re-runs; rebuilding touched dates from the fact table is idempotent and includes late orders.']]}
+];
+
+const LANES={deploy:'When you push code (CI/CD)',run:'Every run: delivery, then the pipeline'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KW={python:'def|return|for|in|if|elif|else|while|try|except|import|from|as|with|and|or|not|is|None|True|False|lambda|yield|raise|break',yaml:'true|false'};
+function hl(src,lang){
+  const kw=KW[lang]||KW.python;
+  const re=new RegExp(`(#[^\\n]*)|((?:f|r)?"""[\\s\\S]*?"""|(?:f|r)?"(?:[^"\\\\\\n]|\\\\.)*"|(?:f|r)?'(?:[^'\\\\\\n]|\\\\.)*')|\\b(${kw})\\b|\\b(\\d+(?:\\.\\d+)?)\\b|\\b([A-Za-z_]\\w*)(?=\\()`,'g');
+  let out='',last=0,m;
+  while((m=re.exec(src))){
+    out+=esc(src.slice(last,m.index));
+    const cls=m[1]?'c':m[2]?'s':m[3]?'k':m[4]?'n':'f';
+    out+=`<span class="${cls}">${esc(m[0])}</span>`;last=re.lastIndex;
+  }
+  return out+esc(src.slice(last));
+}
+const codeOf=id=>document.getElementById(id).textContent;
+
+const state={i:0,open:new Set([0])};
+function map(){
+  const lanes=['deploy','run'].map(l=>{
+    const items=S.map((s,i)=>[s,i]).filter(([s])=>s.lane===l);
+    return `<div class="lane"><b>${LANES[l]}</b><div class="chain">${items.map(([s,i],k)=>`${k?'<i>→</i>':''}<button class="node" data-s="${i}" aria-current="${i===state.i}"><small>${esc(s.name)}</small><span>${esc(s.file.split('/').pop()).replace(/([_.])/g,'$1<wbr>')}</span></button>`).join('')}</div></div>`}).join('');
+  document.getElementById('map').innerHTML=lanes;
+}
+function demoJob1(){
+  const rows=[
+   ['ORD-20261211-00012','C00031','P004','2','COMPLETED','ok','kept','Passes every rule; newest copy of its order_id.'],
+   ['ORD-20261211-00012','C00031','P004','2','COMPLETED','dup','removed: duplicate','Same order_id and updated_at as the row above. latest_per_key keeps only one.'],
+   ['ORD-20261210-00088','C00104','P011','1','SHIPPED','ok','kept (status update)','Yesterday’s PENDING order, sent again as SHIPPED. Kept here; Glue job 2’s MERGE updates the fact row.'],
+   ['ORD-20261210-90003','C00077','P021','1','COMPLETED','ok','kept (late order)','Placed yesterday, arrived today. order_date = 2026-12-10, so job 2 rebuilds that day’s totals.'],
+   ['ORD-BAD-20261211-00101','C00019','P015','-2','COMPLETED','bad','rejected: quantity must be positive','Rule 5 fails. Saved in _rejected/orders with the reason.'],
+   ['ORD-BAD-20261211-00230','(null)','P002','1','PENDING','bad','rejected: missing customer_id','Rule 2 fails first.'],
+   ['ORD-BAD-20261211-00317','C00140','P030','1','UNKNOWN','bad','rejected: unknown order_status','Not one of PENDING, SHIPPED, COMPLETED, CANCELLED.']];
+  return {html:`<div class="say" id="say1">Click a row to see what Glue job 1 does with it.</div>
+   <div class="scroll"><table id="t1"><thead><tr><th>order_id</th><th>customer</th><th>product</th><th>qty</th><th>status</th><th>Result</th></tr></thead><tbody>${rows.map((r,i)=>`<tr data-r="${i}" tabindex="0" style="cursor:pointer"><td><code>${r[0]}</code></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td><span class="chip ${r[5]==='ok'?'ok':r[5]==='dup'?'warn':'bad'}">${r[6]}</span></td></tr>`).join('')}</tbody></table></div>`,
+   bind(root){root.querySelectorAll('#t1 tr[data-r]').forEach(tr=>{const f=()=>{root.querySelectorAll('#t1 tr').forEach(x=>x.classList.remove('hl'));tr.classList.add('hl');const r=rows[+tr.dataset.r];root.querySelector('#say1').innerHTML=`<b>${r[6]}</b>: ${esc(r[7])}`};tr.addEventListener('click',f);tr.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}})})}};
+}
+function demoJob2(){
+  const stages=[
+   {b:'Before: day 10 loaded',say:'dim_customers after loading 2026-12-10. Both customers have one current row.',rows:[['C00042','Priya','Pune','1900-01-01','9999-12-31','true',''],['C00007','Rohan','Delhi','1900-01-01','9999-12-31','true','']]},
+   {b:'1. Compare hashes',say:'Day 11 file: C00042 now lives in Mumbai, so its hash differs (changed). C00007’s hash is the same (no change, ignored).',rows:[['C00042','Priya','Pune','1900-01-01','9999-12-31','true','hl'],['C00007','Rohan','Delhi','1900-01-01','9999-12-31','true','']]},
+   {b:'2. MERGE: close old row',say:'The copy with merge_key = C00042 matches the current row: is_current = false, effective_to = 2026-12-11.',rows:[['C00042','Priya','Pune','1900-01-01','2026-12-11','false','gone'],['C00007','Rohan','Delhi','1900-01-01','9999-12-31','true','']]},
+   {b:'3. MERGE: insert new row',say:'The copy with merge_key = NULL never matches, so it is inserted: Mumbai, valid from 2026-12-11, current. History is kept, and there is still exactly one current row.',rows:[['C00042','Priya','Pune','1900-01-01','2026-12-11','false','gone'],['C00042','Priya','Mumbai','2026-12-11','9999-12-31','true','new'],['C00007','Rohan','Delhi','1900-01-01','9999-12-31','true','']]}];
+  const table=s=>`<div class="say">${esc(s.say)}</div><div class="scroll"><table><thead><tr><th>customer_id</th><th>name</th><th>city</th><th>effective_from</th><th>effective_to</th><th>is_current</th></tr></thead><tbody>${s.rows.map(r=>`<tr class="${r[6]}"><td><code>${r[0]}</code></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td></tr>`).join('')}</tbody></table></div>`;
+  return {html:`<div class="ctl" id="c2">${stages.map((s,i)=>`<button data-g="${i}" class="${i?'':'on'}">${esc(s.b)}</button>`).join('')}</div><div id="v2">${table(stages[0])}</div>`,
+   bind(root){root.querySelectorAll('#c2 button').forEach(b=>b.addEventListener('click',()=>{root.querySelectorAll('#c2 button').forEach(x=>x.classList.toggle('on',x===b));root.querySelector('#v2').innerHTML=table(stages[+b.dataset.g])}))}};
+}
+function demoDag(){
+  const T=[['start','',''],['wait_for_source_export','sensor','Sensor checks S3 every 2 minutes. No manifest yet: up_for_reschedule.'],['raw_to_processed','Glue job 1','Manifest found. Glue job 1 is running for this date.'],['processed_to_curated','Glue job 2','Job 1 succeeded. Glue job 2 is merging into Iceberg.'],['data_quality_checks','Athena','Running the 7 Athena checks.'],['end','','All green. Fresh data is ready in Athena.']];
+  return {html:`<div class="ctl"><button id="play" class="on">▶ Simulate a run</button><button id="deliver" disabled>Deliver data (click Test on the Lambda)</button></div>
+   <div class="tasks" id="tk">${T.map((t,i)=>`${i?'<span class="arrow">→</span>':''}<div class="task" data-k="${i}">${t[0]}${t[1]?`<small>${t[1]}</small>`:''}</div>`).join('')}</div><div class="say" id="sayd">Press “Simulate a run” to watch the order tasks run in.</div>`,
+   bind(root){
+    const tk=[...root.querySelectorAll('.task')],say=root.querySelector('#sayd'),dl=root.querySelector('#deliver'),play=root.querySelector('#play');
+    const fast=matchMedia('(prefers-reduced-motion: reduce)').matches;let timer=null;
+    const set=(i,c)=>{tk[i].className='task '+c};
+    const runFrom=i=>{if(i>=T.length)return;set(i,'run');say.textContent=T[i][2]||'Starting…';timer=setTimeout(()=>{set(i,'done');runFrom(i+1)},fast?50:1100)};
+    play.addEventListener('click',()=>{clearTimeout(timer);tk.forEach((_,i)=>set(i,''));set(0,'done');set(1,'wait');say.textContent=T[1][2]+' Now deliver the data.';dl.disabled=false;});
+    dl.addEventListener('click',()=>{dl.disabled=true;set(1,'done');say.textContent='Lambda wrote the files and manifest.json. Sensor sees it.';timer=setTimeout(()=>runFrom(2),fast?50:900)});
+   }};
+}
+const DEMOS={job1:['Try it: what happens to each raw order?',demoJob1],job2:['Try it: a customer moves city (SCD Type 2)',demoJob2],dag:['Try it: one DAG run',demoDag]};
+
+function render(){
+  const s=S[state.i];map();
+  const demo=DEMOS[s.demo||s.id];const d=demo?demo[1]():null;
+  const app=document.getElementById('app');
+  app.innerHTML=`<div class="head"><div class="path">${esc(s.file)}</div><h2>${esc(s.name)}: ${esc(s.short)}</h2>
+   <div class="facts">${s.facts.map(f=>`<div class="fact"><b>${esc(f[0])}</b><span>${esc(f[1])}</span></div>`).join('')}</div></div>
+   <section class="sec"><h3>How the code flows</h3>
+    <div class="flowbar">${s.steps.map((st,i)=>`<button data-j="${i}" class="${state.open.has(i)?'on':''}"><span>${i+1}</span>${esc(st.t)}</button>`).join('')}<button data-all="1">Open all</button></div>
+    ${s.steps.map((st,i)=>`<div class="step ${state.open.has(i)?'open':''}" id="st${i}"><button aria-expanded="${state.open.has(i)}" data-t="${i}"><span class="sn">${i+1}</span><span class="st"><b>${esc(st.t)}</b><small>${esc(st.sub)}</small></span><span class="chev">▾</span></button>
+     <div class="sbody"><div class="code"><button class="cbtn" data-c="${st.code}">Copy</button><pre>${hl(codeOf(st.code),s.lang)}</pre></div>
+     <div class="exp"><ul>${st.ex.map(x=>`<li>${x}</li>`).join('')}</ul>${st.note?`<div class="note n-${st.note[0]}"><b>${esc(st.note[1])}</b>${esc(st.note[2])}</div>`:''}</div></div></div>`).join('')}
+   </section>
+   ${d?`<section class="sec"><h3>${esc(demo[0])}</h3><div class="demo" id="demo">${d.html}</div></section>`:''}
+   <section class="sec"><h3>Functions and blocks at a glance</h3><div class="scroll"><table><thead><tr><th>Name</th><th>What it does</th></tr></thead><tbody>${s.funcs.map(f=>`<tr><td><code>${esc(f[0])}</code></td><td>${esc(f[1])}</td></tr>`).join('')}</tbody></table></div></section>
+   <section class="sec"><h3>Check yourself</h3><div class="quiz">${s.quiz.map(q=>`<details><summary>${esc(q[0])}</summary><p>${esc(q[1])}</p></details>`).join('')}</div></section>
+   <div class="pager"><button id="pv" ${state.i?'':'disabled'}>← ${state.i?esc(S[state.i-1].name):''}</button>${state.i<S.length-1?`<button class="pri" id="nx">${esc(S[state.i+1].name)} →</button>`:''}</div>`;
+  if(d)d.bind(app.querySelector('#demo'));
+}
+function go(i){state.i=i;state.open=new Set([0]);history.replaceState(null,'','#'+S[i].id);render();window.scrollTo({top:0,behavior:'smooth'})}
+document.addEventListener('click',e=>{
+  const n=e.target.closest('[data-s]');if(n){go(+n.dataset.s);return}
+  const c=e.target.closest('.cbtn');if(c){navigator.clipboard?.writeText(codeOf(c.dataset.c)).then(()=>{c.textContent='Copied ✓';setTimeout(()=>c.textContent='Copy',1300)}).catch(()=>{});return}
+  const t=e.target.closest('[data-t]');if(t){const i=+t.dataset.t;state.open.has(i)?state.open.delete(i):state.open.add(i);render();document.getElementById('st'+i)?.scrollIntoView({block:'nearest'});return}
+  const j=e.target.closest('[data-j]');if(j){const i=+j.dataset.j;state.open.add(i);render();document.getElementById('st'+i)?.scrollIntoView({behavior:'smooth',block:'start'});return}
+  if(e.target.closest('[data-all]')){const all=state.open.size===S[state.i].steps.length;state.open=new Set(all?[]:S[state.i].steps.map((_,i)=>i));render();return}
+  if(e.target.id==='pv')go(state.i-1);
+  if(e.target.id==='nx')go(state.i+1);
+});
+const fromHash=()=>{const i=S.findIndex(s=>s.id===location.hash.slice(1));if(i>=0&&i!==state.i){state.i=i;state.open=new Set([0]);render()}};
+window.addEventListener('hashchange',fromHash);
+const h=S.findIndex(s=>s.id===location.hash.slice(1));if(h>=0)state.i=h;
+render();
+}
+</script>
+</body>
+</html>
