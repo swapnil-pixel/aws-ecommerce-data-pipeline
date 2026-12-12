@@ -63,6 +63,6 @@ GitHub repository variables: `AWS_DEPLOY_ROLE_ARN`, `ECOM_BUCKET`.
 
 ## Cost
 
-Run in `us-east-1`. Glue runs cost a few cents each (2 G.1X workers, about 2 minutes).
+Run in `ap-southeast-2`. Glue runs cost a few cents each (2 G.1X workers, about 2 minutes).
 Lambda is free at this volume.
 EC2 t3.large is about $0.08 per hour: stop it between sessions, and delete the resources when finished.

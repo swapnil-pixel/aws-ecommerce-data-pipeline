@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  AWS_REGION: us-east-1
+  AWS_REGION: ap-southeast-2
   BUCKET: ${{ vars.ECOM_BUCKET }}
   LAMBDA_NAME: ecom-source-data-generator
 

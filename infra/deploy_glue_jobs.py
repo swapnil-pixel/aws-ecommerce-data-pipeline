@@ -62,7 +62,7 @@ def job_definitions(bucket: str, role_arn: str) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--bucket", required=True)
-    parser.add_argument("--region", default="us-east-1")
+    parser.add_argument("--region", default="ap-southeast-2")
     args = parser.parse_args()
 
     account = boto3.client("sts").get_caller_identity()["Account"]

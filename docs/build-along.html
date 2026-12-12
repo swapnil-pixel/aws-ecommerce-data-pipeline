@@ -207,16 +207,16 @@ const TOTAL=Object.keys(TITLES).length;
 /* Released steps. A new one is added each time you say "next" in the chat. */
 const STEPS=[
 {n:1,time:'2 min',title:'Sign in and set the region',
- goal:'Be in the AWS console, in us-east-1. Everything in this project lives in that one region.',
+ goal:'Be in the AWS console, in ap-southeast-2. Everything in this project lives in that one region.',
  where:['console.aws.amazon.com','top-right corner'],
  acts:[
   ['click','Open <a href="https://console.aws.amazon.com" target="_blank" rel="noopener">console.aws.amazon.com</a> and sign in.'],
   ['check','Top-right, left of your account name: find the <b>region name</b> (for example Mumbai or Ohio).'],
-  ['select','Click it and choose <b>United States (N. Virginia) us-east-1</b>.'],
+  ['select','Click it and choose <b>Asia Pacific (Sydney) ap-southeast-2</b>.'],
   ['check','Click <b>your account name</b> (far top-right). An IAM user name is ideal; an account ID only means you are root, which is fine for building it yourself.']],
- mock:{bar:'AWS console › top bar',title:'Top navigation bar',rows:[['Search','(search bar)'],['CloudShell','>_ icon'],['Region','United States (N. Virginia) us-east-1',1],['Account','your-user @ 1234-5678-9012']]},
+ mock:{bar:'AWS console › top bar',title:'Top navigation bar',rows:[['Search','(search bar)'],['CloudShell','>_ icon'],['Region','Asia Pacific (Sydney) ap-southeast-2',1],['Account','your-user @ 1234-5678-9012']]},
  notes:[['warn','Most common mistake','If a resource seems to “disappear” later, check the region first. Some pages switch it back.']],
- done:'The top-right of the console says <b>N. Virginia</b>.'},
+ done:'The top-right of the console says <b>Sydney</b>.'},
 {n:2,tableTitle:'The alerts you will get',time:'3 min',title:'Create a $10 budget alert',
  goal:'Get an email if the project costs pass $10, so a forgotten EC2 instance never surprises you.',
  where:['Search: Budgets','Budgets','Create budget'],
@@ -239,7 +239,7 @@ const STEPS=[
  acts:[
   ['search','Top search bar: type <b>S3</b>, click <b>S3</b>.'],
   ['click','Orange button <b>Create bucket</b>.'],
-  ['check','AWS Region shows <b>US East (N. Virginia) us-east-1</b>. If not, cancel and fix the region (Step 1).'],
+  ['check','AWS Region shows <b>Asia Pacific (Sydney) ap-southeast-2</b>. If not, cancel and fix the region (Step 1).'],
   ['select','Bucket type: <b>General purpose</b>.'],
   ['type','Bucket name: [[{{B}}]] (lowercase, numbers and hyphens only; must be unique in the whole world, so change the 4 digits if it is taken).'],
   ['check','Object Ownership: leave <b>ACLs disabled (recommended)</b>.'],
@@ -249,10 +249,10 @@ const STEPS=[
   ['check','Default encryption: leave <b>SSE-S3</b> and Bucket Key <b>Enable</b>.'],
   ['click','Scroll down, click <b>Create bucket</b>.'],
   ['tick','Paste the bucket name into the box at the top of this page and into a notepad. You will use it about 20 times.']],
- mock:{bar:'S3 › Buckets › Create bucket',title:'General configuration',rows:[['AWS Region','US East (N. Virginia) us-east-1'],['Bucket type','General purpose',1],['Bucket name','{{B}}',1],['Object Ownership','ACLs disabled (recommended)'],['Block all public access','✓ On'],['Bucket Versioning','Disable',1],['Tags','Project = ecom-pipeline',1],['Encryption type','SSE-S3 · Bucket Key: Enable']],btn:'Create bucket'},
+ mock:{bar:'S3 › Buckets › Create bucket',title:'General configuration',rows:[['AWS Region','Asia Pacific (Sydney) ap-southeast-2'],['Bucket type','General purpose',1],['Bucket name','{{B}}',1],['Object Ownership','ACLs disabled (recommended)'],['Block all public access','✓ On'],['Bucket Versioning','Disable',1],['Tags','Project = ecom-pipeline',1],['Encryption type','SSE-S3 · Bucket Key: Enable']],btn:'Create bucket'},
  tree:'{{B}}/\n├── scripts/         ← Step 7: CI/CD (GitHub Actions) deploys code here\n│   ├── glue_jobs/   ←          the two Glue PySpark scripts\n│   ├── airflow/     ←          DAGs + docker-compose (EC2 pulls them)\n│   └── lambda/      ←          each deployed Lambda zip\n├── raw/             ← Step 16: the data delivery lands JSON + CSV\n├── control/         ← Step 16: manifest.json per day (Airflow sensor waits for it)\n├── processed/       ← Glue job 1 writes Parquet (+ _rejected/ bad rows)\n├── curated/         ← Glue job 2 writes Iceberg tables\n└── athena-results/  ← Step 9: Athena query output',
  notes:[['why','Why no folders now?','S3 has no real folders. Each “folder” appears by itself the moment the first file is uploaded under that path, so the bucket stays empty for now.'],['why','Why versioning off?','Glue overwrites a day’s files on every re-run; versioning would keep paying for every old copy. Iceberg already keeps the history we need.']],
- done:'Your bucket is in the S3 bucket list, Region <b>US East (N. Virginia)</b>, and it is empty.'},
+ done:'Your bucket is in the S3 bucket list, Region <b>Asia Pacific (Sydney)</b>, and it is empty.'},
 {n:4,tableTitle:'What each policy allows',time:'6 min',title:'Create the IAM role for Glue',
  goal:'Glue jobs and the crawler need permission to read and write your bucket. A role gives them that without any password or access key.',
  where:['Search: IAM','Roles','Create role'],
@@ -297,7 +297,7 @@ const STEPS=[
  goal:'Real pipelines receive data from a source team; they never create it. This Lambda only simulates that delivery so you have data to practise with. It is not part of the pipeline: you will run it by hand with its Test button (Step 16). You create the empty function now; CI/CD puts the code into it in Step 7.',
  where:['Search: Lambda','Functions','Create function'],
  acts:[
-  ['search','Top search bar: type <b>Lambda</b>, click <b>Lambda</b>. Check the region is still N. Virginia.'],
+  ['search','Top search bar: type <b>Lambda</b>, click <b>Lambda</b>. Check the region is still Sydney.'],
   ['click','Orange <b>Create function</b>.'],
   ['select','<b>Author from scratch</b>.'],
   ['type','Function name: [[ecom-source-data-generator]]'],
@@ -371,7 +371,7 @@ const STEPS=[
       "Sid": "ManageGlueJobs",
       "Effect": "Allow",
       "Action": ["glue:GetJob", "glue:CreateJob", "glue:UpdateJob", "glue:TagResource"],
-      "Resource": "arn:aws:glue:us-east-1:*:job/ecom_*"
+      "Resource": "arn:aws:glue:ap-southeast-2:*:job/ecom_*"
     },
     {
       "Sid": "PassGlueRoleToGlueOnly",
@@ -384,7 +384,7 @@ const STEPS=[
       "Sid": "UpdateGeneratorLambda",
       "Effect": "Allow",
       "Action": ["lambda:UpdateFunctionCode", "lambda:GetFunction"],
-      "Resource": "arn:aws:lambda:us-east-1:*:function:ecom-source-data-generator"
+      "Resource": "arn:aws:lambda:ap-southeast-2:*:function:ecom-source-data-generator"
     }
   ]
 }`},
@@ -412,7 +412,7 @@ const STEPS=[
  mock2:{bar:'GitHub › Actions › Deploy to AWS › run',title:'Run summary',rows:[['Test','✓ succeeded (≈30 s)',1],['Deploy · Log in to AWS (OIDC)','✓',1],['Deploy · Upload Glue scripts','✓'],['Deploy · Create or update Glue jobs','✓ created ecom_raw_to_processed, ecom_processed_to_curated',1],['Deploy · Deploy Lambda','✓'],['Deploy · Upload Airflow DAGs','✓']]},
  code:{label:'Mac Terminal: push the latest code',text:`cd ~/AWS_project/aws-ecommerce-data-pipeline
 git push`},
- table:{head:['If the run shows…','It means','Fix'],rows:[['Deploy job is grey / skipped','A variable is missing or misspelled','Check both names exactly: AWS_DEPLOY_ROLE_ARN, ECOM_BUCKET (Variables tab, not Secrets)'],['Not authorized to perform sts:AssumeRoleWithWebIdentity','The trust policy does not match the repo or branch','IAM → ecom-github-deploy-role → Trust relationships: repo:{{GH}}/aws-ecommerce-data-pipeline:ref:refs/heads/master'],['AccessDenied on s3 sync','Bucket name differs between policy and variable','Compare the bucket in ecom-github-deploy-access with ECOM_BUCKET'],['not authorized to perform iam:PassRole','The Glue role name is different','The Glue role must be named exactly ecom-glue-service-role (Step 4)'],['ResourceNotFoundException (Lambda)','Function missing, misnamed or in another region','Lambda in us-east-1 named exactly ecom-source-data-generator (Step 5)']]},
+ table:{head:['If the run shows…','It means','Fix'],rows:[['Deploy job is grey / skipped','A variable is missing or misspelled','Check both names exactly: AWS_DEPLOY_ROLE_ARN, ECOM_BUCKET (Variables tab, not Secrets)'],['Not authorized to perform sts:AssumeRoleWithWebIdentity','The trust policy does not match the repo or branch','IAM → ecom-github-deploy-role → Trust relationships: repo:{{GH}}/aws-ecommerce-data-pipeline:ref:refs/heads/master'],['AccessDenied on s3 sync','Bucket name differs between policy and variable','Compare the bucket in ecom-github-deploy-access with ECOM_BUCKET'],['not authorized to perform iam:PassRole','The Glue role name is different','The Glue role must be named exactly ecom-glue-service-role (Step 4)'],['ResourceNotFoundException (Lambda)','Function missing, misnamed or in another region','Lambda in ap-southeast-2 named exactly ecom-source-data-generator (Step 5)']]},
  notes:[['warn','Login error: Not authorized to perform sts:AssumeRoleWithWebIdentity','Newer GitHub repos send the subject with numeric IDs, for example <code>repo:{{GH}}@71588863/aws-ecommerce-data-pipeline@1493682910:ref:refs/heads/master</code>. If your trust policy only has the plain name, AWS refuses. Fix: IAM → ecom-github-deploy-role → Trust relationships → Edit, and make the <code>sub</code> condition a list with both forms (the version with IDs copied exactly from your error log).'],['warn','Push rejected: “without workflow scope”','Your GitHub token needs the <b>workflow</b> permission to push files inside .github/workflows/. GitHub → Settings → Developer settings → Personal access tokens → your token → tick <b>workflow</b> (classic) or Workflows: Read and write (fine-grained) → Update. Then git push again.'],['why','Variables, not secrets','The role ARN and bucket name are not secret: anyone seeing them still cannot log in, because AWS only trusts tokens from your repo. Real secrets (passwords, keys) would go in the Secrets tab.'],['tip','From now on','Every git push to master runs Test then Deploy by itself. The Actions tab is your deployment history: who changed what, and when.'],['warn','Do not edit code in the AWS console','Glue and Lambda code is replaced on every deploy. Change it in Git and push.']],
  done:'The <b>Deploy to AWS</b> run is green, <b>scripts/</b> has 3 folders in S3, both Glue jobs exist, and the Lambda shows the two Python files.'}
 ];

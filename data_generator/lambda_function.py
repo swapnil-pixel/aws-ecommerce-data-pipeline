@@ -47,7 +47,7 @@ def dates_from_event(event: dict):
 
 def lambda_handler(event, context):
     bucket = os.environ["ECOM_BUCKET"]
-    region = os.environ.get("AWS_REGION", "us-east-1")
+    region = os.environ.get("AWS_REGION", "ap-southeast-2")
     done = []
     for d in dates_from_event(event or {}):
         files = generate_for_date(d, bucket=bucket, region=region)

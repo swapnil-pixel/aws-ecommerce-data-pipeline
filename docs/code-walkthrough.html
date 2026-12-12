@@ -215,7 +215,7 @@ concurrency:
 <script type="text/plain" id="c-dg-main">def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--bucket", required=True)
-    parser.add_argument("--region", default="us-east-1")
+    parser.add_argument("--region", default="ap-southeast-2")
     args = parser.parse_args()
 
     account = boto3.client("sts").get_caller_identity()["Account"]
@@ -251,7 +251,7 @@ concurrency:
         d += timedelta(days=1)</script>
 <script type="text/plain" id="c-lf-handler">def lambda_handler(event, context):
     bucket = os.environ["ECOM_BUCKET"]
-    region = os.environ.get("AWS_REGION", "us-east-1")
+    region = os.environ.get("AWS_REGION", "ap-southeast-2")
     done = []
     for d in dates_from_event(event or {}):
         files = generate_for_date(d, bucket=bucket, region=region)
@@ -386,7 +386,7 @@ def generate_for_date(d, bucket=None, output_dir=None, region=None):
     return files</script>
 
 <script type="text/plain" id="c-dag-set">BUCKET = Variable.get("ecom_bucket", default_var="YOUR_BUCKET_NAME")
-REGION = Variable.get("aws_region", default_var="us-east-1")
+REGION = Variable.get("aws_region", default_var="ap-southeast-2")
 ATHENA_OUTPUT = f"s3://{BUCKET}/athena-results/airflow/"
 
 default_args = {

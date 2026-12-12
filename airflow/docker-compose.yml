@@ -28,8 +28,8 @@ x-airflow-common: &airflow-common
     AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
     # Project settings, readable in DAGs with Variable.get("ecom_bucket") etc.
     AIRFLOW_VAR_ECOM_BUCKET: ${ECOM_BUCKET:?set ECOM_BUCKET in .env}
-    AIRFLOW_VAR_AWS_REGION: ${AWS_REGION:-us-east-1}
-    AWS_DEFAULT_REGION: ${AWS_REGION:-us-east-1}
+    AIRFLOW_VAR_AWS_REGION: ${AWS_REGION:-ap-southeast-2}
+    AWS_DEFAULT_REGION: ${AWS_REGION:-ap-southeast-2}
   volumes:
     - ./dags:/opt/airflow/dags
     - ./logs:/opt/airflow/logs
@@ -119,7 +119,7 @@ services:
         done
     environment:
       ECOM_BUCKET: ${ECOM_BUCKET:?set ECOM_BUCKET in .env}
-      AWS_DEFAULT_REGION: ${AWS_REGION:-us-east-1}
+      AWS_DEFAULT_REGION: ${AWS_REGION:-ap-southeast-2}
     volumes:
       - ./dags:/dags
     restart: always

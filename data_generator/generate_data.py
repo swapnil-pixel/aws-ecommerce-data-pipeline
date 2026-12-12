@@ -366,7 +366,7 @@ def main() -> None:
     parser.add_argument("--end-date", type=parse_date, help="defaults to --start-date")
     parser.add_argument("--bucket", help="S3 bucket to upload to")
     parser.add_argument("--output-dir", help="local folder to write to")
-    parser.add_argument("--region", default=os.environ.get("AWS_REGION", "us-east-1"))
+    parser.add_argument("--region", default=os.environ.get("AWS_REGION", "ap-southeast-2"))
     args = parser.parse_args()
 
     if not args.bucket and not args.output_dir:

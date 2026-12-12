@@ -13,7 +13,7 @@
 set -euxo pipefail
 
 BUCKET="YOUR_BUCKET_NAME"
-REGION="us-east-1"
+REGION="ap-southeast-2"
 AIRFLOW_HOME_DIR=/home/ec2-user/airflow
 
 # 1. Docker + Compose

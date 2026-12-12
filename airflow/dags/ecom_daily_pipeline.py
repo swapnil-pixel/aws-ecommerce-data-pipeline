@@ -40,7 +40,7 @@ from airflow.providers.amazon.aws.operators.glue import GlueJobOperator
 from airflow.providers.amazon.aws.sensors.s3 import S3KeySensor
 
 BUCKET = Variable.get("ecom_bucket", default_var="YOUR_BUCKET_NAME")
-REGION = Variable.get("aws_region", default_var="us-east-1")
+REGION = Variable.get("aws_region", default_var="ap-southeast-2")
 ATHENA_OUTPUT = f"s3://{BUCKET}/athena-results/airflow/"
 
 default_args = {
