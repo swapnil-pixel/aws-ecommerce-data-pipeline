@@ -7,10 +7,12 @@ Daily batch pipeline for the e-commerce data lake:
     (S3 sensor: waits for       (Glue job 1)          (Glue job 2, Iceberg)     (Athena SQL)
      the day's manifest)
 
-The source system (Lambda ecom-source-data-generator, run by an EventBridge
-schedule at 00:30 UTC) lands the raw files in S3 and writes
+The source system delivers the raw files to S3 and writes
 control/manifests/ingest_date=YYYY-MM-DD/manifest.json last. The sensor
 waits for that manifest, so Glue never starts on a half-delivered export.
+In this project the delivery is simulated: run the Lambda
+ecom-source-data-generator by hand (it is not part of the pipeline).
+If no data arrives within 23 hours the run is marked skipped, not failed.
 
 Each run processes one ingest date = the run's logical date ({{ ds }}).
 Every step is idempotent, so retries and backfills are safe.
@@ -139,7 +141,8 @@ with DAG(
         aws_conn_id="aws_default",
         mode="reschedule",              # frees the worker slot between checks
         poke_interval=120,              # check every 2 minutes
-        timeout=6 * 60 * 60,            # fail if the export is 6 hours late
+        timeout=23 * 60 * 60,           # wait up to 23 hours for the delivery
+        soft_fail=True,                 # no delivery that day -> skipped, not failed
         retries=0,
     )
 

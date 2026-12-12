@@ -27,7 +27,7 @@ Output is deterministic: the same date always produces the same data, so
 re-running a day is safe (idempotent).
 
 In AWS this runs as the Lambda function ecom-source-data-generator
-(see lambda_function.py), started daily by an EventBridge schedule.
+(see lambda_function.py), started by hand as a test data simulator.
 
 Local usage:
     # write files to a local folder

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Build-along: AWS data pipeline</title>
-<meta name="claude:search" content="A step-by-step build-along for an AWS e-commerce data pipeline with S3, Lambda, GitHub Actions CI/CD, Glue, Iceberg, Athena and Airflow. One step is shown at a time as a card with tickable actions, a sketch of the AWS console screen with the fields to set, copy buttons and tips. A roadmap of 25 steps at the top shows progress; like an interactive tutorial or checklist wizard.">
+<meta name="claude:search" content="A step-by-step build-along for an AWS e-commerce data pipeline with S3, GitHub Actions CI/CD, Glue, Iceberg, Athena and Airflow. One step is shown at a time as a card with tickable actions, a sketch of the AWS console screen with the fields to set, copy buttons and tips. A roadmap of 25 steps at the top shows progress; like an interactive tutorial or checklist wizard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -113,9 +113,10 @@ th{font-size:12.5px;color:var(--mute);font-weight:600}
 <script>
 {
 const PHASES=[
- ['A · Setup',[1,2]],['B · Storage + IAM',[3,4]],['C · CI/CD',[5,6,7]],['D · Source system',[8,9]],
- ['E · Catalog + tables',[10,11,12,13,14]],['F · Airflow',[15,16,17,18,19,20]],['G · Results + Git flow',[21,22,23,24,25]]];
-const TITLES={1:'Sign in and set the region',2:'Budget alert',3:'Create the S3 bucket',4:'Glue IAM role',5:'Lambda function (source system)',6:'GitHub OIDC + deploy role',7:'GitHub variables + first deploy',8:'Run the source export (backfill)',9:'Nightly EventBridge schedule',10:'Glue databases',11:'Athena setup',12:'Crawler on raw',13:'Explore raw data',14:'Processed + Iceberg tables',15:'EC2 IAM role',16:'Launch EC2 (bootstrap)',17:'Connect and check Airflow',18:'Airflow UI + AWS connection',19:'Switch on the DAG',20:'Watch Glue runs and logs',21:'Analytics queries',22:'Iceberg time travel',23:'Change code through Git',24:'How the nightly run works',25:'Stop and clean up'};
+ ['A · Setup',[1,2]],['B · Storage + IAM',[3,4]],['C · CI/CD',[5,6,7]],['D · Catalog + tables',[8,9,10]],
+ ['E · Airflow',[11,12,13,14,15]],['F · Run the pipeline',[16,17,18,19]],['G · Results + Git flow',[20,21,22,23,24]]];
+const TITLES={1:'Sign in and set the region',2:'Budget alert',3:'Create the S3 bucket',4:'Glue IAM role',5:'Lambda (test data simulator)',6:'GitHub OIDC + deploy role',7:'GitHub variables + first deploy',8:'Glue databases',9:'Athena setup',10:'Processed + Iceberg tables',11:'EC2 IAM role',12:'Launch EC2 (bootstrap)',13:'Connect and check Airflow',14:'Airflow UI + AWS connection',15:'Switch on the DAG (sensor waits)',16:'Deliver data: run the Lambda',17:'Watch the DAG run',18:'Glue runs and logs',19:'Crawler + explore raw data',20:'Analytics queries',21:'Iceberg time travel',22:'Change code through Git',23:'Deliver the next day',24:'Stop and clean up'};
+const TOTAL=Object.keys(TITLES).length;
 
 /* Released steps. A new one is added each time you say "next" in the chat. */
 const STEPS=[
@@ -163,7 +164,7 @@ const STEPS=[
   ['click','Scroll down, click <b>Create bucket</b>.'],
   ['tick','Paste the bucket name into the box at the top of this page and into a notepad. You will use it about 20 times.']],
  mock:{bar:'S3 › Buckets › Create bucket',title:'General configuration',rows:[['AWS Region','US East (N. Virginia) us-east-1'],['Bucket type','General purpose',1],['Bucket name','{{B}}',1],['Object Ownership','ACLs disabled (recommended)'],['Block all public access','✓ On'],['Bucket Versioning','Disable',1],['Tags','Project = ecom-pipeline',1],['Encryption type','SSE-S3 · Bucket Key: Enable']],btn:'Create bucket'},
- tree:'{{B}}/\n├── scripts/         ← Step 7: CI/CD (GitHub Actions) deploys code here\n│   ├── glue_jobs/   ←          the two Glue PySpark scripts\n│   ├── airflow/     ←          DAGs + docker-compose (EC2 pulls them)\n│   └── lambda/      ←          each deployed Lambda zip\n├── raw/             ← Step 8: Lambda source system lands JSON + CSV\n├── control/         ← Step 8: manifest.json per day (Airflow sensor waits for it)\n├── processed/       ← Glue job 1 writes Parquet (+ _rejected/ bad rows)\n├── curated/         ← Glue job 2 writes Iceberg tables\n└── athena-results/  ← Step 11: Athena query output',
+ tree:'{{B}}/\n├── scripts/         ← Step 7: CI/CD (GitHub Actions) deploys code here\n│   ├── glue_jobs/   ←          the two Glue PySpark scripts\n│   ├── airflow/     ←          DAGs + docker-compose (EC2 pulls them)\n│   └── lambda/      ←          each deployed Lambda zip\n├── raw/             ← Step 16: the data delivery lands JSON + CSV\n├── control/         ← Step 16: manifest.json per day (Airflow sensor waits for it)\n├── processed/       ← Glue job 1 writes Parquet (+ _rejected/ bad rows)\n├── curated/         ← Glue job 2 writes Iceberg tables\n└── athena-results/  ← Step 9: Athena query output',
  notes:[['why','Why no folders now?','S3 has no real folders. Each “folder” appears by itself the moment the first file is uploaded under that path, so the bucket stays empty for now.'],['why','Why versioning off?','Glue overwrites a day’s files on every re-run; versioning would keep paying for every old copy. Iceberg already keeps the history we need.']],
  done:'Your bucket is in the S3 bucket list, Region <b>US East (N. Virginia)</b>, and it is empty.'},
 {n:4,time:'6 min',title:'Create the IAM role for Glue',
@@ -206,8 +207,8 @@ const STEPS=[
  table:{head:['Policy on the role','Type','What it allows'],rows:[['AWSGlueServiceRole','AWS managed','Glue Data Catalog (databases, tables), CloudWatch Logs; S3 only for buckets named aws-glue-*'],['ecom-glue-s3-access','Customer inline','Read, write and delete in your one bucket, nothing else']]},
  notes:[['why','Why two policies?','The AWS managed one covers the Glue catalog and logs, but only touches buckets whose names start with aws-glue-. The inline one adds exactly your bucket: least privilege.'],['warn','Check the bucket name','The policy must show your real bucket name, not ecom-datalake-yourname-1234. Type it in the box at the top of this page before copying. A wrong name gives “Access Denied” later in the crawler and Glue jobs.'],['tip','Two Resource lines','arn:aws:s3:::bucket is the bucket itself (for listing); arn:aws:s3:::bucket/* is every file inside it (for reading and writing). Both are needed.']],
  done:'The role <b>ecom-glue-service-role</b> shows 2 policies on its Permissions tab: <b>AWSGlueServiceRole</b> and <b>ecom-glue-s3-access</b>.'},
-{n:5,time:'7 min',title:'Create the Lambda function (the source system)',
- goal:'In a real company the shop’s order system exports a file every night. Here a Lambda function plays that system: it writes each day’s raw files and a manifest to S3. You only create the empty function now; CI/CD puts the code into it in Step 7.',
+{n:5,time:'7 min',title:'Create the Lambda function (test data simulator)',
+ goal:'Real pipelines receive data from a source team; they never create it. This Lambda only simulates that delivery so you have data to practise with. It is not part of the pipeline: you will run it by hand with its Test button (Step 16). You create the empty function now; CI/CD puts the code into it in Step 7.',
  where:['Search: Lambda','Functions','Create function'],
  acts:[
   ['search','Top search bar: type <b>Lambda</b>, click <b>Lambda</b>. Check the region is still N. Virginia.'],
@@ -240,9 +241,9 @@ const STEPS=[
     }
   ]
 }`},
- table:{head:['Setting','Value','Why'],rows:[['Runtime','Python 3.12','The generator is plain Python; boto3 is built into Lambda'],['Timeout','1 minute','One day takes under a second; a 10-day backfill a few seconds'],['ECOM_BUCKET','your bucket','The code reads the bucket from here, so no name is hard-coded'],['ecom-lambda-write-raw','PutObject on raw/ and control/ only','A source system may only drop files, never read or delete the lake']]},
- notes:[['why','Why Lambda for the source?','The export runs inside AWS on a schedule, with no server and no person involved, exactly like a vendor or upstream team dropping files into your landing zone.'],['tip','The two folders it writes','raw/… gets the 3 data files. control/manifests/ingest_date=…/manifest.json is written last and lists every file with its row count. Airflow waits for that manifest before starting Glue.'],['warn','Do not edit the code in the console','Code reaches Lambda only through Git and CI/CD (Step 7). Anything typed in the console is overwritten on the next deploy.']],
- done:'Function <b>ecom-source-data-generator</b> exists with Python 3.12, a 1 minute timeout, <b>ECOM_BUCKET</b> set, and its role shows the inline policy <b>ecom-lambda-write-raw</b>.'}
+ table:{head:['Setting','Value','Why'],rows:[['Runtime','Python 3.12','The generator is plain Python; boto3 is built into Lambda'],['Timeout','1 minute','One day takes under a second; several days a few seconds'],['ECOM_BUCKET','your bucket','The code reads the bucket from here, so no name is hard-coded'],['ecom-lambda-write-raw','PutObject on raw/ and control/ only','A source system may only drop files, never read or delete the lake']]},
+ notes:[['why','Why a Lambda and not your laptop?','It runs inside AWS with a role that may only drop files in raw/ and control/, the same way an upstream team would deliver. No CloudShell, no keys on your machine, and the code still comes only from Git.'],['tip','What it writes when you run it','raw/… gets the 3 data files. control/manifests/ingest_date=…/manifest.json is written last and lists every file with its row count. The Airflow sensor waits for that manifest before starting Glue.'],['warn','Do not edit the code in the console','Code reaches Lambda only through Git and CI/CD (Step 7). Anything typed in the console is overwritten on the next deploy.']],
+ done:'Function <b>ecom-source-data-generator</b> exists (it still has the sample code; that is expected) with Python 3.12, a 1 minute timeout, <b>ECOM_BUCKET</b> set, and its role shows the inline policy <b>ecom-lambda-write-raw</b>.'}
 ];
 
 const KEY='ecom-build-v1';
@@ -271,7 +272,7 @@ function render(){
   const s=STEPS[st.cur], left=s.acts.filter((a,i)=>!st.ticks[s.n+'-'+i]).length;
   const last=st.cur===STEPS.length-1;
   document.getElementById('app').innerHTML=`<article class="card">
-   <div class="top"><div class="kick"><span class="num">Step ${s.n} of 25</span><span>${PHASES.find(p=>p[1].includes(s.n))[0]}</span><span>· about ${s.time}</span><span>· ${left?left+' action'+(left>1?'s':'')+' left':'all done'}</span></div>
+   <div class="top"><div class="kick"><span class="num">Step ${s.n} of ${TOTAL}</span><span>${PHASES.find(p=>p[1].includes(s.n))[0]}</span><span>· about ${s.time}</span><span>· ${left?left+' action'+(left>1?'s':'')+' left':'all done'}</span></div>
     <h2>${esc(s.title)}</h2><p class="goal">${esc(s.goal)}</p>
     <div class="where">${s.where.map(w=>`<span>${esc(w)}</span>`).join('<i>›</i>')}</div></div>
    <div class="body"><div class="grid">

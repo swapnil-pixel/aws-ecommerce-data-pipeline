@@ -10,8 +10,8 @@ Apache Airflow running in Docker on EC2.
                                                ├──▶ Glue job definitions (created/updated from code)
                                                └──▶ Lambda code
 
- EventBridge 00:30 UTC ──▶ Lambda "source system" ──▶ S3 raw/  + control/manifests/…/manifest.json
-                                                                   │
+ Source delivery (simulated: you run a Lambda by hand) ──▶ S3 raw/ + control/manifests/…/manifest.json
+                                                                                     │
  Airflow on EC2:  S3 sensor (manifest) ──▶ Glue job 1 ──▶ Glue job 2 (Iceberg) ──▶ Athena quality checks
                                            raw → processed     processed → curated
 ```
@@ -30,7 +30,7 @@ Apache Airflow running in Docker on EC2.
 - Idempotent jobs: safe retries and backfills
 - Data quality gate in Airflow using Athena
 - CI/CD with GitHub Actions: tests, then deploys Glue scripts, Glue job definitions, Lambda code and DAGs
-- Event-driven start: an Airflow S3 sensor waits for the source system's manifest file
+- Event-driven start: an Airflow S3 sensor waits for the source delivery's manifest file
 - IAM roles everywhere, GitHub logs in with OIDC: no access keys anywhere
 
 ## Repository layout
@@ -38,7 +38,7 @@ Apache Airflow running in Docker on EC2.
 | Path | What it is |
 | --- | --- |
 | `data_generator/generate_data.py` | Simulated source system: daily orders, customers, products, plus a manifest |
-| `data_generator/lambda_function.py` | Lambda entry point; EventBridge runs it nightly |
+| `data_generator/lambda_function.py` | Test data simulator as a Lambda; run by hand, not part of the pipeline |
 | `glue_jobs/raw_to_processed.py` | Glue job 1: schema, validation, de-duplication, Parquet |
 | `glue_jobs/processed_to_curated.py` | Glue job 2: Iceberg MERGE, SCD2, daily aggregate |
 | `sql/` | Athena SQL, run in order: explore raw, processed tables, Iceberg tables, analytics, Iceberg features |
@@ -57,12 +57,12 @@ Apache Airflow running in Docker on EC2.
 | `data_generator/*.py` | updates Lambda `ecom-source-data-generator` | next export |
 | `airflow/dags/*.py` | uploads to `s3://BUCKET/scripts/airflow/dags/` | within 60 s (dag-sync on EC2) |
 
-One-time setup (console): S3 bucket, IAM roles, GitHub OIDC provider, Lambda + EventBridge schedule,
+One-time setup (console): S3 bucket, IAM roles, GitHub OIDC provider, Lambda (test data simulator),
 Glue databases and crawler, Athena tables (`sql/02`, `sql/03`), EC2 with `infra/ec2_user_data.sh`.
 GitHub repository variables: `AWS_DEPLOY_ROLE_ARN`, `ECOM_BUCKET`.
 
 ## Cost
 
 Run in `us-east-1`. Glue runs cost a few cents each (2 G.1X workers, about 2 minutes).
-Lambda and EventBridge are free at this volume.
+Lambda is free at this volume.
 EC2 t3.large is about $0.08 per hour: stop it between sessions, and delete the resources when finished.

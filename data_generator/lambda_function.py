@@ -1,13 +1,16 @@
 """
-AWS Lambda entry point: the shop's "source system" nightly export.
+AWS Lambda entry point: TEST DATA SIMULATOR, not part of the pipeline.
+
+It stands in for the shop's order system delivering its daily export to S3.
+In a real project that delivery comes from the source team; here you run
+this function by hand (Lambda console -> Test) whenever you want new data.
 
 Function name:  ecom-source-data-generator   (runtime Python 3.12)
 Handler:        lambda_function.lambda_handler
 Environment:    ECOM_BUCKET = the data lake bucket
-Started by:     EventBridge Scheduler, daily at 00:30 UTC, with an empty event {}
 
-Event formats:
-    {}                                                  -> yesterday (UTC), the normal nightly run
+Event formats (the Test event JSON):
+    {}                                                  -> yesterday (UTC), matches Airflow's latest run
     {"date": "2026-12-10"}                              -> one day
     {"start_date": "2026-12-10", "end_date": "2026-12-11"}  -> a range (backfill), in date order
 

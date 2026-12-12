@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ecommerce pipeline architecture</title>
-<meta name="claude:search" content="An AWS reference architecture diagram for a daily e-commerce data pipeline with CI/CD. GitHub Actions deploys code to S3, Glue and Lambda; an EventBridge-scheduled Lambda lands raw files and a manifest in S3; Airflow on EC2 waits for the manifest with an S3 sensor, then runs two Glue PySpark jobs into Apache Iceberg tables and Athena quality checks. Numbered steps and design notes; similar to an AWS solution architecture diagram.">
+<meta name="claude:search" content="An AWS reference architecture diagram for a daily e-commerce data pipeline with CI/CD. GitHub Actions deploys code to S3, Glue and Lambda; a manually run Lambda simulates the source delivery of raw files and a manifest to S3; Airflow on EC2 waits for the manifest with an S3 sensor, then runs two Glue PySpark jobs into Apache Iceberg tables and Athena quality checks. Numbered steps and design notes; similar to an AWS solution architecture diagram.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Libre+Caslon+Text:wght@400&display=swap" rel="stylesheet">
 <style>
@@ -44,15 +44,18 @@ li span{color:var(--muted);font-size:15px}
 .dep{stroke:#7d878f;stroke-width:1.5;stroke-dasharray:3 4;fill:none}
 .key.d{border-top:2px dotted var(--muted)}
 .badge{fill:#e7157b}.badget{font:700 12px Inter,sans-serif;fill:#fff}.bA{fill:var(--teal)}
+.dep{stroke:#7d878f;stroke-width:1.5;stroke-dasharray:3 4;fill:none}
+.key.d{border-top:2px dotted var(--muted)}
+.badge{fill:#e7157b}.badget{font:700 12px Inter,sans-serif;fill:#fff}.bA{fill:var(--teal)}
 </style>
 </head>
 <body>
 <section class="band"><div class="wrap">
 <h1>Git deploys the code, a manifest starts the run, Airflow does the rest</h1>
-<p class="lead">Reference architecture for the e-commerce data pipeline, all in us-east-1: GitHub Actions deploys through S3; an EventBridge-scheduled Lambda plays the source system; Airflow on EC2 waits for its manifest, runs two Glue PySpark jobs into Apache Iceberg tables and checks them with Athena.</p>
+<p class="lead">Reference architecture for the e-commerce data pipeline, all in us-east-1: GitHub Actions deploys through S3; the source delivery lands in S3 (simulated here by a Lambda you run by hand); Airflow on EC2 waits for its manifest, runs two Glue PySpark jobs into Apache Iceberg tables and checks them with Athena.</p>
 <figure>
 <div class="scroll">
-<svg class="arch" viewBox="0 0 1560 700" role="img" aria-label="AWS architecture with CI/CD: GitHub Actions deploys code to S3; EventBridge runs a Lambda that lands raw files and a manifest; Airflow on EC2 waits for the manifest, runs two Glue jobs into Iceberg, and checks the result in Athena"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d878f"/></marker><marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e7157b"/></marker></defs><rect x="220" y="14" width="1180" height="672" rx="10" fill="none" stroke="currentColor" stroke-width="1.4"/>
+<svg class="arch" viewBox="0 0 1560 700" role="img" aria-label="AWS architecture with CI/CD: GitHub Actions deploys code to S3; a source delivery, simulated by a manually run Lambda, lands raw files and a manifest; Airflow on EC2 waits for the manifest, runs two Glue jobs into Iceberg, and checks the result in Athena"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7d878f"/></marker><marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e7157b"/></marker></defs><rect x="220" y="14" width="1180" height="672" rx="10" fill="none" stroke="currentColor" stroke-width="1.4"/>
 <text class="t" x="238" y="38">AWS Cloud</text>
 <rect x="236" y="48" width="1148" height="626" rx="8" fill="none" stroke="#7d878f" stroke-width="1.2" stroke-dasharray="5 4"/>
 <text class="s" x="250" y="68">Region us-east-1 (N. Virginia)</text>
@@ -119,27 +122,24 @@ li span{color:var(--muted);font-size:15px}
 <path class="orc" d="M766 316V378" marker-end="url(#ap)"/>
 <path class="orc" d="M1066 316V378" marker-end="url(#ap)"/>
 <path class="orc" d="M1340 316V566H1298" marker-end="url(#ap)"/>
-<circle class="badge" cx="611" cy="347" r="11"/><text class="badget" x="611" y="351" text-anchor="middle">3</text>
+<circle class="badge" cx="611" cy="347" r="11"/><text class="badget" x="611" y="351" text-anchor="middle">2</text>
 <text class="s" x="624" y="352" text-anchor="start" style="fill:#e7157b">S3 sensor waits</text>
 <text class="s" x="624" y="366" text-anchor="start" style="fill:#e7157b">for the manifest</text>
-<circle class="badge" cx="766" cy="347" r="11"/><text class="badget" x="766" y="351" text-anchor="middle">4</text>
-<circle class="badge" cx="1066" cy="347" r="11"/><text class="badget" x="1066" y="351" text-anchor="middle">5</text>
-<circle class="badge" cx="1340" cy="440" r="11"/><text class="badget" x="1340" y="444" text-anchor="middle">6</text>
+<circle class="badge" cx="766" cy="347" r="11"/><text class="badget" x="766" y="351" text-anchor="middle">3</text>
+<circle class="badge" cx="1066" cy="347" r="11"/><text class="badget" x="1066" y="351" text-anchor="middle">4</text>
+<circle class="badge" cx="1340" cy="440" r="11"/><text class="badget" x="1340" y="444" text-anchor="middle">5</text>
 <text class="s" x="1334" y="306" text-anchor="end" style="fill:#e7157b">quality checks</text>
-<rect class="box" style="stroke:#e7157b" x="256" y="380" width="112" height="100" rx="8"/>
-<g transform="translate(294.0 390)"><rect width="36" height="36" rx="6" fill="#e7157b"/><circle cx="18" cy="18" r="9" fill="none" stroke="#fff" stroke-width="2"/><path d="M18 12v6l4 3" fill="none" stroke="#fff" stroke-width="2"/></g>
-<text class="t" x="312.0" y="444" text-anchor="middle">EventBridge</text>
-<text class="s" x="312.0" y="461" text-anchor="middle">schedule</text>
-<text class="s" x="312.0" y="476" text-anchor="middle">00:30 UTC daily</text>
-<rect class="box" style="stroke:#ed7100" x="396" y="380" width="122" height="100" rx="8"/>
-<g transform="translate(439.0 390)"><rect width="36" height="36" rx="6" fill="#ed7100"/><path d="M11 9h5l9 18h-4l-6-12l-5 12h-4z" fill="#fff"/></g>
-<text class="t" x="457.0" y="444" text-anchor="middle">Lambda</text>
-<text class="s" x="457.0" y="461" text-anchor="middle">source system</text>
-<text class="s" x="457.0" y="476" text-anchor="middle">nightly export</text>
+<rect x="252" y="362" width="270" height="136" rx="10" fill="none" stroke="#7d878f" stroke-width="1.3" stroke-dasharray="6 5"/>
+<text class="s" x="387" y="516" text-anchor="middle">not part of the pipeline</text>
+<rect class="box" style="stroke:#ed7100" x="296" y="380" width="182" height="100" rx="8"/>
+<g transform="translate(369.0 390)"><rect width="36" height="36" rx="6" fill="#ed7100"/><path d="M11 9h5l9 18h-4l-6-12l-5 12h-4z" fill="#fff"/></g>
+<text class="t" x="387.0" y="444" text-anchor="middle">Lambda: test data</text>
+<text class="s" x="387.0" y="461" text-anchor="middle">simulates the source</text>
+<text class="s" x="387.0" y="476" text-anchor="middle">run by hand (Test button)</text>
 <rect class="box" style="stroke:#7aa116" x="546" y="380" width="130" height="100" rx="8"/>
 <g transform="translate(593.0 390)"><rect width="36" height="36" rx="6" fill="#7aa116"/><ellipse cx="18" cy="11" rx="9" ry="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M9 11l3 15h12l3-15" fill="none" stroke="#fff" stroke-width="2"/></g>
 <text class="t" x="611.0" y="444" text-anchor="middle">S3 raw/</text>
-<text class="s" x="611.0" y="461" text-anchor="middle">JSON, CSV as sent</text>
+<text class="s" x="611.0" y="461" text-anchor="middle">source delivery</text>
 <text class="s" x="611.0" y="476" text-anchor="middle">+ control/ manifest</text>
 <rect class="box" style="stroke:#8c4fff" x="706" y="380" width="120" height="100" rx="8"/>
 <g transform="translate(748.0 390)"><rect width="36" height="36" rx="6" fill="#8c4fff"/><path d="M9 12h18M9 18h12M9 24h18" stroke="#fff" stroke-width="2"/><path d="M24 15l4 3l-4 3" fill="none" stroke="#fff" stroke-width="2"/></g>
@@ -161,10 +161,8 @@ li span{color:var(--muted);font-size:15px}
 <text class="t" x="1226.0" y="444" text-anchor="middle">S3 curated/</text>
 <text class="s" x="1226.0" y="461" text-anchor="middle">Apache Iceberg</text>
 <text class="s" x="1226.0" y="476" text-anchor="middle">star schema</text>
-<path class="flow" d="M368 430H396" marker-end="url(#ar)"/>
-<circle class="badge" cx="382" cy="410" r="11"/><text class="badget" x="382" y="414" text-anchor="middle">1</text>
-<path class="flow" d="M518 430H546" marker-end="url(#ar)"/>
-<circle class="badge" cx="532" cy="410" r="11"/><text class="badget" x="532" y="414" text-anchor="middle">2</text>
+<path class="flow" d="M478 430H546" marker-end="url(#ar)"/>
+<circle class="badge" cx="512" cy="410" r="11"/><text class="badget" x="512" y="414" text-anchor="middle">1</text>
 <path class="flow" d="M676 430H706" marker-end="url(#ar)"/>
 <path class="flow" d="M826 430H856" marker-end="url(#ar)"/>
 <path class="flow" d="M976 430H1006" marker-end="url(#ar)"/>
@@ -197,7 +195,7 @@ li span{color:var(--muted);font-size:15px}
 <circle cx="1480" cy="560" r="12" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M1457 600c0-14 10-22 23-22s23 8 23 22" fill="none" stroke="currentColor" stroke-width="1.8"/>
 <text class="t" x="1480" y="624" text-anchor="middle">Analysts, BI</text>
 <path class="flow" d="M1450 590H1298" marker-end="url(#ar)"/>
-<circle class="badge" cx="1420" cy="574" r="11"/><text class="badget" x="1420" y="578" text-anchor="middle">7</text></svg>
+<circle class="badge" cx="1420" cy="574" r="11"/><text class="badget" x="1420" y="578" text-anchor="middle">6</text></svg>
 </div>
 <figcaption><span class="key"></span>data flow <span class="key o"></span>Airflow triggers, numbered in run order <span class="key d"></span>code deployment and catalog updates</figcaption>
 </figure>
@@ -205,12 +203,12 @@ li span{color:var(--muted);font-size:15px}
 <section class="band steps"><div class="wrap">
 <h2>Deploying a change</h2>
 <ol style="margin-bottom:28px"><li><span class="n" style="background:var(--teal)">A</span><div><b>Push to Git</b><span>GitHub Actions tests the code, then uploads Glue scripts, DAGs and the Lambda zip to S3 scripts/, updates the Glue job settings and the Lambda code.</span></div></li><li><span class="n" style="background:var(--teal)">B</span><div><b>DAGs reach Airflow</b><span>The dag-sync container on EC2 copies new DAGs from S3 within 60 seconds. Nobody edits code on a server.</span></div></li></ol>
-<h2>Every night, step by step</h2>
-<ol><li><span class="n">1</span><div><b>Schedule fires</b><span>EventBridge runs the Lambda at 00:30 UTC for yesterday.</span></div></li><li><span class="n">2</span><div><b>Source export lands</b><span>Lambda writes orders JSON, customers and products CSV to raw/, then manifest.json last.</span></div></li><li><span class="n">3</span><div><b>Sensor releases the run</b><span>The Airflow S3 sensor has been checking every 2 minutes; the manifest means the delivery is complete.</span></div></li><li><span class="n">4</span><div><b>Glue job 1</b><span>Validates, quarantines bad rows, removes duplicates, writes Parquet to processed/.</span></div></li><li><span class="n">5</span><div><b>Glue job 2</b><span>MERGEs into the Iceberg tables: orders upsert, customer history (SCD2), products, daily sales.</span></div></li><li><span class="n">6</span><div><b>Quality gate</b><span>Seven Athena SQL checks; any failure turns the run red.</span></div></li><li><span class="n">7</span><div><b>Analysts query</b><span>Fresh, trusted tables in Athena by about 00:45 UTC.</span></div></li></ol>
+<h2>Each daily run, step by step</h2>
+<ol><li><span class="n">1</span><div><b>Data is delivered</b><span>In real life the source team sends it. Here you click Test on the Lambda: it writes orders JSON, customers and products CSV to raw/, then manifest.json last.</span></div></li><li><span class="n">2</span><div><b>Sensor releases the run</b><span>The Airflow S3 sensor checks every 2 minutes for up to 23 hours; the manifest means the delivery is complete.</span></div></li><li><span class="n">3</span><div><b>Glue job 1</b><span>Validates, quarantines bad rows, removes duplicates, writes Parquet to processed/.</span></div></li><li><span class="n">4</span><div><b>Glue job 2</b><span>MERGEs into the Iceberg tables: orders upsert, customer history (SCD2), products, daily sales.</span></div></li><li><span class="n">5</span><div><b>Quality gate</b><span>Seven Athena SQL checks; any failure turns the run red.</span></div></li><li><span class="n">6</span><div><b>Analysts query</b><span>Fresh, trusted tables in Athena about 8 minutes after the data lands.</span></div></li></ol>
 </div></section>
 <section class="band"><div class="wrap">
 <h2>Why it is built this way</h2>
-<div class="why"><div><b>Why Lambda for the source</b><p>The pipeline must not fake its own input. A separate, serverless system drops files on a schedule, like a real upstream team, for free at this size.</p></div><div><b>Why a manifest and a sensor</b><p>Files arrive one by one. The manifest is written last, so Glue never starts on half a delivery, and a late export just waits.</p></div><div><b>Why CI/CD through S3</b><p>Glue, Lambda and Airflow all read code from one place that only GitHub Actions writes. Every change is reviewed, versioned and repeatable.</p></div><div><b>Why Glue only from Airflow</b><p>One orchestrator owns order, retries and backfills. Switching the DAG on loads every missed day in sequence.</p></div></div>
+<div class="why"><div><b>Why the Lambda sits outside</b><p>Real pipelines receive data; they never create it. The Lambda only simulates the source delivery for practice, so it is run by hand and is not part of the pipeline.</p></div><div><b>Why a manifest and a sensor</b><p>Files arrive one by one. The manifest is written last, so Glue never starts on half a delivery. A late delivery just waits; no delivery in 23 hours marks the day skipped.</p></div><div><b>Why CI/CD through S3</b><p>Glue and Airflow read code from one place that only GitHub Actions writes. Every change is reviewed, versioned and repeatable.</p></div><div><b>Why Glue only from Airflow</b><p>One orchestrator owns order, retries and backfills. Switching the DAG on loads every missed day in sequence.</p></div></div>
 </div></section>
 </body>
 </html>
