@@ -12,7 +12,7 @@ Data generator ──> S3 raw/ ──> Glue job 1 ──> S3 processed/ ──> 
         Airflow (Docker on EC2) schedules every step  ───────────────>  Athena SQL: quality checks + analytics
 ```
 
-Full architecture diagram: [`docs/architecture.html`](docs/architecture.html) (open it in a browser).
+![Architecture](docs/architecture.png)
 
 ## Features
 
