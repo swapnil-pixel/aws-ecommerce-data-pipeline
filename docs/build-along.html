@@ -304,7 +304,30 @@ const STEPS=[
 }`},
  table:{head:['Statement','Lets GitHub Actions…','Why so narrow'],rows:[['ListBucketForSync + WriteDeployArtifacts','list and write only under scripts/','It can never touch raw, processed or curated data'],['ManageGlueJobs','create and update jobs named ecom_*','Other Glue jobs in the account stay untouchable'],['PassGlueRoleToGlueOnly','attach ecom-glue-service-role to a Glue job','Needed to create a job with a role; only for Glue'],['UpdateGeneratorLambda','replace the code of one Lambda','Cannot create, delete or invoke functions']]},
  notes:[['why','How the login works','On each run GitHub gives the workflow a signed token saying “repo {{GH}}/aws-ecommerce-data-pipeline, branch master”. AWS checks it against the provider and the trust policy, then hands out credentials that expire in about an hour.'],['warn','Wrong owner or branch = AccessDenied','If your branch is main, or the repo is under another GitHub account, the trust policy must say so. Fill the GitHub user box at the top before typing.'],['tip','The identity provider is created once','One GitHub provider per AWS account. If it already exists, skip the first 5 actions.']],
- done:'The role <b>ecom-github-deploy-role</b> exists, its trust policy names your repo and the master branch, it has the inline policy <b>ecom-github-deploy-access</b>, and its ARN is in your notepad.'}
+ done:'The role <b>ecom-github-deploy-role</b> exists, its trust policy names your repo and the master branch, it has the inline policy <b>ecom-github-deploy-access</b>, and its ARN is in your notepad.'},
+{n:7,time:'10 min',title:'Connect GitHub to AWS and run the first deploy',
+ goal:'Tell the workflow which role and bucket to use, then let GitHub Actions deploy everything: Glue scripts and jobs, the Lambda code and the Airflow files. After this, every git push deploys by itself.',
+ where:['GitHub repo','Settings','Secrets and variables','Actions'],
+ acts:[
+  ['type','Mac Terminal: push your latest commits (command below). The workflow file must be on GitHub.'],
+  ['click','Open <a href="https://github.com/{{GH}}/aws-ecommerce-data-pipeline" target="_blank" rel="noopener">github.com/{{GH}}/aws-ecommerce-data-pipeline</a> → <b>Settings</b> tab (top right of the repo).'],
+  ['click','Left menu: <b>Secrets and variables</b> → <b>Actions</b> → <b>Variables</b> tab → <b>New repository variable</b>.'],
+  ['type','Name [[AWS_DEPLOY_ROLE_ARN]] · Value: the role ARN from your notepad (arn:aws:iam::…:role/ecom-github-deploy-role) → <b>Add variable</b>.'],
+  ['type','<b>New repository variable</b> again: Name [[ECOM_BUCKET]] · Value [[{{B}}]] → <b>Add variable</b>.'],
+  ['click','Repo top menu: <b>Actions</b>. If you see “Workflows aren’t being run…”, click <b>I understand my workflows, go ahead and enable them</b>.'],
+  ['click','Left list: <b>Deploy to AWS</b> → right side <b>Run workflow ▾</b> → Branch <b>master</b> → green <b>Run workflow</b>.'],
+  ['wait','Refresh after a few seconds. Click the new run. <b>Test</b> goes green in ~30 s, then <b>Deploy</b> in ~1 min.'],
+  ['check','Click <b>Deploy</b>: every step has a green tick, and <b>Create or update Glue jobs</b> prints <code>created ecom_raw_to_processed</code> and <code>created ecom_processed_to_curated</code>.'],
+  ['check','AWS → <b>S3</b> → your bucket → <b>scripts/</b> has 3 folders: <b>glue_jobs/</b>, <b>airflow/</b>, <b>lambda/</b>.'],
+  ['check','AWS → <b>AWS Glue</b> → <b>ETL jobs</b>: both <b>ecom_</b> jobs are listed. Open one → <b>Job details</b> → Advanced: Script path is <code>s3://{{B}}/scripts/glue_jobs/</code>.'],
+  ['check','AWS → <b>Lambda</b> → <b>ecom-source-data-generator</b> → <b>Code</b> tab: you now see <b>lambda_function.py</b> and <b>generate_data.py</b> (not “Hello from Lambda”).']],
+ mock:{bar:'GitHub › Settings › Secrets and variables › Actions › Variables',title:'Repository variables',rows:[['AWS_DEPLOY_ROLE_ARN','arn:aws:iam::123456789012:role/ecom-github-deploy-role',1],['ECOM_BUCKET','{{B}}',1]],btn:'Add variable'},
+ mock2:{bar:'GitHub › Actions › Deploy to AWS › run',title:'Run summary',rows:[['Test','✓ succeeded (≈30 s)',1],['Deploy · Log in to AWS (OIDC)','✓',1],['Deploy · Upload Glue scripts','✓'],['Deploy · Create or update Glue jobs','✓ created ecom_raw_to_processed, ecom_processed_to_curated',1],['Deploy · Deploy Lambda','✓'],['Deploy · Upload Airflow DAGs','✓']]},
+ code:{label:'Mac Terminal: push the latest code',text:`cd ~/AWS_project/aws-ecommerce-data-pipeline
+git push`},
+ table:{head:['If the run shows…','It means','Fix'],rows:[['Deploy job is grey / skipped','A variable is missing or misspelled','Check both names exactly: AWS_DEPLOY_ROLE_ARN, ECOM_BUCKET (Variables tab, not Secrets)'],['Not authorized to perform sts:AssumeRoleWithWebIdentity','The trust policy does not match the repo or branch','IAM → ecom-github-deploy-role → Trust relationships: repo:{{GH}}/aws-ecommerce-data-pipeline:ref:refs/heads/master'],['AccessDenied on s3 sync','Bucket name differs between policy and variable','Compare the bucket in ecom-github-deploy-access with ECOM_BUCKET'],['not authorized to perform iam:PassRole','The Glue role name is different','The Glue role must be named exactly ecom-glue-service-role (Step 4)'],['ResourceNotFoundException (Lambda)','Function missing, misnamed or in another region','Lambda in us-east-1 named exactly ecom-source-data-generator (Step 5)']]},
+ notes:[['why','Variables, not secrets','The role ARN and bucket name are not secret: anyone seeing them still cannot log in, because AWS only trusts tokens from your repo. Real secrets (passwords, keys) would go in the Secrets tab.'],['tip','From now on','Every git push to master runs Test then Deploy by itself. The Actions tab is your deployment history: who changed what, and when.'],['warn','Do not edit code in the AWS console','Glue and Lambda code is replaced on every deploy. Change it in Git and push.']],
+ done:'The <b>Deploy to AWS</b> run is green, <b>scripts/</b> has 3 folders in S3, both Glue jobs exist, and the Lambda shows the two Python files.'}
 ];
 
 const KEY='ecom-build-v1';
