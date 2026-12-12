@@ -4,112 +4,198 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Build-along: AWS data pipeline</title>
-<meta name="claude:search" content="A step-by-step build-along for an AWS e-commerce data pipeline with S3, GitHub Actions CI/CD, Glue, Iceberg, Athena and Airflow. One step is shown at a time as a card with tickable actions, a sketch of the AWS console screen with the fields to set, copy buttons and tips. A roadmap of 25 steps at the top shows progress; like an interactive tutorial or checklist wizard.">
+<meta name="claude:search" content="A step-by-step build-along for an AWS e-commerce data pipeline with S3, GitHub Actions CI/CD, Glue, Iceberg, Athena and Airflow. One step is shown at a time as a card with tickable actions, a sketch of the AWS console screen with the fields to set, copy buttons and tips. A sidebar lists all 24 steps with progress; like an interactive tutorial or checklist wizard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
---bg:light-dark(#f6f7f8,#0d1114);--card:light-dark(#fff,#161c21);--ink:light-dark(#0f1720,#e8edf1);--mute:light-dark(#56636f,#9aa7b2);
---line:light-dark(#e2e6ea,#28313a);--band:light-dark(#0b5d63,#0e3f43);--teal:light-dark(#0b7a82,#4cc3c9);
+--bg:light-dark(#f7f8fa,#0e1215);--card:light-dark(#fff,#161b20);--ink:light-dark(#111827,#e8edf1);--mute:light-dark(#5b6672,#9aa7b2);
+--line:light-dark(#e5e8ec,#29323b);--soft:light-dark(#f2f5f7,#1b2228);--teal:light-dark(#0b7a82,#4cc3c9);--tealbg:light-dark(#e6f4f5,#11292b);
 --hi:light-dark(#fff4e6,#3a2a14);--hiline:light-dark(#f08a1c,#f5a24b);--hitext:light-dark(#b45309,#f5b46b);
---blue:#2563eb;--violet:#7c3aed;--green:#15803d;--slate:#475569;--amber:#b45309;
---okbg:light-dark(#e9f7ef,#11261a);--okln:light-dark(#22a05a,#3fbf77);
---wbg:light-dark(#fff6e5,#2e2412);--wln:light-dark(#e0a020,#d9a43a);
---ibg:light-dark(#eaf2ff,#121f33);--iln:light-dark(#3b82f6,#5b9bf8);
+--okbg:light-dark(#ecf8f1,#11261a);--okln:light-dark(#22a05a,#3fbf77);
+--wbg:light-dark(#fff7e8,#2e2412);--wln:light-dark(#e0a020,#d9a43a);
+--ibg:light-dark(#eef4ff,#121f33);--iln:light-dark(#3b82f6,#5b9bf8);
 --mock:light-dark(#232f3e,#0a0f14)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;line-height:1.1;margin:0}
-code,.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.88em}
-button{font:inherit;cursor:pointer}
+body{font-variant-ligatures:none;margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;line-height:1.2;margin:0}
+code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.86em;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+a{color:var(--teal)}
+button{font:inherit;cursor:pointer;color:inherit}
 :focus-visible{outline:3px solid var(--hiline);outline-offset:2px}
-header{background:var(--band);color:#fff;padding:22px 16px 18px}
-.wrap{max-width:980px;margin:0 auto}
-header h1{font-size:clamp(26px,4vw,38px)}
-header p{margin:6px 0 0;color:#cfe7e8;max-width:62ch}
-.road{display:grid;gap:8px;margin-top:18px}
-.ph{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:10px;align-items:center}
-.ph b{font-size:13px;color:#cfe7e8;font-weight:500}
-.dots{display:flex;flex-wrap:wrap;gap:6px}
-.dot{width:34px;height:34px;border-radius:50%;border:2px solid #ffffff55;background:transparent;color:#ffffffaa;font-size:13px;font-weight:600;display:grid;place-items:center;padding:0}
-.dot.rel{border-color:#fff;color:#fff}
-.dot.done{background:#3fbf77;border-color:#3fbf77;color:#06240f}
-.dot.cur{background:#fff;color:var(--band);box-shadow:0 0 0 4px #ffffff40}
-.dot:disabled{cursor:default}
-.vals{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:16px;font-size:14px;color:#cfe7e8}
-.vals input{font:500 16px 'JetBrains Mono',monospace;padding:8px 10px;border-radius:8px;border:0;width:min(100%,330px);background:#ffffff;color:#0f1720}
-main{padding:22px 16px 60px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
-.top{padding:20px 22px 16px;border-bottom:1px solid var(--line);display:grid;gap:8px}
-.kick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--mute)}
-.num{background:var(--teal);color:var(--card);font-weight:700;padding:3px 10px;border-radius:999px}
-.top h2{font-size:clamp(24px,3.4vw,32px)}
-.goal{font-size:17px;color:var(--mute);margin:0}
-.where{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
-.where span{background:light-dark(#eef2f5,#202a33);border:1px solid var(--line);padding:3px 10px;border-radius:999px}
-.where i{color:var(--mute);font-style:normal}
-.body{padding:18px 22px 22px;display:grid;gap:18px}
-.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px;align-items:start}
-@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
-h3{font-size:15px;text-transform:none;color:var(--mute);font-weight:600;margin-bottom:8px}
-ol.acts{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.act{display:grid;grid-template-columns:28px 76px minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;transition:background .15s}
-.act:hover{background:light-dark(#f4f7f9,#1c242b)}
-.act.on{background:var(--okbg);border-color:var(--okln)}
-.act.on .txt{opacity:.7}
-.box{width:22px;height:22px;border:2px solid var(--mute);border-radius:6px;display:grid;place-items:center;margin-top:1px;font-size:14px;color:#fff}
-.act.on .box{background:var(--okln);border-color:var(--okln)}
-.verb{font-size:11px;font-weight:700;letter-spacing:.02em;color:#fff;border-radius:6px;padding:3px 0;text-align:center;margin-top:2px}
-.v-click{background:var(--blue)}.v-type,.v-paste{background:var(--violet)}.v-select{background:var(--green)}.v-search{background:var(--slate)}.v-check{background:var(--teal)}.v-wait{background:var(--amber)}.v-tick{background:#0e7490}
-.txt b{font-weight:600}
+.shell{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:100vh}
+/* sidebar */
+.side{background:var(--card);border-right:1px solid var(--line);padding:24px 18px;position:sticky;top:0;height:100vh;overflow-y:auto}
+.brand{font:600 18px 'Space Grotesk',sans-serif;line-height:1.3}
+.prog{margin:14px 0 6px;height:8px;border-radius:99px;background:var(--soft);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--okln);border-radius:99px}
+.progt{font-size:13px;color:var(--mute)}
+.phase{margin-top:18px}
+.phase>b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600;margin-bottom:4px}
+.sl{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:6px 8px;border-radius:8px;font-size:14.5px;line-height:1.35}
+.sl:hover:not(:disabled){background:var(--soft)}
+.sl:disabled{cursor:default;color:var(--mute);opacity:.6}
+.sl .ic{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;border:1.5px solid var(--line)}
+.sl.done .ic{background:var(--okln);border-color:var(--okln);color:#fff}
+.sl.cur{background:var(--tealbg);font-weight:600}
+.sl.cur .ic{border-color:var(--teal);color:var(--teal)}
+.vals{margin-top:24px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--soft);display:grid;gap:6px;font-size:13px;color:var(--mute)}
+.vals input{font:500 14px 'JetBrains Mono',monospace;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%;margin-bottom:6px}
+.mtoggle{display:none}
+/* main */
+main{padding:40px 32px 80px}
+.page{max-width:780px;margin:0 auto}
+.eyebrow{font-size:14px;color:var(--teal);font-weight:600;margin:0 0 8px}
+.page h1{font-size:clamp(28px,4vw,38px)}
+.lead{font-size:19px;color:var(--mute);margin:12px 0 0}
+.where{margin-top:18px;font-size:15px;color:var(--mute)}
+.where b{color:var(--ink);font-weight:600}
+.sec{margin-top:40px}
+.sec>h2{font-size:22px;margin-bottom:6px;display:flex;align-items:center;gap:10px}
+.sec>h2 .e{font-size:20px}
+.hint{font-size:14.5px;color:var(--mute);margin:0 0 14px}
+/* to-do list */
+ol.todo{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ti{display:grid;grid-template-columns:36px minmax(0,1fr);gap:14px;align-items:start;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:12px;cursor:pointer;transition:background .15s,border-color .15s}
+.ti:hover{border-color:var(--teal)}
+.ti .n{width:32px;height:32px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:14px;color:var(--mute);background:var(--card)}
+.ti.on{background:var(--okbg);border-color:var(--okln)}
+.ti.on .n{background:var(--okln);border-color:var(--okln);color:#fff}
+.ti.on .tx{color:var(--mute)}
+.tx{padding-top:3px}
+.tx b{font-weight:600}
 .cp{display:inline;overflow-wrap:anywhere;text-align:left;font:500 14px 'JetBrains Mono',monospace;background:var(--hi);color:var(--hitext);border:1px dashed var(--hiline);border-radius:6px;padding:1px 7px;margin:1px 0}
-.cp::after{content:" copy";font:600 10px Inter,sans-serif;opacity:.75}
-.cp.ok::after{content:'copied ✓'}
-.mock{border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--card);box-shadow:0 8px 24px light-dark(#0f172014,#0006)}
-.mbar{background:var(--mock);color:#fff;font-size:12.5px;padding:8px 12px;display:flex;gap:8px;align-items:center}
+.cp::after{content:"  ⧉ copy";font:600 10.5px Inter,sans-serif;opacity:.75}
+.cp.ok::after{content:'  copied ✓'}
+/* mock screens */
+.mock{border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--card);box-shadow:0 6px 20px light-dark(#0f172010,#0005);margin-bottom:8px}
+.mbar{background:var(--mock);color:#fff;font-size:13px;padding:9px 14px;display:flex;gap:8px;align-items:center}
 .mbar::before{content:'';width:9px;height:9px;border-radius:50%;background:#ff9900;flex:none}
-.mtitle{padding:10px 14px;font-weight:600;border-bottom:1px solid var(--line);background:light-dark(#f8fafb,#1a2128)}
-.mrow{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:10px;padding:8px 14px;border-bottom:1px solid var(--line);font-size:13.5px;align-items:center}
+.mtitle{padding:12px 16px;font-weight:600;border-bottom:1px solid var(--line);background:var(--soft)}
+.mrow{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:14px;padding:10px 16px;border-bottom:1px solid var(--line);font-size:14.5px;align-items:center}
 .mrow .l{color:var(--mute)}
-.mrow .v{font-family:'JetBrains Mono',monospace;font-size:12.5px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere}
+.mrow .v{font-family:'JetBrains Mono',monospace;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere}
 .mrow.h .l{color:var(--hitext);font-weight:600}
-.mrow.h .l::after{content:' ← set'}
 .mrow.h .v{border:2px solid var(--hiline);background:var(--hi)}
-.mfoot{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px;background:light-dark(#f8fafb,#1a2128)}
+.mfoot{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;background:var(--soft)}
 .mfoot span{border-radius:999px;padding:5px 14px;font-size:13px;font-weight:600;border:1px solid var(--line)}
-.mfoot .go{background:#ff9900;color:#111;border-color:#ff9900;box-shadow:0 0 0 3px #ff990055}
-.cap{font-size:12.5px;color:var(--mute);margin-top:6px}
-.notes{display:grid;gap:10px}
-.note{border-left:4px solid;border-radius:8px;padding:10px 14px;font-size:15px}
-.note b:first-child{display:block;font-size:13px;margin-bottom:2px}
+.mfoot .go{background:#ff9900;color:#111;border-color:#ff9900}
+.cap{font-size:13px;color:var(--mute);margin:0 0 18px}
+/* notes */
+.notes{display:grid;gap:12px}
+.note{border-left:4px solid;border-radius:10px;padding:14px 18px;font-size:16px}
+.note b:first-child{display:block;font-size:15px;margin-bottom:4px}
 .n-why{background:var(--ibg);border-color:var(--iln)}.n-warn{background:var(--wbg);border-color:var(--wln)}.n-tip{background:var(--okbg);border-color:var(--okln)}
-table{border-collapse:collapse;width:100%;font-size:14px}
-td,th{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
-th{font-size:12.5px;color:var(--mute);font-weight:600}
-.done{display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:12px;border:2px solid var(--okln);background:var(--okbg);font-weight:500}
-.done::before{content:'✓';display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:var(--okln);color:#fff;font-weight:700}
-.nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px;flex-wrap:wrap}
-.nav button{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600}
-.nav .pri{background:var(--teal);color:var(--card);border-color:var(--teal)}
-.nav button:disabled{opacity:.45;cursor:default}
-.lock{margin-top:16px;padding:14px 16px;border:1px dashed var(--line);border-radius:12px;color:var(--mute);font-size:15px}
-.tree{font-family:'JetBrains Mono',monospace;font-size:12.5px;line-height:1.6;background:light-dark(#f4f7f9,#11171c);border:1px solid var(--line);border-radius:10px;padding:12px 14px;white-space:pre;overflow-x:auto}
-@media(max-width:600px){.ph{grid-template-columns:minmax(0,1fr);gap:4px}.act{grid-template-columns:24px minmax(0,1fr)}.act .verb{grid-column:2;justify-self:start;padding:2px 8px}.act .txt{grid-column:2}.mrow{grid-template-columns:minmax(0,1fr)}}
-.code{position:relative;background:light-dark(#0f1720,#0a0f14);color:#e6edf3;border-radius:10px;border:1px solid var(--line)}.code pre{margin:0;padding:14px 16px;font:13px/1.55 'JetBrains Mono',monospace;overflow-x:auto}.cbtn{position:absolute;top:8px;right:8px;min-height:36px;padding:0 14px;border-radius:8px;border:0;background:#ff9900;color:#111;font-weight:700}
+/* tables, code, tree */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td,th{border-bottom:1px solid var(--line);padding:10px 14px;text-align:left;vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font-size:13px;color:var(--mute);font-weight:600;background:var(--soft)}
+details.fold{border:1px solid var(--line);border-radius:12px;background:var(--card)}
+details.fold>summary{cursor:pointer;padding:14px 18px;font-weight:600;font-size:16px}
+details.fold[open]>summary{border-bottom:1px solid var(--line)}
+details.fold .tbl{border:0;border-radius:0 0 12px 12px}
+.code{position:relative;background:light-dark(#0f1720,#0a0f14);color:#e6edf3;border-radius:12px;margin-top:6px}
+.code pre{margin:0;padding:18px 20px;padding-right:90px;font:14px/1.6 'JetBrains Mono',monospace;overflow-x:auto}
+.cbtn{position:absolute;top:10px;right:10px;min-height:36px;padding:0 14px;border-radius:8px;border:0;background:#ff9900;color:#111!important;font-weight:700}
+.clabel{font-size:14.5px;font-weight:600;margin-top:22px}
+.tree{font-family:'JetBrains Mono',monospace;font-size:13px;line-height:1.7;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;white-space:pre;overflow-x:auto}
+.done{display:flex;gap:14px;align-items:flex-start;padding:18px 20px;border-radius:14px;border:2px solid var(--okln);background:var(--okbg);margin-top:40px}
+.done::before{content:'✓';display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:var(--okln);color:#fff;font-weight:700}
+.done>span>b:first-child{display:block}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:28px;flex-wrap:wrap}
+.nav button{min-height:46px;padding:0 20px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.nav .pri{background:var(--teal);color:#fff;border-color:var(--teal)}
+.lock{margin-top:16px;padding:16px 18px;border:1px dashed var(--line);border-radius:12px;color:var(--mute);font-size:15.5px;text-align:center}
+/* learn (explainer) */
+.learn{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px}
+.learn h3{font-size:18px;margin:26px 0 8px}
+.learn h3:first-child{margin-top:0}
+.learn p{margin:8px 0}
+.flow{display:grid;gap:0;margin:14px 0 4px}
+.fs{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start}
+.fs .dot{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:var(--tealbg);border:1px solid var(--line)}
+.fs .bd{padding-bottom:18px;border-left:2px dashed var(--line);margin-left:-35px;padding-left:35px}
+.fs:last-child .bd{border-left-color:transparent}
+.fs .bd>b{display:block;font-size:16px}
+.fs .bd>span{color:var(--mute);font-size:15px}
+.match{display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr);gap:10px;align-items:center;margin:14px 0}
+.mbox{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--soft);font-size:14px}
+.mbox small{display:block;color:var(--mute);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.mbox .kv{font-family:'JetBrains Mono',monospace;font-size:13px;overflow-wrap:anywhere}
+.mbox mark{background:var(--hi);color:var(--hitext);border-radius:4px;padding:0 3px;font-weight:600}
+.arrow{text-align:center;font-size:22px;color:var(--teal)}
+.res{font-family:'JetBrains Mono',monospace;font-size:13px;background:var(--okbg);border:1px solid var(--okln);border-radius:10px;padding:10px 14px;overflow-wrap:anywhere}
+.mini{font-size:15px;color:var(--mute)}
+@media(max-width:900px){
+ .shell{grid-template-columns:minmax(0,1fr)}
+ .side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}
+ .side .list{display:none}.side.open .list{display:block}
+ .mtoggle{display:inline-block;margin-top:10px;border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:6px 12px;font-size:14px}
+ main{padding:28px 18px 60px}
+}
+@media(max-width:600px){.mrow{grid-template-columns:minmax(0,1fr);gap:4px}.match{grid-template-columns:minmax(0,1fr)}.arrow{transform:rotate(90deg)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header>
-  <div class="wrap">
-    <h1>Build the AWS data pipeline, one step at a time</h1>
-    <p>Tick each action as you do it. When a step is done, say <b>next</b> in the chat and the next step appears here.</p>
-    <div class="road" id="road"></div>
-    <div class="vals"><label for="bk">Your bucket name (fills every step):</label><input id="bk" spellcheck="false" autocomplete="off" placeholder="ecom-datalake-swapnil-4821"><label for="gh">GitHub user:</label><input id="gh" spellcheck="false" autocomplete="off" placeholder="swapnil-pixel" style="width:min(100%,200px)"></div>
+<div class="shell">
+<aside class="side" id="side">
+  <div class="brand">Build the AWS data pipeline</div>
+  <div class="prog"><i id="pbar"></i></div>
+  <div class="progt" id="ptxt"></div>
+  <button class="mtoggle" id="mt">Show all steps</button>
+  <div class="list">
+    <nav id="road" aria-label="Steps"></nav>
+    <div class="vals">
+      <b style="color:var(--ink)">Your values</b>
+      <span>They fill in every step automatically.</span>
+      <label for="bk">S3 bucket name</label><input id="bk" spellcheck="false" autocomplete="off" placeholder="ecom-datalake-swapnil-4821">
+      <label for="gh">GitHub user</label><input id="gh" spellcheck="false" autocomplete="off" placeholder="swapnil-pixel">
+    </div>
   </div>
-</header>
-<main><div class="wrap" id="app"></div></main>
+</aside>
+<main><div class="page" id="app"></div></main>
+</div>
+<template id="learn7">
+<h3>1 · GitHub Actions is just a file in your repo</h3>
+<p>You never “install” GitHub Actions or click to add it. GitHub looks inside every repository for the folder <code>.github/workflows/</code>. Any YAML file in that folder is a <b>workflow</b>: a list of commands GitHub runs for you.</p>
+<p>Our file is <code>.github/workflows/deploy.yml</code>. The moment it reaches GitHub with <code>git push</code>, the <b>Actions</b> tab shows “Deploy to AWS”. That is also why the push needed the <code>workflow</code> permission on your token: a workflow can run code, so GitHub protects that folder.</p>
+
+<h3>2 · What happens on every push</h3>
+<div class="flow">
+ <div class="fs"><div class="dot">💻</div><div class="bd"><b>You run git push</b><span>Code reaches GitHub, branch master.</span></div></div>
+ <div class="fs"><div class="dot">📄</div><div class="bd"><b>GitHub reads deploy.yml</b><span>The line <code>on: push: branches: [master]</code> says “run me on every push to master”. <code>workflow_dispatch</code> adds the <b>Run workflow</b> button for manual runs.</span></div></div>
+ <div class="fs"><div class="dot">🖥️</div><div class="bd"><b>GitHub starts a fresh Linux machine</b><span>Called a <b>runner</b> (<code>runs-on: ubuntu-latest</code>). It is free for you, it downloads your repo, and it is deleted when the run ends.</span></div></div>
+ <div class="fs"><div class="dot">🧪</div><div class="bd"><b>Job 1 · Test</b><span>Checks that every Python file compiles and that the generator makes a day of data. If it fails, nothing is deployed.</span></div></div>
+ <div class="fs"><div class="dot">🔑</div><div class="bd"><b>Job 2 · Deploy: log in to AWS</b><span>Uses the role from Step 6 through OIDC. No password or key is stored anywhere.</span></div></div>
+ <div class="fs"><div class="dot">☁️</div><div class="bd"><b>Job 2 · Deploy: copy the code into AWS</b><span>Glue scripts to S3 and the Glue jobs created, Lambda code replaced, Airflow DAGs to S3. EC2 picks the DAGs up later, from Step 12.</span></div></div>
+</div>
+
+<h3>3 · Why we add variables</h3>
+<p>The workflow file is shared code: you and your student use the <b>same file</b>. But each of you has a different AWS account and bucket. So the file does not contain those values. It contains a <b>placeholder</b> instead:</p>
+<div class="match">
+ <div class="mbox"><small>GitHub › Settings › Variables</small><div class="kv"><mark>ECOM_BUCKET</mark> = {{B}}</div></div>
+ <div class="arrow">→</div>
+ <div class="mbox"><small>deploy.yml (in Git)</small><div class="kv">BUCKET: ${{ vars.<mark>ECOM_BUCKET</mark> }}</div></div>
+</div>
+<div class="match">
+ <div class="mbox"><small>GitHub › Settings › Variables</small><div class="kv"><mark>AWS_DEPLOY_ROLE_ARN</mark> = arn:aws:iam::…:role/ecom-github-deploy-role</div></div>
+ <div class="arrow">→</div>
+ <div class="mbox"><small>deploy.yml (in Git)</small><div class="kv">role-to-assume: ${{ vars.<mark>AWS_DEPLOY_ROLE_ARN</mark> }}</div></div>
+</div>
+
+<h3>4 · How the workflow “sees” a variable</h3>
+<p>There is no extra connection to set up. Variables saved under <b>Settings → Secrets and variables → Actions</b> belong to the repository, and every workflow in that repository can read them. When a run starts, GitHub finds each <code>${{ vars.NAME }}</code> in the file and swaps in the saved value with the <b>same name</b>. So at run time the runner actually executes:</p>
+<div class="res">BUCKET: {{B}}<br>role-to-assume: arn:aws:iam::123456789012:role/ecom-github-deploy-role</div>
+<p class="mini">The name must match exactly, including capitals. A misspelled name gives an empty value. A variable only reaches runs that start <b>after</b> you save it, so add both before clicking Run workflow.</p>
+
+<h3>5 · Why the Deploy job was skipped until now</h3>
+<p>The Deploy job has a guard: <code>if: vars.AWS_DEPLOY_ROLE_ARN != '' &amp;&amp; vars.ECOM_BUCKET != ''</code>. Without the variables, Test still runs and Deploy is shown as skipped (grey), instead of failing. Add the variables, and Deploy runs.</p>
+</template>
+
 <script>
 {
 const PHASES=[
@@ -131,7 +217,7 @@ const STEPS=[
  mock:{bar:'AWS console › top bar',title:'Top navigation bar',rows:[['Search','(search bar)'],['CloudShell','>_ icon'],['Region','United States (N. Virginia) us-east-1',1],['Account','your-user @ 1234-5678-9012']]},
  notes:[['warn','Most common mistake','If a resource seems to “disappear” later, check the region first. Some pages switch it back.']],
  done:'The top-right of the console says <b>N. Virginia</b>.'},
-{n:2,time:'3 min',title:'Create a $10 budget alert',
+{n:2,tableTitle:'The alerts you will get',time:'3 min',title:'Create a $10 budget alert',
  goal:'Get an email if the project costs pass $10, so a forgotten EC2 instance never surprises you.',
  where:['Search: Budgets','Budgets','Create budget'],
  acts:[
@@ -167,7 +253,7 @@ const STEPS=[
  tree:'{{B}}/\n├── scripts/         ← Step 7: CI/CD (GitHub Actions) deploys code here\n│   ├── glue_jobs/   ←          the two Glue PySpark scripts\n│   ├── airflow/     ←          DAGs + docker-compose (EC2 pulls them)\n│   └── lambda/      ←          each deployed Lambda zip\n├── raw/             ← Step 16: the data delivery lands JSON + CSV\n├── control/         ← Step 16: manifest.json per day (Airflow sensor waits for it)\n├── processed/       ← Glue job 1 writes Parquet (+ _rejected/ bad rows)\n├── curated/         ← Glue job 2 writes Iceberg tables\n└── athena-results/  ← Step 9: Athena query output',
  notes:[['why','Why no folders now?','S3 has no real folders. Each “folder” appears by itself the moment the first file is uploaded under that path, so the bucket stays empty for now.'],['why','Why versioning off?','Glue overwrites a day’s files on every re-run; versioning would keep paying for every old copy. Iceberg already keeps the history we need.']],
  done:'Your bucket is in the S3 bucket list, Region <b>US East (N. Virginia)</b>, and it is empty.'},
-{n:4,time:'6 min',title:'Create the IAM role for Glue',
+{n:4,tableTitle:'What each policy allows',time:'6 min',title:'Create the IAM role for Glue',
  goal:'Glue jobs and the crawler need permission to read and write your bucket. A role gives them that without any password or access key.',
  where:['Search: IAM','Roles','Create role'],
  acts:[
@@ -207,7 +293,7 @@ const STEPS=[
  table:{head:['Policy on the role','Type','What it allows'],rows:[['AWSGlueServiceRole','AWS managed','Glue Data Catalog (databases, tables), CloudWatch Logs; S3 only for buckets named aws-glue-*'],['ecom-glue-s3-access','Customer inline','Read, write and delete in your one bucket, nothing else']]},
  notes:[['why','Why two policies?','The AWS managed one covers the Glue catalog and logs, but only touches buckets whose names start with aws-glue-. The inline one adds exactly your bucket: least privilege.'],['warn','Check the bucket name','The policy must show your real bucket name, not ecom-datalake-yourname-1234. Type it in the box at the top of this page before copying. A wrong name gives “Access Denied” later in the crawler and Glue jobs.'],['tip','Two Resource lines','arn:aws:s3:::bucket is the bucket itself (for listing); arn:aws:s3:::bucket/* is every file inside it (for reading and writing). Both are needed.']],
  done:'The role <b>ecom-glue-service-role</b> shows 2 policies on its Permissions tab: <b>AWSGlueServiceRole</b> and <b>ecom-glue-s3-access</b>.'},
-{n:5,time:'7 min',title:'Create the Lambda function (test data simulator)',
+{n:5,tableTitle:'Settings explained',time:'7 min',title:'Create the Lambda function (test data simulator)',
  goal:'Real pipelines receive data from a source team; they never create it. This Lambda only simulates that delivery so you have data to practise with. It is not part of the pipeline: you will run it by hand with its Test button (Step 16). You create the empty function now; CI/CD puts the code into it in Step 7.',
  where:['Search: Lambda','Functions','Create function'],
  acts:[
@@ -244,7 +330,7 @@ const STEPS=[
  table:{head:['Setting','Value','Why'],rows:[['Runtime','Python 3.12','The generator is plain Python; boto3 is built into Lambda'],['Timeout','1 minute','One day takes under a second; several days a few seconds'],['ECOM_BUCKET','your bucket','The code reads the bucket from here, so no name is hard-coded'],['ecom-lambda-write-raw','PutObject on raw/ and control/ only','A source system may only drop files, never read or delete the lake']]},
  notes:[['why','Why a Lambda and not your laptop?','It runs inside AWS with a role that may only drop files in raw/ and control/, the same way an upstream team would deliver. No CloudShell, no keys on your machine, and the code still comes only from Git.'],['tip','What it writes when you run it','raw/… gets the 3 data files. control/manifests/ingest_date=…/manifest.json is written last and lists every file with its row count. The Airflow sensor waits for that manifest before starting Glue.'],['warn','Do not edit the code in the console','Code reaches Lambda only through Git and CI/CD (Step 7). Anything typed in the console is overwritten on the next deploy.']],
  done:'Function <b>ecom-source-data-generator</b> exists (it still has the sample code; that is expected) with Python 3.12, a 1 minute timeout, <b>ECOM_BUCKET</b> set, and its role shows the inline policy <b>ecom-lambda-write-raw</b>.'},
-{n:6,time:'10 min',title:'Let GitHub log in to AWS (OIDC) and create the deploy role',
+{n:6,tableTitle:'What the inline policy allows',time:'10 min',title:'Let GitHub log in to AWS (OIDC) and create the deploy role',
  goal:'GitHub Actions needs permission to deploy into your account. Instead of storing access keys in GitHub, AWS will trust short-lived tokens that GitHub issues only for your repo and your master branch.',
  where:['Search: IAM','Identity providers','Roles'],
  acts:[
@@ -306,6 +392,7 @@ const STEPS=[
  notes:[['why','How the login works','On each run GitHub gives the workflow a signed token saying “repo {{GH}}/aws-ecommerce-data-pipeline, branch master”. AWS checks it against the provider and the trust policy, then hands out credentials that expire in about an hour.'],['warn','Wrong owner or branch = AccessDenied','If your branch is main, or the repo is under another GitHub account, the trust policy must say so. Fill the GitHub user box at the top before typing.'],['tip','The identity provider is created once','One GitHub provider per AWS account. If it already exists, skip the first 5 actions.']],
  done:'The role <b>ecom-github-deploy-role</b> exists, its trust policy names your repo and the master branch, it has the inline policy <b>ecom-github-deploy-access</b>, and its ARN is in your notepad.'},
 {n:7,time:'10 min',title:'Connect GitHub to AWS and run the first deploy',
+ learn:'learn7',tableTitle:'If the run fails',tableFold:1,
  goal:'Tell the workflow which role and bucket to use, then let GitHub Actions deploy everything: Glue scripts and jobs, the Lambda code and the Airflow files. After this, every git push deploys by itself.',
  where:['GitHub repo','Settings','Secrets and variables','Actions'],
  acts:[
@@ -326,7 +413,7 @@ const STEPS=[
  code:{label:'Mac Terminal: push the latest code',text:`cd ~/AWS_project/aws-ecommerce-data-pipeline
 git push`},
  table:{head:['If the run shows…','It means','Fix'],rows:[['Deploy job is grey / skipped','A variable is missing or misspelled','Check both names exactly: AWS_DEPLOY_ROLE_ARN, ECOM_BUCKET (Variables tab, not Secrets)'],['Not authorized to perform sts:AssumeRoleWithWebIdentity','The trust policy does not match the repo or branch','IAM → ecom-github-deploy-role → Trust relationships: repo:{{GH}}/aws-ecommerce-data-pipeline:ref:refs/heads/master'],['AccessDenied on s3 sync','Bucket name differs between policy and variable','Compare the bucket in ecom-github-deploy-access with ECOM_BUCKET'],['not authorized to perform iam:PassRole','The Glue role name is different','The Glue role must be named exactly ecom-glue-service-role (Step 4)'],['ResourceNotFoundException (Lambda)','Function missing, misnamed or in another region','Lambda in us-east-1 named exactly ecom-source-data-generator (Step 5)']]},
- notes:[['why','Variables, not secrets','The role ARN and bucket name are not secret: anyone seeing them still cannot log in, because AWS only trusts tokens from your repo. Real secrets (passwords, keys) would go in the Secrets tab.'],['tip','From now on','Every git push to master runs Test then Deploy by itself. The Actions tab is your deployment history: who changed what, and when.'],['warn','Do not edit code in the AWS console','Glue and Lambda code is replaced on every deploy. Change it in Git and push.']],
+ notes:[['warn','Push rejected: “without workflow scope”','Your GitHub token needs the <b>workflow</b> permission to push files inside .github/workflows/. GitHub → Settings → Developer settings → Personal access tokens → your token → tick <b>workflow</b> (classic) or Workflows: Read and write (fine-grained) → Update. Then git push again.'],['why','Variables, not secrets','The role ARN and bucket name are not secret: anyone seeing them still cannot log in, because AWS only trusts tokens from your repo. Real secrets (passwords, keys) would go in the Secrets tab.'],['tip','From now on','Every git push to master runs Test then Deploy by itself. The Actions tab is your deployment history: who changed what, and when.'],['warn','Do not edit code in the AWS console','Glue and Lambda code is replaced on every deploy. Change it in Git and push.']],
  done:'The <b>Deploy to AWS</b> run is green, <b>scripts/</b> has 3 folders in S3, both Glue jobs exist, and the Lambda shows the two Python files.'}
 ];
 
@@ -346,46 +433,60 @@ const stepDone=s=>s.acts.every((a,i)=>st.ticks[s.n+'-'+i]);
 
 function road(){
   const rel=new Set(STEPS.map(s=>s.n)), cur=STEPS[st.cur].n;
-  document.getElementById('road').innerHTML=PHASES.map(([name,ns])=>`<div class="ph"><b>${name}</b><div class="dots">${ns.map(n=>{
-    const s=STEPS.find(x=>x.n===n);const c=['dot',rel.has(n)?'rel':'',s&&stepDone(s)?'done':'',n===cur?'cur':''].join(' ');
-    return `<button class="${c}" data-go="${n}" title="${esc(n+'. '+TITLES[n])}" ${rel.has(n)?'':'disabled'}>${n}</button>`}).join('')}</div></div>`).join('');
+  const nd=STEPS.filter(stepDone).length;
+  document.getElementById('pbar').style.width=(nd/TOTAL*100)+'%';
+  document.getElementById('ptxt').textContent=`${nd} of ${TOTAL} steps done · you are on Step ${cur}`;
+  document.getElementById('road').innerHTML=PHASES.map(([name,ns])=>`<div class="phase"><b>${esc(name)}</b>${ns.map(n=>{
+    const s=STEPS.find(x=>x.n===n), dn=s&&stepDone(s);
+    return `<button class="sl ${dn?'done':''} ${n===cur?'cur':''}" data-go="${n}" ${rel.has(n)?'':'disabled'} ${n===cur?'aria-current="step"':''}><span class="ic">${dn?'✓':rel.has(n)?n:'🔒'}</span><span>${esc(TITLES[n])}</span></button>`}).join('')}</div>`).join('');
 }
 function mock(m){
-  return `<div class="mock"><div class="mbar">${esc(sub(m.bar))}</div><div class="mtitle">${esc(m.title)}</div>${m.rows.map(r=>`<div class="mrow ${r[2]?'h':''}"><span class="l">${esc(r[0])}</span><span class="v">${esc(sub(r[1]))}</span></div>`).join('')}${m.btn?`<div class="mfoot"><span>Cancel</span><span class="go">${esc(m.btn)}</span></div>`:''}</div><div class="cap">Sketch of the console. Orange boxes are the fields you set; labels may differ slightly.</div>`;
+  return `<div class="mock"><div class="mbar">${esc(sub(m.bar))}</div><div class="mtitle">${esc(m.title)}</div>${m.rows.map(r=>`<div class="mrow ${r[2]?'h':''}"><span class="l">${esc(r[0])}</span><span class="v">${esc(sub(r[1]))}</span></div>`).join('')}${m.btn?`<div class="mfoot"><span>Cancel</span><span class="go">${esc(m.btn)}</span></div>`:''}</div>`;
+}
+function table(s){
+  const t=`<div class="tbl"><table><thead><tr>${s.table.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${s.table.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(sub(c))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const title=s.tableTitle||'Quick reference';
+  return s.tableFold?`<section class="sec"><details class="fold"><summary>🛠️ ${esc(title)} (click to open)</summary>${t}</details></section>`
+    :`<section class="sec"><h2><span class="e">📋</span>${esc(title)}</h2>${t}</section>`;
 }
 function render(){
-  const s=STEPS[st.cur], left=s.acts.filter((a,i)=>!st.ticks[s.n+'-'+i]).length;
-  const last=st.cur===STEPS.length-1;
-  document.getElementById('app').innerHTML=`<article class="card">
-   <div class="top"><div class="kick"><span class="num">Step ${s.n} of ${TOTAL}</span><span>${PHASES.find(p=>p[1].includes(s.n))[0]}</span><span>· about ${s.time}</span><span>· ${left?left+' action'+(left>1?'s':'')+' left':'all done'}</span></div>
-    <h2>${esc(s.title)}</h2><p class="goal">${esc(s.goal)}</p>
-    <div class="where">${s.where.map(w=>`<span>${esc(w)}</span>`).join('<i>›</i>')}</div></div>
-   <div class="body"><div class="grid">
-     <div><h3>Do this (click a row to tick it)</h3><ol class="acts">${s.acts.map((a,i)=>`<li class="act ${st.ticks[s.n+'-'+i]?'on':''}" data-t="${s.n}-${i}" tabindex="0" role="checkbox" aria-checked="${!!st.ticks[s.n+'-'+i]}"><span class="box">${st.ticks[s.n+'-'+i]?'✓':''}</span><span class="verb v-${a[0]}">${a[0].toUpperCase()}</span><span class="txt">${rich(a[1])}</span></li>`).join('')}</ol></div>
-     <div><h3>What the screen looks like</h3>${mock(s.mock)}${s.mock2?'<div style="height:14px"></div>'+mock(s.mock2):''}</div></div>
-    ${s.code?`<div><h3>${esc(s.code.label)}</h3><div class="code"><button class="cbtn" data-code>Copy</button><pre>${esc(sub(s.code.text))}</pre></div></div>`:''}
-    ${s.tree?`<div><h3>What this bucket will hold</h3><div class="tree">${esc(sub(s.tree))}</div></div>`:''}
-    ${s.table?`<div class="scroll"><table><thead><tr>${s.table.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${s.table.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}
-    <div class="notes">${s.notes.map(n=>`<div class="note n-${n[0]}"><b>${esc(n[1])}</b>${rich(n[2])}</div>`).join('')}</div>
-    <div class="done">${rich(s.done)}</div></div></article>
-   <div class="nav"><button id="prev" ${st.cur?'':'disabled'}>← Step ${st.cur?STEPS[st.cur-1].n:''}</button>${last?'':`<button class="pri" id="next">Step ${STEPS[st.cur+1].n} →</button>`}</div>
-   ${last?`<div class="lock">Finished this step? Say <b>next</b> in the chat and Step ${s.n+1}: <b>${esc(TITLES[s.n+1]||'')}</b> appears here.</div>`:''}`;
+  const s=STEPS[st.cur], ticked=s.acts.filter((a,i)=>st.ticks[s.n+'-'+i]).length;
+  const last=st.cur===STEPS.length-1, ph=PHASES.find(p=>p[1].includes(s.n))[0];
+  const learn=s.learn?document.getElementById(s.learn):null;
+  document.getElementById('app').innerHTML=`<article>
+   <p class="eyebrow">Step ${s.n} of ${TOTAL} · ${esc(ph)} · about ${esc(s.time)}</p>
+   <h1>${esc(s.title)}</h1>
+   <p class="lead">${esc(s.goal)}</p>
+   <p class="where">📍 Where: ${s.where.map(w=>`<b>${esc(sub(w))}</b>`).join(' › ')}</p>
+   ${learn?`<section class="sec"><h2><span class="e">💡</span>Understand first</h2><p class="hint">Read this once before doing the step.</p><div class="learn">${sub(learn.innerHTML)}</div></section>`:''}
+   <section class="sec"><h2><span class="e">✅</span>Do it</h2><p class="hint">Click each item when you have done it. ${ticked} of ${s.acts.length} done.</p>
+    <ol class="todo">${s.acts.map((a,i)=>{const on=st.ticks[s.n+'-'+i];return `<li class="ti ${on?'on':''}" data-t="${s.n}-${i}" tabindex="0" role="checkbox" aria-checked="${!!on}"><span class="n">${on?'✓':i+1}</span><span class="tx">${rich(a[1])}</span></li>`}).join('')}</ol>
+    ${s.code?`<div class="clabel">${esc(s.code.label)}</div><div class="code"><button class="cbtn" data-code>Copy</button><pre>${esc(sub(s.code.text))}</pre></div>`:''}
+   </section>
+   <section class="sec"><h2><span class="e">🖥️</span>What the screen looks like</h2><p class="hint">A simplified sketch. Orange boxes are what you fill in or check; labels may differ slightly.</p>${mock(s.mock)}${s.mock2?'<div style="height:12px"></div>'+mock(s.mock2):''}</section>
+   ${s.tree?`<section class="sec"><h2><span class="e">🗂️</span>What this bucket will hold</h2><div class="tree">${esc(sub(s.tree))}</div></section>`:''}
+   <section class="sec"><h2><span class="e">📝</span>Good to know</h2><div class="notes">${s.notes.map(n=>`<div class="note n-${n[0]}"><b>${{why:'💡 ',warn:'⚠️ ',tip:'👍 '}[n[0]]}${esc(n[1])}</b>${rich(n[2])}</div>`).join('')}</div></section>
+   ${s.table?table(s):''}
+   <div class="done"><span><b>You are done when</b>${rich(s.done)}</span></div>
+   <div class="nav"><button id="prev" ${st.cur?'':'disabled'}>← Previous step</button>${last?'':`<button class="pri" id="next">Next: Step ${STEPS[st.cur+1].n} →</button>`}</div>
+   ${last?`<div class="lock">Finished? Say <b>next</b> in the chat and Step ${s.n+1}, <b>${esc(TITLES[s.n+1]||'')}</b>, appears here.</div>`:''}</article>`;
   road();
 }
-const go=i=>{st.cur=i;save();render();window.scrollTo({top:0,behavior:'smooth'})};
+const go=i=>{st.cur=i;save();document.getElementById('side').classList.remove('open');render();window.scrollTo({top:0,behavior:'smooth'})};
+document.getElementById('mt').addEventListener('click',e=>{const sd=document.getElementById('side');sd.classList.toggle('open');e.target.textContent=sd.classList.contains('open')?'Hide steps':'Show all steps'});
 document.addEventListener('click',e=>{
   const cb=e.target.closest('[data-code]');
   if(cb){navigator.clipboard?.writeText(cb.nextElementSibling.textContent).then(()=>{cb.textContent='Copied ✓';setTimeout(()=>cb.textContent='Copy',1400)}).catch(()=>{});return}
   const cp=e.target.closest('.cp');
   if(cp){e.stopPropagation();navigator.clipboard?.writeText(cp.dataset.v).then(()=>{cp.classList.add('ok');setTimeout(()=>cp.classList.remove('ok'),1200)}).catch(()=>{});return}
-  const a=e.target.closest('.act');
+  const a=e.target.closest('.ti');
   if(a&&!e.target.closest('a')){st.ticks[a.dataset.t]=!st.ticks[a.dataset.t];save();render();return}
   const d=e.target.closest('[data-go]');
-  if(d)go(STEPS.findIndex(s=>s.n===+d.dataset.go));
-  if(e.target.id==='prev')go(st.cur-1);
-  if(e.target.id==='next')go(st.cur+1);
+  if(d){go(STEPS.findIndex(s=>s.n===+d.dataset.go));return}
+  if(e.target.closest('#prev'))go(st.cur-1);
+  if(e.target.closest('#next'))go(st.cur+1);
 });
-document.addEventListener('keydown',e=>{const a=e.target.closest&&e.target.closest('.act');if(a&&(e.key===' '||e.key==='Enter')){e.preventDefault();a.click()}});
+document.addEventListener('keydown',e=>{const a=e.target.closest&&e.target.closest('.ti');if(a&&(e.key===' '||e.key==='Enter')){e.preventDefault();a.click()}});
 const bk=document.getElementById('bk');bk.value=st.bucket;
 bk.addEventListener('input',()=>{st.bucket=bk.value;save();render()});
 const gh=document.getElementById('gh');gh.value=st.gh||'';
