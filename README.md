@@ -14,6 +14,8 @@ Data generator ──> S3 raw/ ──> Glue job 1 ──> S3 processed/ ──> 
 
 ![Architecture](docs/architecture.png)
 
+**Step-by-step build guide:** [`docs/guide.html`](docs/guide.html): an interactive, click-by-click guide. Download it and open it in a browser, or use the shared link from your instructor.
+
 ## Features
 
 - Medallion layers: raw, processed (Parquet), curated (Iceberg star schema)

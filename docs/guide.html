@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWS pipeline build guide</title>
+<meta name="claude:search" content="An interactive, click-by-click guide to building an AWS data engineering project: S3 data lake, IAM roles, Glue crawler and PySpark jobs, Apache Iceberg tables, Athena SQL and Apache Airflow in Docker on EC2. Each step shows where to go, what to click and what to type, with drawn console screens, copy buttons and tick boxes that track progress. Works like a lab manual or tutorial workbook.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e8ecee);--muted:light-dark(#5b636b,#9aa6ad);--line:light-dark(#dde2e6,#2c383d);
+--soft:light-dark(#f4f7f8,#131e21);--teal:light-dark(#0b5d63,#4fb8bf);--teal-bg:light-dark(#e6f2f2,#12282b);
+--p0:light-dark(#4b5563,#9ca3af);--p1:light-dark(#0b5d63,#4fb8bf);--p2:light-dark(#6b3fd4,#a78bfa);--p3:light-dark(#c45500,#f59e5b);
+--why-bg:light-dark(#e9f2fc,#10233a);--why:light-dark(#1a5fb4,#7fb4f0);
+--warn-bg:light-dark(#fff4e0,#2e2210);--warn:light-dark(#9a5b00,#f0b45a);
+--ok-bg:light-dark(#e7f6ec,#10291a);--ok:light-dark(#1e7a3c,#6fd393);
+--code:light-dark(#f6f8fa,#0a1012)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+html{scroll-padding-top:130px}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--teal)}
+code{font:0.9em "JetBrains Mono",ui-monospace,monospace;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px;overflow-wrap:anywhere}
+b{font-weight:600}
+.hero{background:light-dark(#0b5d63,#0e3f43);color:#fff;padding:28px max(5vw,16px) 22px}
+.hero h1{font:700 clamp(30px,4vw,46px)/1.05 Inter,sans-serif;margin:0 0 8px;max-width:26ch}
+.hero p{margin:0;max-width:70ch;opacity:.92}
+.bar-wrap{margin-top:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pbar{flex:1 1 260px;height:10px;background:rgba(255,255,255,.25);border-radius:6px;overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:#fff;border-radius:6px;transition:width .3s}
+.ptxt{font-weight:600;font-size:14px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;padding:8px max(5vw,16px);overflow-x:auto}
+nav a{flex:none;text-decoration:none;color:var(--ink);font-weight:500;font-size:14px;padding:8px 12px;border-radius:8px;border:1px solid transparent;display:flex;gap:6px;align-items:center;min-height:40px}
+nav a.on{background:var(--soft);border-color:var(--line)}
+nav a .dot{width:10px;height:10px;border-radius:50%}
+nav a small{color:var(--muted);font-weight:500}
+main{max-width:1120px;margin:0 auto;padding:24px max(4vw,16px) 64px}
+section.page{display:none}section.page.on{display:block}
+h2{font:700 28px/1.15 Inter,sans-serif;margin:8px 0 6px}
+h3{font:600 18px/1.3 Inter,sans-serif;margin:0}
+.sub{color:var(--muted);margin:0 0 20px;max-width:75ch}
+.vals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;background:var(--teal-bg);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 22px}
+.vals h4{grid-column:1/-1;margin:0;font-size:15px}
+.vals label{display:grid;gap:4px;font-size:13px;color:var(--muted);font-weight:500}
+.vals input{font:16px Inter,sans-serif;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.vals input:focus{outline:2px solid var(--teal);outline-offset:1px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+button{font:500 14px Inter,sans-serif;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 14px;min-height:40px;cursor:pointer}
+button:hover{background:var(--soft)}
+button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.step{border:1px solid var(--line);border-left:5px solid var(--pc,var(--teal));border-radius:12px;margin:0 0 14px;background:var(--bg)}
+.step>header{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:12px 14px;cursor:pointer}
+.step input[type=checkbox]{width:22px;height:22px;accent-color:var(--ok);cursor:pointer;margin:0}
+.num{font:700 13px "JetBrains Mono",monospace;color:#fff;background:var(--pc,var(--teal));border-radius:6px;padding:3px 7px}
+.mins{font-size:13px;color:var(--muted);white-space:nowrap}
+.tog{border:0;background:none;font-size:18px;min-height:32px;padding:0 6px;color:var(--muted)}
+.step.done{opacity:.62}.step.done h3{text-decoration:line-through}
+.step .body{display:none;padding:2px 18px 18px;border-top:1px solid var(--line)}
+.step.open .body{display:block}
+.step.open .tog{transform:rotate(180deg)}
+.hide-done .step.done{display:none}
+.where{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:14px 0 12px;font-size:13px}
+.where span{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-weight:500}
+.where i{color:var(--muted);font-style:normal}
+ol.acts{margin:0 0 12px;padding:0;list-style:none;counter-reset:a}
+ol.acts li{counter-increment:a;display:grid;grid-template-columns:28px 74px minmax(0,1fr);gap:8px;align-items:baseline;padding:7px 0;border-bottom:1px dashed var(--line)}
+ol.acts li:last-child{border-bottom:0}
+ol.acts li::before{content:counter(a);font:600 13px "JetBrains Mono",monospace;color:var(--muted);text-align:right}
+.v{font:700 11px Inter,sans-serif;text-transform:uppercase;letter-spacing:.02em;border-radius:5px;padding:3px 6px;text-align:center;color:#fff}
+.v-go{background:#5b636b}.v-search{background:#5b636b}.v-click{background:#1a5fb4}.v-type{background:#6b3fd4}.v-paste{background:#6b3fd4}.v-select{background:#0b5d63}.v-tick{background:#0b5d63}.v-run{background:#c45500}.v-wait{background:#8a8f94}.v-check{background:#1e7a3c}.v-open{background:#5b636b}.v-copy{background:#6b3fd4}
+table{border-collapse:collapse;width:100%;margin:10px 0 14px;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:600}
+td code{white-space:nowrap}
+.tw{overflow-x:auto}
+.call{border-radius:10px;padding:10px 14px;margin:12px 0;font-size:15px;border:1px solid transparent}
+.call b.k{display:block;font-size:13px;margin-bottom:2px}
+.why{background:var(--why-bg);border-color:color-mix(in srgb,var(--why) 30%,transparent)}.why b.k{color:var(--why)}
+.warn{background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 30%,transparent)}.warn b.k{color:var(--warn)}
+.ok{background:var(--ok-bg);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}.ok b.k{color:var(--ok)}
+.codebox{position:relative;margin:12px 0}
+.codebox .lang{position:absolute;top:0;left:12px;font:600 11px Inter,sans-serif;color:var(--muted);background:var(--bg);padding:0 6px;transform:translateY(-50%);border:1px solid var(--line);border-radius:4px}
+.codebox button{position:absolute;top:8px;right:8px;min-height:32px;padding:4px 10px;font-size:13px}
+pre{margin:0;background:var(--code);border:1px solid var(--line);border-radius:10px;padding:20px 14px 14px;overflow-x:auto;font:13.5px/1.55 "JetBrains Mono",ui-monospace,monospace}
+pre code{background:none;border:0;padding:0;font-size:inherit;overflow-wrap:normal}
+mark{background:#ffe08a;color:#3a2a00;border-radius:3px;padding:0 2px}
+hr{border:0;border-top:2px dashed var(--line);margin:28px 0}
+/* console sketch */
+.mock{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:14px 0;background:var(--bg);box-shadow:0 1px 0 var(--line)}
+.mock .mb{background:#232f3e;color:#fff;font:600 12px Inter,sans-serif;padding:7px 12px;display:flex;gap:8px;align-items:center}
+.mock .mb .d{width:9px;height:9px;border-radius:50%;background:#ff9900}
+.mock .mb small{opacity:.75;font-weight:500}
+.mock .mt{padding:10px 16px;font-weight:600;border-bottom:1px solid var(--line);background:var(--soft);font-size:15px}
+.mock .mr{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:12px;padding:8px 16px;border-bottom:1px solid var(--line);align-items:center;font-size:14px}
+.mock .mr:last-of-type{border-bottom:0}
+.mock .ml{color:var(--muted);font-weight:500}
+.mock .mv{border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:var(--bg);font-family:"JetBrains Mono",monospace;font-size:13px;overflow-wrap:anywhere}
+.mock .mr.h .mv{border:2px solid #ec7211;background:light-dark(#fff7ee,#2a1c0e)}
+.mock .mr.h .ml::after{content:" ← set this";color:#ec7211;font-weight:600}
+.mock .mf{padding:10px 16px;display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--line);background:var(--soft)}
+.mock .btn{border-radius:18px;padding:6px 16px;font-weight:600;font-size:13px;border:1px solid var(--line)}
+.mock .btn.p{background:#ec7211;border-color:#ec7211;color:#fff;box-shadow:0 0 0 3px light-dark(#ffd8b0,#5a3410)}
+.cap{font-size:12.5px;color:var(--muted);margin-top:-6px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--bg)}
+.card h4{margin:0 0 6px;font-size:16px}
+.parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin:16px 0}
+.parts a{display:block;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-top:5px solid var(--pc);border-radius:12px;padding:14px}
+.parts a b{display:block;font-size:16px}
+.parts a span{color:var(--muted);font-size:14px}
+.parts a em{display:block;margin-top:8px;font-style:normal;font-size:13px;font-weight:600;color:var(--pc)}
+img.arch{width:100%;height:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.flow span{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--soft);font-size:14px;font-weight:500}
+.flow i{font-style:normal;color:var(--muted)}
+@media(max-width:600px){ol.acts li{grid-template-columns:22px 64px minmax(0,1fr)}.step>header{grid-template-columns:auto auto minmax(0,1fr) auto}.mins{display:none}.mock .mr{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="hero">
+<h1>Build the AWS e-commerce data pipeline, click by click</h1>
+<p>S3 data lake, IAM, Glue crawler and PySpark jobs, Apache Iceberg, Athena and Airflow on EC2. Tick each step when it is done; your progress is saved in this browser.</p>
+<div class="bar-wrap"><div class="pbar"><i id="pb"></i></div><span class="ptxt" id="pt">0 of 0 steps done</span></div>
+</header>
+<nav><div class="scroll" id="nav"></div></nav>
+
+<main>
+<!-- ================= OVERVIEW ================= -->
+<section class="page" id="overview">
+<h2>What we are building</h2>
+<p class="sub">Every day, raw order files land in S3. Two Glue PySpark jobs clean them and load Iceberg tables. Athena answers business questions with SQL, and Airflow runs the whole thing on a schedule.</p>
+<img class="arch" src="architecture.png" alt="Architecture: Airflow on EC2 orchestrates Glue jobs moving data from S3 raw to processed to curated Iceberg tables, queried by Athena">
+<p class="cap" style="margin-top:6px">Grey arrows: data. Pink dashed arrows: what Airflow triggers, in order 1 to 4.</p>
+
+<hr>
+<h2>Your values</h2>
+<p class="sub">Type these once. Every command, policy and SQL statement in this guide fills them in for you, ready to copy. Yellow means not filled in yet.</p>
+<div class="vals" id="vals-ov"></div>
+
+<hr>
+<h2>The four parts</h2>
+<div class="parts" id="partcards"></div>
+
+<hr>
+<h2>Plan for one 2-hour session</h2>
+<p class="sub">Slow things run in the background while you do the next part. If you run out of time, stop after Part 2: Iceberg tables with time travel are a complete result.</p>
+<div class="tw"><table>
+<tr><th>Clock</th><th>Do these steps</th><th>Running in the background</th></tr>
+<tr><td>0:00 to 0:10</td><td>0.1 to 0.3, 1.1 to 1.3</td><td></td></tr>
+<tr><td>0:10 to 0:25</td><td>1.4 to 1.7 (bucket, folders, Glue role, databases)</td><td></td></tr>
+<tr><td>0:25 to 0:35</td><td>3.1 to 3.3 (EC2 role, launch EC2)</td><td>EC2 boots and installs Docker</td></tr>
+<tr><td>0:35 to 0:50</td><td>1.8 to 1.13 (Athena, CloudShell, data, crawler, explore). Generate 2 days only.</td><td>Crawler runs</td></tr>
+<tr><td>0:50 to 1:05</td><td>2.1 to 2.5 (scripts, job 1, run it for both days)</td><td>Job 1 runs</td></tr>
+<tr><td>1:05 to 1:20</td><td>2.6 to 2.9 (processed tables, Iceberg tables, job 2, start runs)</td><td>Job 2 runs about 7 minutes</td></tr>
+<tr><td>1:20 to 1:40</td><td>3.4 to 3.12 (connect, Airflow up, UI, connection, tags)</td><td></td></tr>
+<tr><td>1:40 to 2:00</td><td>3.13 (run 2026-12-03), then 2.10 to 2.11 while it runs, then 3.15</td><td>Airflow run about 8 minutes</td></tr>
+</table></div>
+
+<hr>
+<h2>Cost</h2>
+<div class="tw"><table>
+<tr><th>Service</th><th>Price in us-east-1</th><th>This project</th></tr>
+<tr><td>AWS Glue jobs</td><td>$0.44 per DPU-hour, 2 workers, 1 minute minimum</td><td>Under $1 in total</td></tr>
+<tr><td>EC2 t3.large</td><td>About $0.08 per hour while running</td><td>About $0.50; <b>stop it when done</b></td></tr>
+<tr><td>S3, Athena, Data Catalog</td><td>Cents for a few MB</td><td>A few cents</td></tr>
+</table></div>
+<p class="cap">Approximate list prices; check the AWS pricing pages for current rates.</p>
+</section>
+
+<!-- ================= GIT WORKFLOW ================= -->
+<section class="page" id="git">
+<h2>How the GitHub code reaches AWS and Airflow</h2>
+<p class="sub">The code lives in GitHub. Each AWS service reads it from a different place, so each kind of file has its own way to be deployed.</p>
+<div class="grid2">
+<div class="card"><h4>Glue jobs</h4><div class="flow"><span>GitHub</span><i>→ git pull →</i><span>CloudShell</span><i>→ aws s3 cp →</i><span>S3 scripts/</span><i>→</i><span>Glue job</span></div><p class="cap" style="margin:0">Glue runs the script stored in S3, not the one in GitHub.</p></div>
+<div class="card"><h4>Airflow DAG</h4><div class="flow"><span>GitHub</span><i>→ git pull →</i><span>EC2 folder</span><i>→ mounted into →</i><span>Airflow containers</span></div><p class="cap" style="margin:0">Airflow re-reads a changed DAG file within about 30 seconds.</p></div>
+<div class="card"><h4>SQL files</h4><div class="flow"><span>GitHub or this guide</span><i>→ copy →</i><span>Athena query editor</span></div></div>
+<div class="card"><h4>IAM policies</h4><div class="flow"><span>iam/*.json</span><i>→ paste →</i><span>IAM inline policy editor</span></div></div>
+</div>
+<h3 style="margin-top:24px">When you change a file, deploy it like this</h3>
+<div class="tw"><table>
+<tr><th>You changed</th><th>Run this</th><th>Where</th></tr>
+<tr><td><code>glue_jobs/*.py</code></td><td><code>cd ~/aws-ecommerce-data-pipeline && git pull && aws s3 cp glue_jobs/ s3://<span class="vB"></span>/scripts/ --recursive</code></td><td>CloudShell</td></tr>
+<tr><td><code>airflow/dags/*.py</code></td><td><code>cd ~/aws-ecommerce-data-pipeline && git pull</code>, then wait 30 seconds and refresh the Airflow page</td><td>EC2 (Session Manager)</td></tr>
+<tr><td><code>data_generator/*.py</code></td><td><code>cd ~/aws-ecommerce-data-pipeline && git pull</code> (used by the next run)</td><td>EC2</td></tr>
+<tr><td><code>airflow/docker-compose.yml</code> or <code>.env</code></td><td><code>cd ~/aws-ecommerce-data-pipeline/airflow && git pull && docker compose up -d</code></td><td>EC2</td></tr>
+<tr><td><code>sql/*.sql</code></td><td>Copy into the Athena query editor and run</td><td>Athena</td></tr>
+<tr><td><code>iam/*.json</code></td><td>IAM → Roles → the role → the inline policy → Edit → paste → Save changes</td><td>IAM console</td></tr>
+</table></div>
+<h3 style="margin-top:24px">Edit code in the browser (no git commands needed)</h3>
+<ol class="acts">
+<li><span class="v v-open">Open</span><span>Her fork on GitHub: <code class="vRepo"></code></span></li>
+<li><span class="v v-click">Click</span><span>The file to change, for example <code>airflow/dags/ecom_daily_pipeline.py</code></span></li>
+<li><span class="v v-click">Click</span><span>The <b>pencil icon</b> (Edit this file) at the top right of the file</span></li>
+<li><span class="v v-type">Type</span><span>The change</span></li>
+<li><span class="v v-click">Click</span><span><b>Commit changes...</b>, write a short message such as <i>Add student-project tag</i>, click <b>Commit changes</b></span></li>
+<li><span class="v v-run">Run</span><span>The deploy command from the table above, in CloudShell or on EC2</span></li>
+</ol>
+<div class="call why"><b class="k">Real-world note</b>Teams automate the last step with CI/CD: a GitHub Actions workflow that copies <code>glue_jobs/</code> to S3 on every merge. That is a good next project once this one works.</div>
+</section>
+
+<!-- ================= TROUBLESHOOTING ================= -->
+<section class="page" id="fix">
+<h2>When something fails</h2>
+<p class="sub">Check three things first: the bucket name is right everywhere, the job has all its parameters, and the IAM role has its inline policy.</p>
+<div class="tw"><table>
+<tr><th>What you see</th><th>Why</th><th>Fix</th></tr>
+<tr><td>Crawler makes columns <code>col0</code>, <code>col1</code> for customers</td><td>CSV header not detected</td><td>Add classifier <code>ecom_csv_with_header</code> to the crawler (step 1.12), delete the table, run the crawler again</td></tr>
+<tr><td>Glue job: <code>AccessDenied</code> on S3</td><td>Inline policy has the wrong bucket name</td><td>IAM → Roles → <code>ecom-glue-service-role</code> → <code>ecom-glue-s3-access</code> → Edit</td></tr>
+<tr><td>Glue job: <code>Path does not exist ... ingest_date=</code></td><td>No data for that date yet</td><td>Generate data (1.10) or run job 1 for that date first</td></tr>
+<tr><td><code>ConcurrentRunsExceededException</code></td><td>The same job is already running</td><td>Wait until the current run finishes</td></tr>
+<tr><td>Job 2: <code>Cannot find catalog plugin</code> or <code>ClassNotFoundException ... iceberg</code></td><td>Missing <code>--datalake-formats</code> parameter</td><td>Job details → Job parameters → add <code>--datalake-formats</code> = <code>iceberg</code> → Save</td></tr>
+<tr><td>Job 2: <code>Table or view not found: glue_catalog.ecom_curated...</code></td><td>Iceberg tables not created</td><td>Run step 2.7</td></tr>
+<tr><td>Job 2: error about <code>timestamp</code> types in MERGE</td><td>Wrong Glue version</td><td>Job details → Glue version → <b>Glue 5.0</b></td></tr>
+<tr><td>Athena: <code>No output location provided</code></td><td>Query result location not set</td><td>Step 1.8</td></tr>
+<tr><td>Athena: 0 rows from processed tables</td><td><code>YOUR_BUCKET_NAME</code> left in the DDL</td><td><code>DROP TABLE</code>, fill in "Your values", run the DDL again</td></tr>
+<tr><td>Athena: <code>Insufficient Lake Formation permission(s)</code></td><td>Lake Formation manages this account's catalog</td><td>Lake Formation → Administrative roles and tasks → add your user as Data lake administrator</td></tr>
+<tr><td>Session Manager <b>Connect</b> is greyed out</td><td>SSM agent not registered yet</td><td>Wait 2 to 3 minutes, refresh; check the EC2 role has <code>AmazonSSMManagedInstanceCore</code></td></tr>
+<tr><td><code>permission denied ... docker.sock</code></td><td>The docker group applies only to new logins</td><td>Type <code>exit</code>, then <code>sudo su - ec2-user</code></td></tr>
+<tr><td>Airflow page does not open</td><td>Port 8080 not open to your IP, or containers still starting</td><td>Security group inbound rule 8080 = My IP; <code>docker compose ps</code> shows <i>healthy</i>; use <code>http://</code> not <code>https://</code></td></tr>
+<tr><td>Airflow task: <code>NoCredentialsError</code></td><td>Metadata hop limit is 1</td><td>EC2 → instance → Actions → Instance settings → Modify instance metadata options → Hop limit <b>2</b> → Save</td></tr>
+<tr><td>Airflow task: <code>AccessDenied</code> for Glue or Athena</td><td>EC2 role inline policy missing</td><td>Step 3.1</td></tr>
+<tr><td>Webserver keeps restarting</td><td>Not enough memory</td><td>Instance type must be t3.large (8 GB)</td></tr>
+</table></div>
+<div class="call why"><b class="k">Where to read errors</b><b>Glue:</b> job → Runs tab → <i>Error logs</i> link. <b>Airflow:</b> click the red task square → Logs. <b>EC2 setup:</b> <code>sudo tail -50 /var/log/cloud-init-output.log</code></div>
+</section>
+
+<!-- ================= CLEANUP ================= -->
+<section class="page" id="cleanup">
+<h2>Clean up so AWS stops charging</h2>
+<p class="sub">Do this only when the project is finished. Between sessions, stopping the EC2 instance (step 3.15) is enough.</p>
+<div id="cleanup-steps"></div>
+</section>
+
+<div id="parts"></div>
+</main>
+
+<!-- ================= CODE SNIPPETS ================= -->
+<script type="text/plain" id="c-glue-s3">{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListDataLakeBucket",
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket", "s3:GetBucketLocation"],
+      "Resource": "arn:aws:s3:::{{BUCKET}}"
+    },
+    {
+      "Sid": "ReadWriteDataLakeObjects",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::{{BUCKET}}/*"
+    }
+  ]
+}</script>
+<script type="text/plain" id="c-ec2-pol">{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListDataLakeBucket",
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket", "s3:GetBucketLocation"],
+      "Resource": "arn:aws:s3:::{{BUCKET}}"
+    },
+    {
+      "Sid": "ReadWriteDataLakeObjects",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::{{BUCKET}}/*"
+    },
+    {
+      "Sid": "RunPipelineGlueJobs",
+      "Effect": "Allow",
+      "Action": ["glue:StartJobRun", "glue:GetJobRun", "glue:GetJobRuns", "glue:GetJob", "glue:BatchStopJobRun"],
+      "Resource": "arn:aws:glue:*:*:job/ecom_*"
+    },
+    {
+      "Sid": "ReadGlueCatalogForAthena",
+      "Effect": "Allow",
+      "Action": ["glue:GetDatabase", "glue:GetDatabases", "glue:GetTable", "glue:GetTables",
+                 "glue:GetPartition", "glue:GetPartitions"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "RunAthenaQualityChecks",
+      "Effect": "Allow",
+      "Action": ["athena:StartQueryExecution", "athena:GetQueryExecution", "athena:GetQueryResults",
+                 "athena:StopQueryExecution", "athena:GetWorkGroup"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadGlueJobLogs",
+      "Effect": "Allow",
+      "Action": ["logs:GetLogEvents", "logs:DescribeLogStreams", "logs:FilterLogEvents"],
+      "Resource": "*"
+    }
+  ]
+}</script>
+<script type="text/plain" id="c-clone">cd ~
+git clone https://github.com/{{GH}}/aws-ecommerce-data-pipeline.git
+cd aws-ecommerce-data-pipeline
+ls</script>
+<script type="text/plain" id="c-bucketvar">export BUCKET={{BUCKET}}
+echo "export BUCKET={{BUCKET}}" >> ~/.bashrc
+echo $BUCKET
+aws sts get-caller-identity
+aws s3 ls s3://$BUCKET/</script>
+<script type="text/plain" id="c-gen">cd ~/aws-ecommerce-data-pipeline
+python3 data_generator/generate_data.py --start-date 2026-12-01 --end-date 2026-12-03 --bucket $BUCKET
+aws s3 ls s3://$BUCKET/raw/ --recursive --human-readable</script>
+<script type="text/plain" id="c-explore">-- 1. Look at the data
+SELECT * FROM ecom_raw.orders LIMIT 10;
+
+-- 2. Rows per file day
+SELECT ingest_date, count(*) AS rows_received
+FROM ecom_raw.orders GROUP BY ingest_date ORDER BY ingest_date;
+
+-- 3. Problem: duplicate order_ids
+SELECT order_id, count(*) AS copies
+FROM ecom_raw.orders GROUP BY order_id HAVING count(*) > 1
+ORDER BY copies DESC LIMIT 20;
+
+-- 4. Problem: invalid records
+SELECT
+  sum(CASE WHEN order_id IS NULL THEN 1 ELSE 0 END)    AS missing_order_id,
+  sum(CASE WHEN customer_id IS NULL THEN 1 ELSE 0 END) AS missing_customer_id,
+  sum(CASE WHEN quantity <= 0 THEN 1 ELSE 0 END)       AS bad_quantity,
+  sum(CASE WHEN order_status NOT IN ('PENDING','SHIPPED','COMPLETED','CANCELLED') THEN 1 ELSE 0 END) AS bad_status
+FROM ecom_raw.orders;
+
+-- 5. Problem: late-arriving orders
+SELECT ingest_date, substr(order_timestamp, 1, 10) AS order_day, count(*) AS orders
+FROM ecom_raw.orders GROUP BY 1, 2 ORDER BY 1, 2;
+
+-- 6. Problem: messy emails
+SELECT customer_id, email FROM ecom_raw.customers WHERE email <> lower(trim(email));
+
+-- 7. Customers who moved city (SCD Type 2 will track this)
+SELECT a.customer_id, a.city AS city_before, b.city AS city_after
+FROM ecom_raw.customers a
+JOIN ecom_raw.customers b
+  ON a.customer_id = b.customer_id
+ AND a.ingest_date = '2026-12-01' AND b.ingest_date = '2026-12-02'
+WHERE a.city <> b.city;</script>
+<script type="text/plain" id="c-upload">cd ~/aws-ecommerce-data-pipeline
+git pull
+aws s3 cp glue_jobs/ s3://$BUCKET/scripts/ --recursive
+aws s3 ls s3://$BUCKET/scripts/</script>
+<script type="text/plain" id="c-job1-more">aws glue start-job-run --job-name ecom_raw_to_processed --arguments '{"--INGEST_DATE":"2026-12-02"}'
+aws glue start-job-run --job-name ecom_raw_to_processed --arguments '{"--INGEST_DATE":"2026-12-03"}'
+
+# check status (run again until all show SUCCEEDED)
+aws glue get-job-runs --job-name ecom_raw_to_processed \
+  --query 'JobRuns[].[Arguments."--INGEST_DATE",JobRunState,ExecutionTime]' --output table</script>
+<script type="text/plain" id="c-processed">CREATE EXTERNAL TABLE IF NOT EXISTS ecom_processed.orders (
+  order_id string, customer_id string, product_id string,
+  order_ts timestamp, order_date date, quantity int,
+  unit_price decimal(10,2), discount_amount decimal(10,2), total_amount decimal(12,2),
+  order_status string, payment_method string, updated_at timestamp, processed_at timestamp)
+PARTITIONED BY (ingest_date string)
+STORED AS PARQUET
+LOCATION 's3://{{BUCKET}}/processed/orders/'
+TBLPROPERTIES (
+  'projection.enabled'='true',
+  'projection.ingest_date.type'='date',
+  'projection.ingest_date.format'='yyyy-MM-dd',
+  'projection.ingest_date.range'='2026-11-01,NOW',
+  'projection.ingest_date.interval'='1',
+  'projection.ingest_date.interval.unit'='DAYS',
+  'storage.location.template'='s3://{{BUCKET}}/processed/orders/ingest_date=${ingest_date}/');
+
+CREATE EXTERNAL TABLE IF NOT EXISTS ecom_processed.customers (
+  customer_id string, first_name string, last_name string, email string, phone string,
+  city string, state string, country string, signup_date date, updated_at timestamp)
+PARTITIONED BY (ingest_date string)
+STORED AS PARQUET
+LOCATION 's3://{{BUCKET}}/processed/customers/'
+TBLPROPERTIES (
+  'projection.enabled'='true',
+  'projection.ingest_date.type'='date',
+  'projection.ingest_date.format'='yyyy-MM-dd',
+  'projection.ingest_date.range'='2026-11-01,NOW',
+  'projection.ingest_date.interval'='1',
+  'projection.ingest_date.interval.unit'='DAYS',
+  'storage.location.template'='s3://{{BUCKET}}/processed/customers/ingest_date=${ingest_date}/');
+
+CREATE EXTERNAL TABLE IF NOT EXISTS ecom_processed.products (
+  product_id string, product_name string, category string, brand string,
+  unit_price decimal(10,2), is_active boolean, updated_at timestamp)
+PARTITIONED BY (ingest_date string)
+STORED AS PARQUET
+LOCATION 's3://{{BUCKET}}/processed/products/'
+TBLPROPERTIES (
+  'projection.enabled'='true',
+  'projection.ingest_date.type'='date',
+  'projection.ingest_date.format'='yyyy-MM-dd',
+  'projection.ingest_date.range'='2026-11-01,NOW',
+  'projection.ingest_date.interval'='1',
+  'projection.ingest_date.interval.unit'='DAYS',
+  'storage.location.template'='s3://{{BUCKET}}/processed/products/ingest_date=${ingest_date}/');
+
+CREATE EXTERNAL TABLE IF NOT EXISTS ecom_processed.rejected_orders (
+  order_id string, customer_id string, product_id string, quantity int,
+  unit_price decimal(10,2), discount_amount decimal(10,2), order_status string,
+  payment_method string, updated_at timestamp, order_ts timestamp,
+  reject_reason string, rejected_at timestamp)
+PARTITIONED BY (ingest_date string)
+STORED AS PARQUET
+LOCATION 's3://{{BUCKET}}/processed/_rejected/orders/'
+TBLPROPERTIES (
+  'projection.enabled'='true',
+  'projection.ingest_date.type'='date',
+  'projection.ingest_date.format'='yyyy-MM-dd',
+  'projection.ingest_date.range'='2026-11-01,NOW',
+  'projection.ingest_date.interval'='1',
+  'projection.ingest_date.interval.unit'='DAYS',
+  'storage.location.template'='s3://{{BUCKET}}/processed/_rejected/orders/ingest_date=${ingest_date}/');</script>
+<script type="text/plain" id="c-processed-check">SELECT ingest_date, count(*) AS valid_orders
+FROM ecom_processed.orders GROUP BY 1 ORDER BY 1;
+
+SELECT ingest_date, reject_reason, count(*) AS rejected
+FROM ecom_processed.rejected_orders GROUP BY 1, 2 ORDER BY 1, 2;
+
+-- must return NO rows
+SELECT ingest_date, order_id, count(*) FROM ecom_processed.orders
+GROUP BY 1, 2 HAVING count(*) > 1;</script>
+<script type="text/plain" id="c-iceberg">CREATE TABLE IF NOT EXISTS ecom_curated.fact_orders (
+  order_id string, customer_id string, product_id string,
+  order_ts timestamp, order_date date, quantity int,
+  unit_price decimal(10,2), discount_amount decimal(10,2), total_amount decimal(12,2),
+  order_status string, payment_method string, updated_at timestamp,
+  ingest_date date, loaded_at timestamp)
+PARTITIONED BY (order_date)
+LOCATION 's3://{{BUCKET}}/curated/fact_orders/'
+TBLPROPERTIES ('table_type'='ICEBERG', 'format'='parquet', 'write_compression'='snappy');
+
+CREATE TABLE IF NOT EXISTS ecom_curated.dim_customers (
+  customer_id string, first_name string, last_name string, email string, phone string,
+  city string, state string, country string, signup_date date,
+  effective_from timestamp, effective_to timestamp, is_current boolean,
+  record_hash string, last_loaded_at timestamp)
+LOCATION 's3://{{BUCKET}}/curated/dim_customers/'
+TBLPROPERTIES ('table_type'='ICEBERG', 'format'='parquet', 'write_compression'='snappy');
+
+CREATE TABLE IF NOT EXISTS ecom_curated.dim_products (
+  product_id string, product_name string, category string, brand string,
+  unit_price decimal(10,2), is_active boolean, updated_at timestamp,
+  record_hash string, last_loaded_at timestamp)
+LOCATION 's3://{{BUCKET}}/curated/dim_products/'
+TBLPROPERTIES ('table_type'='ICEBERG', 'format'='parquet', 'write_compression'='snappy');
+
+CREATE TABLE IF NOT EXISTS ecom_curated.agg_daily_sales (
+  order_date date, category string, total_orders bigint, total_units bigint,
+  gross_revenue decimal(14,2), unique_customers bigint, last_loaded_at timestamp)
+PARTITIONED BY (order_date)
+LOCATION 's3://{{BUCKET}}/curated/agg_daily_sales/'
+TBLPROPERTIES ('table_type'='ICEBERG', 'format'='parquet', 'write_compression'='snappy');</script>
+<script type="text/plain" id="c-runday">run_day () {
+  id=$(aws glue start-job-run --job-name ecom_processed_to_curated \
+        --arguments "{\"--INGEST_DATE\":\"$1\"}" --query JobRunId --output text)
+  echo "started $1: $id"
+  while true; do
+    state=$(aws glue get-job-run --job-name ecom_processed_to_curated --run-id $id \
+            --query JobRun.JobRunState --output text)
+    echo "  $1: $state"
+    case $state in SUCCEEDED) break;; FAILED|ERROR|TIMEOUT|STOPPED) return 1;; esac
+    sleep 20
+  done
+}
+run_day 2026-12-01 && run_day 2026-12-02 && run_day 2026-12-03</script>
+<script type="text/plain" id="c-analytics">-- Daily revenue
+SELECT order_date, sum(total_orders) AS orders, sum(gross_revenue) AS revenue
+FROM ecom_curated.agg_daily_sales GROUP BY order_date ORDER BY order_date;
+
+-- Revenue by category
+SELECT category, sum(gross_revenue) AS revenue, sum(total_units) AS units
+FROM ecom_curated.agg_daily_sales GROUP BY category ORDER BY revenue DESC;
+
+-- Top 10 products
+SELECT p.product_name, p.category, count(*) AS orders, sum(f.total_amount) AS revenue
+FROM ecom_curated.fact_orders f
+JOIN ecom_curated.dim_products p ON f.product_id = p.product_id
+WHERE f.order_status <> 'CANCELLED'
+GROUP BY p.product_name, p.category ORDER BY revenue DESC LIMIT 10;
+
+-- Revenue by the city the customer lived in WHEN they ordered (SCD Type 2 join)
+SELECT c.city, count(*) AS orders, sum(f.total_amount) AS revenue
+FROM ecom_curated.fact_orders f
+JOIN ecom_curated.dim_customers c
+  ON f.customer_id = c.customer_id
+ AND f.order_ts >= c.effective_from AND f.order_ts < c.effective_to
+WHERE f.order_status <> 'CANCELLED'
+GROUP BY c.city ORDER BY revenue DESC;</script>
+<script type="text/plain" id="c-iceberg-feat">-- A. Customers with history (moved city)
+SELECT customer_id, count(*) AS versions FROM ecom_curated.dim_customers
+GROUP BY customer_id HAVING count(*) > 1 ORDER BY versions DESC;
+
+-- B. One customer's history: paste an id from query A
+SELECT customer_id, city, effective_from, effective_to, is_current
+FROM ecom_curated.dim_customers WHERE customer_id = 'C00002' ORDER BY effective_from;
+
+-- C. Upsert proof: must return NO rows
+SELECT order_id, count(*) FROM ecom_curated.fact_orders GROUP BY order_id HAVING count(*) > 1;
+
+-- D. Snapshots: one per MERGE
+SELECT committed_at, snapshot_id, operation FROM "ecom_curated"."fact_orders$snapshots" ORDER BY committed_at;
+
+-- E. Time travel: paste the FIRST snapshot_id from query D
+SELECT count(*) FROM ecom_curated.fact_orders;
+SELECT count(*) FROM ecom_curated.fact_orders FOR VERSION AS OF 1234567890123456789;
+
+-- F. Schema evolution, then undo it
+ALTER TABLE ecom_curated.fact_orders ADD COLUMNS (sales_channel string);
+DESCRIBE ecom_curated.fact_orders;
+ALTER TABLE ecom_curated.fact_orders DROP COLUMN sales_channel;
+
+-- G. Maintenance (weekly in real projects)
+OPTIMIZE ecom_curated.fact_orders REWRITE DATA USING BIN_PACK;
+VACUUM ecom_curated.fact_orders;</script>
+<script type="text/plain" id="c-userdata">#!/bin/bash
+# Installs Docker, Docker Compose and git on Amazon Linux 2023
+set -euxo pipefail
+dnf update -y
+dnf install -y docker git
+systemctl enable --now docker
+usermod -aG docker ec2-user
+mkdir -p /usr/local/lib/docker/cli-plugins
+curl -sSL "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-$(uname -m)" \
+  -o /usr/local/lib/docker/cli-plugins/docker-compose
+chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+docker --version
+docker compose version
+echo "USER DATA FINISHED"</script>
+<script type="text/plain" id="c-ec2check">sudo su - ec2-user
+tail -3 /var/log/cloud-init-output.log
+docker --version
+docker compose version
+aws sts get-caller-identity</script>
+<script type="text/plain" id="c-ec2clone">cd ~
+git clone https://github.com/{{GH}}/aws-ecommerce-data-pipeline.git
+cd ~/aws-ecommerce-data-pipeline/airflow
+cp .env.example .env
+sed -i "s/YOUR_BUCKET_NAME/{{BUCKET}}/" .env
+sed -i "s/^AIRFLOW_UID=.*/AIRFLOW_UID=$(id -u)/" .env
+cat .env</script>
+<script type="text/plain" id="c-compose">cd ~/aws-ecommerce-data-pipeline/airflow
+docker compose up airflow-init</script>
+<script type="text/plain" id="c-compose2">docker compose up -d
+docker compose ps</script>
+<script type="text/plain" id="c-boto">docker compose exec airflow-scheduler python -c "import boto3; print(boto3.client('sts').get_caller_identity()['Arn'])"</script>
+<script type="text/plain" id="c-ip">curl -s http://checkip.amazonaws.com</script>
+<script type="text/plain" id="c-extra">{"region_name": "us-east-1"}</script>
+<script type="text/plain" id="c-tags-before">    tags=["ecommerce", "glue", "iceberg"],</script>
+<script type="text/plain" id="c-tags-after">    tags=["ecommerce", "glue", "iceberg", "student-project"],</script>
+<script type="text/plain" id="c-pull-dag">cd ~/aws-ecommerce-data-pipeline
+git pull</script>
+<script type="text/plain" id="c-backfill">cd ~/aws-ecommerce-data-pipeline/airflow
+docker compose exec airflow-scheduler airflow dags backfill ecom_daily_pipeline -s 2026-12-03 -e 2026-12-03</script>
+<script type="text/plain" id="c-backfill4">docker compose exec airflow-scheduler airflow dags backfill ecom_daily_pipeline -s 2026-12-04 -e 2026-12-04</script>
+<script type="text/plain" id="c-restart">cd ~/aws-ecommerce-data-pipeline/airflow
+docker compose up -d
+docker compose ps</script>
+<script type="text/plain" id="c-cleanup">cd ~/aws-ecommerce-data-pipeline
+bash infra/cleanup.sh $BUCKET</script>
+
+<script>
+{
+/* ---------- values ---------- */
+const KEY = 'ecom-guide-v1';
+let st = {vals:{bucket:'', gh:'swapnil-pixel'}, done:{}, open:{}};
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) st = Object.assign(st, s); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const bucket = () => st.vals.bucket.trim() || 'YOUR_BUCKET_NAME';
+const gh = () => st.vals.gh.trim() || 'YOUR_GITHUB_USERNAME';
+const subText = s => s.replaceAll('{{BUCKET}}', bucket()).replaceAll('{{GH}}', gh());
+const hv = (v, set) => set ? '<code>' + esc(v) + '</code>' : '<mark>' + esc(v) + '</mark>';
+const subHtml = s => s.replaceAll('{{BUCKET}}', hv(bucket(), st.vals.bucket.trim())).replaceAll('{{GH}}', hv(gh(), st.vals.gh.trim()));
+
+/* ---------- content ---------- */
+const P = [
+{id:'setup', n:'0', name:'Before you start', color:'var(--p0)', blurb:'Accounts, the guide and her own copy of the code.', time:'10 min', steps:[
+ {t:'Check what she needs', m:2, where:['Zoom'], acts:[
+  ['check','She has an <b>AWS account</b> with a payment method added.'],
+  ['check','She can sign in to it with <b>administrator access</b> (root email or an admin IAM user).'],
+  ['check','She has a <b>GitHub account</b> (free). If not: github.com → <b>Sign up</b>.'],
+  ['open','This guide in one browser tab and the AWS console in another tab.']],
+  why:'Everything in this project runs in the browser: the AWS console, CloudShell (a terminal in the browser), and Session Manager for EC2. Nothing to install on her laptop.'},
+ {t:'Fork the project repository to her GitHub', m:3, where:['github.com'], acts:[
+  ['open','<a href="https://github.com/swapnil-pixel/aws-ecommerce-data-pipeline">github.com/swapnil-pixel/aws-ecommerce-data-pipeline</a> while signed in to her GitHub.'],
+  ['click','<b>Fork</b> (top right, next to Star).'],
+  ['check','Owner = her username. Repository name = <code>aws-ecommerce-data-pipeline</code>.'],
+  ['click','<b>Create fork</b>.'],
+  ['check','The page now shows <code>her-username/aws-ecommerce-data-pipeline</code>, "forked from swapnil-pixel/...".']],
+  why:'A fork is her own copy: she can change it, and it shows on her GitHub profile as her project. All later <code>git clone</code> commands use her username.',
+  ok:'Type her GitHub username into <b>Your values</b> below (Overview page) so every clone command points at her fork.'},
+ {t:'Fill in Your values', m:1, where:['This guide','Overview'], acts:[
+  ['type','<b>GitHub username:</b> her username (from the previous step).'],
+  ['type','<b>S3 bucket name:</b> leave empty for now. She chooses it in step 1.4 and types it here then.']],
+  vals:true}
+]},
+{id:'part-1', n:'1', name:'AWS foundations', color:'var(--p1)', blurb:'Sign-in, budget, S3 bucket, IAM role, Glue databases, raw data, crawler, Athena.', time:'about 60 min', steps:[
+ {t:'Sign in and choose the region', m:3, where:['console.aws.amazon.com'], acts:[
+  ['go','<a href="https://console.aws.amazon.com">console.aws.amazon.com</a> and sign in.'],
+  ['check','Top right shows her account name. If it shows an email address and says "root", see the warning below.'],
+  ['click','The <b>region name</b> at the top right (for example "Mumbai" or "N. Virginia").'],
+  ['select','<b>US East (N. Virginia) us-east-1</b>.']],
+  mock:{bar:'AWS console', title:'Top navigation bar', rows:[['Region','United States (N. Virginia) us-east-1',1],['Account','her-admin-user @ 1234-5678-9012']]},
+  warn:'Signed in as <b>root</b>? Do step 1.2 first. Real teams never build with the root user: it can close the account and change billing.',
+  why:'Every service in this project must be in the same region. If something "disappears" later, the region is usually wrong.'},
+ {t:'Create an admin IAM user (skip if she already has one)', m:6, where:['Search: IAM','Users','Create user'], acts:[
+  ['search','<b>IAM</b> in the top search bar, click <b>IAM</b>.'],
+  ['click','<b>Users</b> in the left menu, then <b>Create user</b> (orange button).'],
+  ['type','User name: <code>admin-</code> + her first name, for example <code>admin-priya</code>.'],
+  ['tick','<b>Provide user access to the AWS Management Console</b>.'],
+  ['select','<b>I want to create an IAM user</b>.'],
+  ['select','Console password: <b>Custom password</b>, type a strong password.'],
+  ['tick','Untick <b>Users must create a new password at next sign-in</b>.'],
+  ['click','<b>Next</b>.'],
+  ['select','Permissions options: <b>Attach policies directly</b>.'],
+  ['search','<code>AdministratorAccess</code> in the policy search box, tick it.'],
+  ['click','<b>Next</b>, then <b>Create user</b>.'],
+  ['copy','The <b>Console sign-in URL</b> shown on the success page.'],
+  ['click','Top right account name → <b>Sign out</b>. Open the sign-in URL and sign in as the new user.'],
+  ['select','Region <b>us-east-1</b> again.']],
+  mock:{bar:'IAM › Users › Create user', title:'Specify user details', rows:[['User name','admin-priya',1],['Console access','✓ Provide user access to the AWS Management Console',1],['User type','I want to create an IAM user',1],['Console password','Custom password ••••••••',1]], btn:'Next'}},
+ {t:'Create a $10 budget alert', m:4, where:['Search: Budgets','Create budget'], acts:[
+  ['search','<b>Budgets</b> in the top search bar, click <b>Budgets</b> (Billing and Cost Management).'],
+  ['click','<b>Create budget</b>.'],
+  ['select','Budget setup: <b>Use a template (simplified)</b>.'],
+  ['select','Templates: <b>Monthly cost budget</b>.'],
+  ['type','Budget name: <code>ecom-project-budget</code>.'],
+  ['type','Enter your budgeted amount: <code>10</code>.'],
+  ['type','Email recipients: her email address.'],
+  ['click','<b>Create budget</b> (bottom right).']],
+  mock:{bar:'Billing and Cost Management › Budgets › Create budget', title:'Monthly cost budget', rows:[['Budget setup','Use a template (simplified)',1],['Template','Monthly cost budget',1],['Budget name','ecom-project-budget',1],['Budgeted amount ($)','10',1],['Email recipients','her@email.com',1]], btn:'Create budget'},
+  why:'First rule of cloud work: set a billing alarm before building anything. AWS emails her when spending crosses the amount.'},
+ {t:'Create the S3 data lake bucket', m:5, where:['Search: S3','Buckets','Create bucket'], acts:[
+  ['search','<b>S3</b> in the top search bar, click <b>S3</b>.'],
+  ['click','<b>Create bucket</b> (orange).'],
+  ['check','AWS Region shown at the top is <b>US East (N. Virginia) us-east-1</b>.'],
+  ['select','Bucket type: <b>General purpose</b>.'],
+  ['type','Bucket name: <code>ecom-datalake-</code> + her name + 4 random digits, all lowercase, for example <code>ecom-datalake-priya-4821</code>.'],
+  ['select','Object Ownership: <b>ACLs disabled (recommended)</b>.'],
+  ['tick','Block Public Access settings: keep <b>Block all public access</b> ticked.'],
+  ['select','Bucket Versioning: <b>Disable</b>.'],
+  ['click','Tags: <b>Add new tag</b>. Key <code>Project</code>, Value <code>ecom-pipeline</code>.'],
+  ['select','Default encryption: <b>Server-side encryption with Amazon S3 managed keys (SSE-S3)</b>, Bucket Key <b>Enable</b>.'],
+  ['click','<b>Create bucket</b> (bottom).'],
+  ['type','<b>Now type the bucket name into Your values</b> (box below). Everything in this guide updates.']],
+  mock:{bar:'S3 › Buckets › Create bucket', title:'General configuration', rows:[['AWS Region','US East (N. Virginia) us-east-1'],['Bucket type','General purpose',1],['Bucket name','{{BUCKET}}',1],['Object Ownership','ACLs disabled (recommended)'],['Block all public access','✓ On'],['Bucket Versioning','Disable',1],['Tags','Project = ecom-pipeline',1],['Encryption type','SSE-S3, Bucket Key: Enable']], btn:'Create bucket'},
+  vals:true,
+  why:'Bucket names are unique across all AWS accounts in the world, so the random digits avoid a clash. The <b>Project</b> tag lets her filter costs by project later (Billing → Cost Explorer → group by tag).'},
+ {t:'Create the six folders in the bucket', m:4, where:['S3','{{BUCKET}}','Create folder'], acts:[
+  ['click','The bucket name <b>{{BUCKET}}</b> in the bucket list.'],
+  ['click','<b>Create folder</b>.'],
+  ['type','Folder name: <code>raw</code>. Leave encryption as is. Click <b>Create folder</b>.'],
+  ['click','<b>Create folder</b> again → <code>processed</code> → <b>Create folder</b>.'],
+  ['click','<b>Create folder</b> again → <code>curated</code> → <b>Create folder</b>.'],
+  ['click','<b>Create folder</b> again → <code>scripts</code> → <b>Create folder</b>.'],
+  ['click','<b>Create folder</b> again → <code>temp</code> → <b>Create folder</b>.'],
+  ['click','<b>Create folder</b> again → <code>athena-results</code> → <b>Create folder</b>.'],
+  ['check','The Objects tab lists all six folders.']],
+  table:[['Folder','What goes in it'],['<code>raw/</code>','Files exactly as received (JSON, CSV). Never changed.'],['<code>processed/</code>','Cleaned, typed, de-duplicated Parquet'],['<code>curated/</code>','Iceberg tables for analytics'],['<code>scripts/</code>','Glue job Python scripts'],['<code>temp/</code>','Glue temporary files'],['<code>athena-results/</code>','Athena query output']]},
+ {t:'Create the IAM role for Glue', m:8, where:['IAM','Roles','Create role'], acts:[
+  ['search','<b>IAM</b> in the top search bar, click <b>IAM</b>.'],
+  ['click','<b>Roles</b> in the left menu, then <b>Create role</b>.'],
+  ['select','Trusted entity type: <b>AWS service</b>.'],
+  ['select','Service or use case: <b>Glue</b> (type Glue in the dropdown). Click <b>Next</b>.'],
+  ['search','<code>AWSGlueServiceRole</code> in Permissions policies. Tick the one with type <b>AWS managed</b> (not the Notebook one). Click <b>Next</b>.'],
+  ['type','Role name: <code>ecom-glue-service-role</code>.'],
+  ['type','Description: <code>Glue jobs and crawler for the ecom data lake</code>.'],
+  ['click','Step 3 Add tags: <b>Add new tag</b>. Key <code>Project</code>, Value <code>ecom-pipeline</code>.'],
+  ['click','<b>Create role</b>.'],
+  ['search','<code>ecom-glue</code> in the roles list search, click <b>ecom-glue-service-role</b>.'],
+  ['click','Permissions tab → <b>Add permissions</b> dropdown → <b>Create inline policy</b>.'],
+  ['click','Policy editor: <b>JSON</b> (toggle at the top right of the editor).'],
+  ['paste','Delete everything in the editor, then paste the policy below (bucket name already filled in).'],
+  ['click','<b>Next</b>. Policy name: <code>ecom-glue-s3-access</code>. Click <b>Create policy</b>.'],
+  ['check','Permissions tab shows 2 policies: <b>AWSGlueServiceRole</b> (AWS managed) and <b>ecom-glue-s3-access</b> (Customer inline).']],
+  mock:{bar:'IAM › Roles › Create role', title:'Select trusted entity → Add permissions → Name', rows:[['Trusted entity type','AWS service',1],['Use case','Glue',1],['Permissions policies','✓ AWSGlueServiceRole',1],['Role name','ecom-glue-service-role',1],['Tags','Project = ecom-pipeline',1]], btn:'Create role'},
+  code:['c-glue-s3','json'],
+  why:'Two kinds of policy. The <b>trust policy</b> (made by choosing Glue) says who may use the role: the Glue service. The <b>permission policies</b> say what the role may do. <b>AWSGlueServiceRole</b> covers the Data Catalog and logs, but S3 only for buckets named <code>aws-glue-*</code>, so the inline policy adds exactly our bucket. That is least privilege.',
+  warn:'<code>ListBucket</code> uses the bucket ARN (<code>arn:aws:s3:::name</code>); <code>GetObject</code> and <code>PutObject</code> use the object ARN (<code>arn:aws:s3:::name/*</code>). Mixing them up is the most common IAM mistake.'},
+ {t:'Create the three Glue databases', m:3, where:['Search: AWS Glue','Data Catalog','Databases'], acts:[
+  ['search','<b>Glue</b> in the top search bar, click <b>AWS Glue</b>.'],
+  ['click','Left menu: <b>Data Catalog</b> → <b>Databases</b>.'],
+  ['click','<b>Add database</b>. Name: <code>ecom_raw</code>. Click <b>Create database</b>.'],
+  ['click','<b>Add database</b>. Name: <code>ecom_processed</code>. Click <b>Create database</b>.'],
+  ['click','<b>Add database</b>. Name: <code>ecom_curated</code>. Click <b>Create database</b>.'],
+  ['check','The Databases list shows all three (plus maybe <code>default</code>).']],
+  mock:{bar:'AWS Glue › Data Catalog › Databases › Add database', title:'Create a database', rows:[['Name','ecom_raw',1],['Location (optional)','(leave empty)'],['Description','(optional)']], btn:'Create database'},
+  why:'A Glue database is just a folder of table definitions (column names, types, S3 location). It stores no data itself. Athena, Glue jobs and crawlers all read it.'},
+ {t:'Set the Athena query result location', m:3, where:['Search: Athena','Query editor','Settings'], acts:[
+  ['search','<b>Athena</b> in the top search bar, click <b>Athena</b>.'],
+  ['click','If a welcome page appears: <b>Launch query editor</b>.'],
+  ['click','<b>Settings</b> tab (next to Editor), then <b>Manage</b>.'],
+  ['type','Location of query result: <code>s3://{{BUCKET}}/athena-results/</code>.'],
+  ['click','<b>Save</b>.'],
+  ['click','<b>Editor</b> tab. Data source: <b>AwsDataCatalog</b>. Database dropdown shows the three databases.']],
+  mock:{bar:'Athena › Query editor › Settings › Manage', title:'Manage settings', rows:[['Location of query result','s3://{{BUCKET}}/athena-results/',1],['Expected bucket owner','(leave empty)'],['Encrypt query results','(leave unticked)']], btn:'Save'},
+  warn:'If Athena offers <b>Athena managed</b> vs <b>Customer managed</b> results, choose <b>Customer managed</b> (an S3 location) and enter the path above.'},
+ {t:'Open CloudShell and clone the code', m:5, where:['AWS console top bar','CloudShell icon'], acts:[
+  ['click','The <b>CloudShell</b> icon in the top bar (a small square with <code>&gt;_</code>, left of the bell). Or search <b>CloudShell</b>.'],
+  ['wait','About 1 minute the first time, until a <code>$</code> prompt appears.'],
+  ['paste','The commands below into CloudShell and press <b>Enter</b>. (Paste: Ctrl+Shift+V on Windows, Cmd+V on Mac.)'],
+  ['check','<code>ls</code> lists <code>airflow data_generator glue_jobs iam infra sql</code> and more.'],
+  ['paste','The second block, to remember the bucket name in every CloudShell session.'],
+  ['check','<code>aws s3 ls</code> shows the six folders.']],
+  code:['c-clone','bash'], code2:['c-bucketvar','bash'],
+  why:'CloudShell is a free Linux terminal in the browser, already signed in as her user, with Python 3, git and the AWS CLI installed. Files in her home folder are kept between sessions.'},
+ {t:'Generate 3 days of raw data and upload to S3', m:3, where:['CloudShell'], acts:[
+  ['paste','The commands below into CloudShell, press <b>Enter</b>.'],
+  ['check','9 lines "uploaded s3://..." then a list of 9 files: orders, customers and products for 3 days.'],
+  ['go','S3 console → bucket → <b>raw/</b> → <b>orders/</b> → <b>ingest_date=2026-12-01/</b>. Tick the file → <b>Download</b> → open it to see the JSON lines.']],
+  code:['c-gen','bash'],
+  table:[['Planted problem','Where it shows up'],['Exact duplicate orders','Same order_id twice in one file'],['Late-arriving orders','order placed on 30 Nov, arrives in the 1 Dec file'],['Status updates','Yesterday\'s PENDING order arrives again as SHIPPED'],['Invalid rows','missing customer_id, quantity -2, status UNKNOWN'],['Messy emails','Spaces and capitals'],['Customers moving city','City differs between days']],
+  why:'The folder name <code>ingest_date=2026-12-01</code> is a <b>Hive-style partition</b>: it becomes a column that queries can filter on, so engines read only the days they need. In the fast-track plan, use <code>--end-date 2026-12-02</code>.'},
+ {t:'Create the CSV classifier', m:2, where:['AWS Glue','Data Catalog','Classifiers'], acts:[
+  ['go','AWS Glue → left menu <b>Data Catalog</b> → <b>Classifiers</b>.'],
+  ['click','<b>Add classifier</b>.'],
+  ['type','Classifier name: <code>ecom_csv_with_header</code>.'],
+  ['select','Classifier type: <b>CSV</b>.'],
+  ['select','Column delimiter: <b>Comma (,)</b>. Quote symbol: <b>Double-quote (")</b>.'],
+  ['select','Column headings: <b>Has headings</b>.'],
+  ['click','<b>Create</b>.']],
+  mock:{bar:'AWS Glue › Classifiers › Add classifier', title:'Classifier properties', rows:[['Classifier name','ecom_csv_with_header',1],['Classifier type','CSV',1],['Column delimiter','Comma (,)'],['Quote symbol','Double-quote (")'],['Column headings','Has headings',1]], btn:'Create'},
+  why:'The customers file has only text columns, so Glue cannot tell the header row from data and would name columns col0, col1. This classifier says: the first row is always the header.'},
+ {t:'Create and run the Glue crawler', m:6, where:['AWS Glue','Data Catalog','Crawlers','Create crawler'], acts:[
+  ['click','Left menu <b>Crawlers</b> → <b>Create crawler</b>.'],
+  ['type','Name: <code>ecom_raw_crawler</code>. Click <b>Next</b>.'],
+  ['select','Is your data already mapped to Glue tables? <b>Not yet</b>.'],
+  ['click','<b>Add a data source</b>. Data source <b>S3</b>, Location <b>In this account</b>.'],
+  ['type','S3 path: <code>s3://{{BUCKET}}/raw/</code> (with the slash at the end).'],
+  ['select','Subsequent crawler runs: <b>Crawl all sub-folders</b>. Click <b>Add an S3 data source</b>.'],
+  ['click','Custom classifiers: <b>Add classifier</b> → tick <b>ecom_csv_with_header</b> → <b>Confirm</b>. Click <b>Next</b>.'],
+  ['select','Existing IAM role: <b>ecom-glue-service-role</b>. Click <b>Next</b>.'],
+  ['select','Target database: <b>ecom_raw</b>. Crawler schedule, Frequency: <b>On demand</b>. Click <b>Next</b>.'],
+  ['click','<b>Create crawler</b>, then <b>Run crawler</b>.'],
+  ['wait','1 to 2 minutes until State is <b>Ready</b> again and "Tables changes" shows 3 created.'],
+  ['go','<b>Data Catalog</b> → <b>Tables</b>: <code>orders</code>, <code>customers</code>, <code>products</code> in <code>ecom_raw</code>. Click <code>customers</code>: columns have real names and the last column is <code>ingest_date</code> (Partition key).']],
+  mock:{bar:'AWS Glue › Crawlers › Create crawler', title:'Data source and output', rows:[['Name','ecom_raw_crawler',1],['S3 path','s3://{{BUCKET}}/raw/',1],['Subsequent crawler runs','Crawl all sub-folders'],['Custom classifiers','ecom_csv_with_header',1],['IAM role','ecom-glue-service-role',1],['Target database','ecom_raw',1],['Frequency','On demand']], btn:'Create crawler'}},
+ {t:'Explore the raw data in Athena', m:10, where:['Athena','Query editor'], acts:[
+  ['go','Athena → <b>Editor</b>. Database: <b>ecom_raw</b>.'],
+  ['paste','The queries below into the editor.'],
+  ['click','Put the cursor inside ONE query (or select it), press <b>Ctrl+Enter</b> (Cmd+Enter on Mac) or click <b>Run</b>. Do one query at a time.'],
+  ['check','Ask her to name each problem she finds. Every one of them is fixed by the Glue jobs in Part 2.']],
+  code:['c-explore','sql'],
+  ok:'<b>Part 1 done when:</b> bucket with 6 folders, role with 2 policies, 3 databases, raw files in S3, 3 raw tables answering queries.'}
+]},
+{id:'part-2', n:'2', name:'Glue jobs and Iceberg', color:'var(--p2)', blurb:'Two PySpark jobs, processed tables, Iceberg tables, MERGE, SCD Type 2, time travel.', time:'about 60 min', steps:[
+ {t:'Copy the Glue scripts to S3', m:2, where:['CloudShell'], acts:[
+  ['paste','The commands below into CloudShell.'],
+  ['check','The last command lists <code>processed_to_curated.py</code> and <code>raw_to_processed.py</code>.']],
+  code:['c-upload','bash'],
+  why:'Glue reads the script from S3, not from GitHub. This copy is the "deploy" step for Glue code. See the Git workflow tab.'},
+ {t:'Walk through Glue job 1 code', m:8, where:['GitHub','glue_jobs/raw_to_processed.py'], acts:[
+  ['open','<code>glue_jobs/raw_to_processed.py</code> in her fork on GitHub.'],
+  ['check','Explain each part using the table below.']],
+  table:[['Code','What it does','Why'],['<code>getResolvedOptions</code>','Reads <code>--BUCKET</code> and <code>--INGEST_DATE</code>','One script works for any day'],['<code>ORDERS_SCHEMA</code>','Sets column types before reading JSON','Bad types fail loudly'],['<code>reject_reason</code>','One rule per check; failed rows go to <code>_rejected/</code>','Bad data is kept and explained'],['<code>latest_per_key</code>','<code>row_number()</code> per order_id, newest first','Removes duplicates, keeps latest status'],['<code>partitionOverwriteMode=dynamic</code>','Overwrites only this day\'s folder','Re-running a day is safe']]},
+ {t:'Create Glue job 1: ecom_raw_to_processed', m:8, where:['AWS Glue','ETL jobs','Script editor'], acts:[
+  ['go','AWS Glue → left menu <b>ETL jobs</b>.'],
+  ['click','<b>Script editor</b> (in the Create job area).'],
+  ['select','Engine: <b>Spark</b>. Options: <b>Start fresh</b>. Click <b>Create script</b>.'],
+  ['click','Inside the editor, select all (Ctrl+A / Cmd+A) and delete the sample code.'],
+  ['paste','All of <code>glue_jobs/raw_to_processed.py</code> from GitHub (open the file → <b>Copy raw file</b> icon).'],
+  ['click','The title <b>Untitled job</b> at the top left, rename to <code>ecom_raw_to_processed</code>.'],
+  ['click','<b>Job details</b> tab. Fill in the fields as in the picture and table below.'],
+  ['click','Expand <b>Advanced properties</b>. Fill in its fields as below.'],
+  ['click','Job parameters: <b>Add new parameter</b> twice, and Tags: <b>Add new tag</b> once.'],
+  ['click','<b>Save</b> (top right). A green "Successfully created job" banner appears.']],
+  mock:{bar:'AWS Glue › ETL jobs › ecom_raw_to_processed › Job details', title:'Basic properties', rows:[['Name','ecom_raw_to_processed',1],['IAM Role','ecom-glue-service-role',1],['Type','Spark'],['Glue version','Glue 5.0',1],['Language','Python 3'],['Worker type','G 1X',1],['Requested number of workers','2',1],['Job bookmark','Disable',1],['Number of retries','0',1],['Job timeout (minutes)','30',1]], btn:'Save'},
+  table:[['Advanced properties field','Value'],['Script filename','<code>raw_to_processed.py</code>'],['Script path','<code>s3://{{BUCKET}}/scripts/</code>'],['Spark UI logs path','<code>s3://{{BUCKET}}/spark-logs/</code>'],['Maximum concurrency','<code>3</code>'],['Temporary path','<code>s3://{{BUCKET}}/temp/</code>'],['Job parameter','Key <code>--BUCKET</code>, Value <code>{{BUCKET}}</code>'],['Job parameter','Key <code>--INGEST_DATE</code>, Value <code>2026-12-01</code>'],['Tag','Key <code>Project</code>, Value <code>ecom-pipeline</code>']],
+  why:'Glue 5.0 = Spark 3.5 + Python 3.11 with Iceberg built in. G.1X = 4 vCPU, 16 GB per worker; 2 is the minimum and plenty for this data, so each run costs a few cents.'},
+ {t:'Run job 1 for 2026-12-01 and read the logs', m:4, where:['AWS Glue','ecom_raw_to_processed','Runs'], acts:[
+  ['click','<b>Run</b> (top right).'],
+  ['click','<b>Runs</b> tab.'],
+  ['wait','About 2 minutes. Run status goes Running → <b>Succeeded</b>. The first minute is start-up.'],
+  ['click','<b>Output logs</b> link in the run details. In CloudWatch, type <code>[summary]</code> in the filter box.'],
+  ['check','The summary line shows raw, valid and rejected order counts.'],
+  ['go','S3 → bucket → <b>processed/</b>: folders <code>orders</code>, <code>customers</code>, <code>products</code>, <code>_rejected</code>, each with <code>ingest_date=2026-12-01/</code> and Parquet files.']]},
+ {t:'Run job 1 for the other days', m:3, where:['CloudShell'], acts:[
+  ['paste','The commands below. Arguments given at run time override the defaults; <code>--BUCKET</code> keeps its default.'],
+  ['run','Run the last command every 30 seconds until all three dates show <b>SUCCEEDED</b>.']],
+  code:['c-job1-more','bash'],
+  warn:'Fast track (2 days of data): run only the 2026-12-02 line.'},
+ {t:'Create the processed tables in Athena', m:4, where:['Athena','Query editor'], acts:[
+  ['go','Athena → Editor. Database: <b>ecom_processed</b>.'],
+  ['paste','The SQL below (bucket already filled in).'],
+  ['run','Run the four <code>CREATE EXTERNAL TABLE</code> statements <b>one at a time</b> (select one, Run).'],
+  ['paste','Then the check queries (second block) and run them one at a time.'],
+  ['check','The duplicate check returns <b>no rows</b>. The rejected query shows each reject reason.']],
+  code:['c-processed','sql'], code2:['c-processed-check','sql'],
+  why:'<b>Partition projection</b>: the <code>projection.*</code> properties tell Athena how the date folders are named, so every new day is queryable at once, without a crawler or <code>MSCK REPAIR TABLE</code>.'},
+ {t:'Create the Iceberg tables', m:4, where:['Athena','Query editor'], acts:[
+  ['go','Athena → Editor. Database: <b>ecom_curated</b>.'],
+  ['paste','The SQL below.'],
+  ['run','Run the four <code>CREATE TABLE</code> statements one at a time.'],
+  ['run','<code>SHOW TABLES IN ecom_curated;</code> lists 4 tables.'],
+  ['go','S3 → bucket → <b>curated/fact_orders/metadata/</b>: a <code>.metadata.json</code> file already exists: the table exists with 0 rows.']],
+  code:['c-iceberg','sql'],
+  table:[['Table','Pattern','How job 2 writes it'],['<code>dim_products</code>','SCD Type 1 (latest only)','MERGE: update if changed, insert if new'],['<code>dim_customers</code>','SCD Type 2 (full history)','MERGE: close the old row, insert a new current row'],['<code>fact_orders</code>','Upsert on order_id','MERGE: update if newer, insert if new'],['<code>agg_daily_sales</code>','Rebuilt per date','Overwrite each touched order_date']],
+  why:'<code>\'table_type\'=\'ICEBERG\'</code> makes it Iceberg. Files are still Parquet, but Iceberg keeps metadata of every file and every version (snapshot), which allows UPDATE, DELETE and MERGE on S3, time travel and schema changes.'},
+ {t:'Create Glue job 2: ecom_processed_to_curated', m:6, where:['AWS Glue','ETL jobs','Script editor'], acts:[
+  ['go','AWS Glue → <b>ETL jobs</b> → <b>Script editor</b> → Spark, <b>Start fresh</b> → <b>Create script</b>.'],
+  ['paste','All of <code>glue_jobs/processed_to_curated.py</code> (replace the sample code).'],
+  ['click','Rename <b>Untitled job</b> to <code>ecom_processed_to_curated</code>.'],
+  ['click','<b>Job details</b>: same values as job 1 (role, Glue 5.0, G 1X, 2 workers, bookmark Disable, retries 0, timeout 30).'],
+  ['click','Advanced properties: same as job 1, except the two rows marked in the table.'],
+  ['click','Job parameters: <b>three</b> parameters this time (table below). Tag Project = ecom-pipeline.'],
+  ['click','<b>Save</b>.']],
+  table:[['Field','Value'],['Script filename','<code>processed_to_curated.py</code> (different)'],['Maximum concurrency','<code>1</code> (different: days must load in order)'],['Job parameter','<code>--BUCKET</code> = <code>{{BUCKET}}</code>'],['Job parameter','<code>--INGEST_DATE</code> = <code>2026-12-01</code>'],['Job parameter','<code>--datalake-formats</code> = <code>iceberg</code>']],
+  warn:'Without <code>--datalake-formats</code> = <code>iceberg</code> the job fails: the Iceberg libraries are not loaded.',
+  why:'Walk through the code: the <b>SparkConf</b> lines register a catalog <code>glue_catalog</code> for Iceberg; <b>align_to_table</b> casts to the table\'s exact types; <b>record_hash</b> detects changes; the SCD2 MERGE sends each changed customer twice: once to close the old row, once (with merge_key NULL) to insert the new one.'},
+ {t:'Run job 2 for each day, in order', m:8, where:['CloudShell'], acts:[
+  ['paste','The whole block below into CloudShell, press Enter.'],
+  ['wait','About 2 to 3 minutes per day. It prints the state every 20 seconds and starts the next day only after SUCCEEDED.'],
+  ['check','Three days end with <b>SUCCEEDED</b>. If a day fails, open its <b>Error logs</b> in the Glue console (Troubleshooting tab).']],
+  code:['c-runday','bash'],
+  warn:'Fast track: change the last line to <code>run_day 2026-12-01 && run_day 2026-12-02</code>. Use the waiting time to start Part 3.'},
+ {t:'Answer business questions with SQL', m:6, where:['Athena','ecom_curated'], acts:[
+  ['paste','The queries below. Run one at a time.'],
+  ['check','The city query joins on <code>order_ts</code> between <code>effective_from</code> and <code>effective_to</code>: each order counts for the city the customer lived in at that time.']],
+  code:['c-analytics','sql']},
+ {t:'Show the Iceberg features', m:10, where:['Athena','ecom_curated'], acts:[
+  ['run','<b>A</b> then <b>B</b>: a customer with 2 versions; the old row has <code>is_current = false</code>, the new one runs to 9999-12-31.'],
+  ['run','<b>C</b>: no duplicate orders, although the raw files had many.'],
+  ['run','<b>D</b>: one snapshot per MERGE. Copy the first <code>snapshot_id</code>.'],
+  ['run','<b>E</b>: paste it into <code>FOR VERSION AS OF</code>: the count is from after day 1 only. That is time travel.'],
+  ['run','<b>F</b>: add a column, describe, drop it. No data rewritten.'],
+  ['run','<b>G</b>: compaction and cleanup, scheduled weekly in real teams.']],
+  code:['c-iceberg-feat','sql'],
+  ok:'<b>Part 2 done when:</b> both jobs succeeded for each day, 4 Iceberg tables have data, no duplicate order_id, and she can explain MERGE, SCD Type 2 and time travel.'}
+]},
+{id:'part-3', n:'3', name:'Airflow on EC2', color:'var(--p3)', blurb:'EC2 role, launch, Docker, Airflow UI, connection, variables, tags, a full pipeline run.', time:'about 60 min', steps:[
+ {t:'Create the IAM role for EC2', m:6, where:['IAM','Roles','Create role'], acts:[
+  ['go','IAM → <b>Roles</b> → <b>Create role</b>.'],
+  ['select','Trusted entity type: <b>AWS service</b>. Use case: <b>EC2</b> (the plain "EC2" option). Click <b>Next</b>.'],
+  ['search','<code>AmazonSSMManagedInstanceCore</code>, tick it. Click <b>Next</b>.'],
+  ['type','Role name: <code>ecom-airflow-ec2-role</code>. Tag Project = ecom-pipeline. Click <b>Create role</b>.'],
+  ['click','Open the role → <b>Add permissions</b> → <b>Create inline policy</b> → <b>JSON</b>.'],
+  ['paste','The policy below (bucket filled in).'],
+  ['click','<b>Next</b>. Policy name: <code>ecom-airflow-pipeline-access</code>. <b>Create policy</b>.']],
+  code:['c-ec2-pol','json'],
+  table:[['Statement','Allows','Used by'],['ListDataLakeBucket, ReadWriteDataLakeObjects','Our bucket only','extract_to_raw, Athena results'],['RunPipelineGlueJobs','Start and watch <code>ecom_*</code> Glue jobs','the two Glue tasks'],['ReadGlueCatalogForAthena','Read table definitions','Athena checks'],['RunAthenaQualityChecks','Run Athena queries','data_quality_checks'],['ReadGlueJobLogs','Read Glue logs','Glue task logs']],
+  why:'Airflow gets AWS permission from this role attached to the server, so no access keys are ever stored. <b>AmazonSSMManagedInstanceCore</b> lets her open a terminal from the browser with no SSH port open.'},
+ {t:'Check her public IP (for the firewall rule)', m:1, where:['CloudShell or any browser'], acts:[
+  ['open','<a href="https://checkip.amazonaws.com">checkip.amazonaws.com</a> in her laptop browser.'],
+  ['check','Note the address. In the next step "My IP" fills this in automatically.']],
+  warn:'Do not run this in CloudShell: CloudShell has an AWS address, not hers.'},
+ {t:'Launch the EC2 instance', m:8, where:['Search: EC2','Instances','Launch instances'], acts:[
+  ['search','<b>EC2</b>, click <b>EC2</b>. Check region us-east-1.'],
+  ['click','<b>Launch instances</b> (orange).'],
+  ['type','Name and tags → Name: <code>ecom-airflow</code>. Click <b>Add additional tags</b> → Key <code>Project</code>, Value <code>ecom-pipeline</code>.'],
+  ['select','Application and OS Images: <b>Amazon Linux</b> → <b>Amazon Linux 2023 AMI</b>, Architecture <b>64-bit (x86)</b>.'],
+  ['select','Instance type: <b>t3.large</b>.'],
+  ['select','Key pair: <b>Proceed without a key pair (Not recommended)</b>.'],
+  ['click','Network settings: <b>Edit</b>. VPC: default. Subnet: No preference. Auto-assign public IP: <b>Enable</b>.'],
+  ['select','Firewall: <b>Create security group</b>. Name: <code>ecom-airflow-sg</code>. Description: <code>Airflow UI from my IP</code>.'],
+  ['click','Inbound rule 1 (ssh): <b>Remove</b>.'],
+  ['click','<b>Add security group rule</b>: Type <b>Custom TCP</b>, Port range <code>8080</code>, Source type <b>My IP</b>.'],
+  ['type','Configure storage: <code>30</code> GiB, <b>gp3</b>.'],
+  ['click','Expand <b>Advanced details</b> (bottom). Set the fields in the second picture.'],
+  ['paste','User data: the script below.'],
+  ['click','<b>Launch instance</b>, then <b>View all instances</b>.'],
+  ['wait','About 3 minutes until Instance state <b>Running</b> and Status check <b>2/2 checks passed</b>.']],
+  mock:{bar:'EC2 › Instances › Launch an instance', title:'Main settings', rows:[['Name','ecom-airflow',1],['Tags','Project = ecom-pipeline',1],['AMI','Amazon Linux 2023 AMI, 64-bit (x86)',1],['Instance type','t3.large',1],['Key pair','Proceed without a key pair',1],['Auto-assign public IP','Enable'],['Security group','ecom-airflow-sg (new)',1],['Inbound rule','Custom TCP, port 8080, Source: My IP',1],['Storage','30 GiB gp3',1]], btn:'Launch instance'},
+  mock2:{bar:'EC2 › Launch an instance › Advanced details', title:'Advanced details', rows:[['IAM instance profile','ecom-airflow-ec2-role',1],['Metadata accessible','Enabled'],['Metadata version','V2 only (token required)',1],['Metadata response hop limit','2',1],['User data','#!/bin/bash ... (script below)',1]]},
+  code:['c-userdata','bash'],
+  why:'<b>t3.large</b> (8 GB): Airflow, Postgres and the scheduler need about 4 GB; t2.micro is too small. <b>Hop limit 2</b>: Docker containers are one network hop further away, and with the default of 1 they cannot get the role\'s credentials.'},
+ {t:'Connect with Session Manager', m:3, where:['EC2','Instances','ecom-airflow','Connect'], acts:[
+  ['tick','The box next to <b>ecom-airflow</b>.'],
+  ['click','<b>Connect</b> (top).'],
+  ['click','<b>Session Manager</b> tab → <b>Connect</b>. If greyed out, wait 2 minutes and refresh.'],
+  ['paste','The commands below into the black terminal window.'],
+  ['check','Last line of the log: <code>USER DATA FINISHED</code>. Docker and Compose print versions. The ARN contains <code>ecom-airflow-ec2-role</code>.']],
+  code:['c-ec2check','bash'],
+  warn:'If <code>docker</code> says permission denied: type <code>exit</code>, then <code>sudo su - ec2-user</code> again. If the log does not end with USER DATA FINISHED, wait a minute: the install is still running.'},
+ {t:'Get the code and configure Airflow', m:4, where:['EC2 terminal'], acts:[
+  ['paste','The commands below (her GitHub username and bucket are filled in).'],
+  ['run','<code>nano .env</code>, change <code>AIRFLOW_ADMIN_PASSWORD</code> to her own password. Save: <b>Ctrl+O</b>, <b>Enter</b>, exit: <b>Ctrl+X</b>.'],
+  ['check','<code>cat .env</code> shows her bucket name and <code>AIRFLOW_UID=1000</code>.']],
+  code:['c-ec2clone','bash'],
+  table:[['Service in docker-compose.yml','Job'],['postgres','Airflow metadata database: runs, task states, users'],['airflow-init','Runs once: creates the tables and the admin user, then exits'],['airflow-webserver','The web UI on port 8080'],['airflow-scheduler','Decides what runs when; runs tasks (LocalExecutor)']]},
+ {t:'Start Airflow', m:4, where:['EC2 terminal'], acts:[
+  ['paste','The first block. It downloads images (about 1 GB) and sets up the database.'],
+  ['wait','Until it prints <code>airflow-init-1 exited with code 0</code> (2 to 3 minutes).'],
+  ['paste','The second block.'],
+  ['wait','About 1 minute, then run <code>docker compose ps</code> again: webserver and scheduler show <b>(healthy)</b>.']],
+  code:['c-compose','bash'], code2:['c-compose2','bash']},
+ {t:'Check the containers can use the IAM role', m:1, where:['EC2 terminal'], acts:[
+  ['paste','The command below.'],
+  ['check','It prints an ARN with <code>assumed-role/ecom-airflow-ec2-role</code>.']],
+  code:['c-boto','bash'],
+  warn:'<code>NoCredentialsError</code>? EC2 → select instance → <b>Actions</b> → <b>Instance settings</b> → <b>Modify instance metadata options</b> → Metadata response hop limit <b>2</b> → <b>Save</b>. Run the check again.'},
+ {t:'Open the Airflow UI and sign in', m:3, where:['Browser','http://PUBLIC_IP:8080'], acts:[
+  ['go','EC2 → Instances → <b>ecom-airflow</b> → copy <b>Public IPv4 address</b>.'],
+  ['type','In a new browser tab: <code>http://</code> + the IP + <code>:8080</code>, for example <code>http://54.12.34.56:8080</code>.'],
+  ['type','Username <code>admin</code>, password from <code>.env</code>. Click <b>Sign in</b>.'],
+  ['check','The DAGs page lists <b>ecom_daily_pipeline</b> with tags <b>ecommerce</b>, <b>glue</b>, <b>iceberg</b>, paused.']],
+  mock:{bar:'Airflow › DAGs', title:'DAGs', rows:[['DAG','ecom_daily_pipeline',1],['Tags','ecommerce · glue · iceberg'],['Owner','data-engineering'],['Schedule','@daily'],['Paused','toggle off (paused)']]},
+  warn:'Use <b>http</b>, not https. If the page does not load, check the security group rule is 8080 from My IP and that <code>docker compose ps</code> shows healthy.'},
+ {t:'Tour the Airflow UI', m:5, where:['Airflow UI'], acts:[
+  ['click','<b>ecom_daily_pipeline</b> → <b>Graph</b> tab: start → extract_to_raw → raw_to_processed → processed_to_curated → data_quality_checks → end.'],
+  ['click','<b>Code</b> tab: the DAG file, read from the EC2 folder that came from GitHub.'],
+  ['click','<b>Grid</b> tab: one column per run, one square per task (green success, red failed).'],
+  ['click','Top menu <b>Admin</b>: Variables, Connections, Pools.']],
+  table:[['Task','Operator','What it does'],['extract_to_raw','PythonOperator','Runs the data generator for the run date, uploads to raw/'],['raw_to_processed','GlueJobOperator','Starts Glue job 1 with <code>--INGEST_DATE={{ ds }}</code>, waits'],['processed_to_curated','GlueJobOperator','Starts Glue job 2, waits'],['data_quality_checks','PythonOperator','7 Athena SQL checks; fails the run if any fails']],
+  why:'<code>{{ ds }}</code> is the run\'s date, so one run processes exactly one day. <code>max_active_runs=1</code> keeps days in order; <code>retries=1</code> retries a failed task once after 2 minutes.'},
+ {t:'Create the aws_default connection', m:3, where:['Airflow UI','Admin','Connections'], acts:[
+  ['click','Top menu <b>Admin</b> → <b>Connections</b>.'],
+  ['click','The blue <b>+</b> (Add a new record).'],
+  ['type','Connection Id: <code>aws_default</code>.'],
+  ['select','Connection Type: <b>Amazon Web Services</b>.'],
+  ['check','Leave <b>AWS Access Key ID</b> and <b>AWS Secret Access Key</b> empty.'],
+  ['paste','Extra: the JSON below.'],
+  ['click','<b>Save</b>.']],
+  mock:{bar:'Airflow › Admin › Connections › Add', title:'Add Connection', rows:[['Connection Id','aws_default',1],['Connection Type','Amazon Web Services',1],['AWS Access Key ID','(empty)'],['AWS Secret Access Key','(empty)'],['Extra','{"region_name": "us-east-1"}',1]], btn:'Save'},
+  code:['c-extra','json'],
+  why:'The Glue operators use the connection named <code>aws_default</code>. With no keys in it, boto3 uses the EC2 instance role: the secure, real-world way.'},
+ {t:'See where the Variables come from', m:2, where:['Airflow UI','Admin','Variables'], acts:[
+  ['click','<b>Admin</b> → <b>Variables</b>. The list is empty, and that is expected.'],
+  ['check','The DAG reads <code>Variable.get("ecom_bucket")</code>. It comes from the environment variable <code>AIRFLOW_VAR_ECOM_BUCKET</code> in <code>docker-compose.yml</code>, filled from <code>.env</code>.']],
+  why:'Any environment variable named <code>AIRFLOW_VAR_&lt;NAME&gt;</code> becomes an Airflow Variable but is not shown in the UI. Keeping settings in <code>.env</code> keeps them out of the code and out of Git (<code>.env</code> is in <code>.gitignore</code>).'},
+ {t:'Add a tag to the DAG through GitHub', m:5, where:['GitHub','EC2 terminal','Airflow UI'], acts:[
+  ['open','Her fork on GitHub → <code>airflow/dags/ecom_daily_pipeline.py</code> → the <b>pencil</b> icon.'],
+  ['search','Find the line in the first block below (Ctrl+F <code>tags=</code>).'],
+  ['type','Change it to the second block (adds <code>"student-project"</code>).'],
+  ['click','<b>Commit changes...</b> → message <code>Add student-project tag</code> → <b>Commit changes</b>.'],
+  ['paste','In the EC2 terminal: the third block (<code>git pull</code>).'],
+  ['wait','30 seconds, then refresh the Airflow DAGs page.'],
+  ['check','The DAG shows the new tag. Type <code>student-project</code> in <b>Filter DAGs by tag</b> (above the list): only this DAG remains.']],
+  code:['c-tags-before','python'], code2:['c-tags-after','python'], code3:['c-pull-dag','bash'],
+  why:'This is the full code-to-production loop: change in GitHub, pull on the server, Airflow picks it up. Tags group DAGs by team or project in a busy Airflow.'},
+ {t:'Run the whole pipeline for the next day', m:10, where:['EC2 terminal','Airflow UI'], acts:[
+  ['paste','The command below in the EC2 terminal. It runs the DAG for 2026-12-03 (fast track). If she loaded 3 days in Part 2, use the second block (2026-12-04).'],
+  ['click','In the Airflow UI: the DAG → <b>Grid</b>. The run appears; squares turn green one by one (about 8 minutes).'],
+  ['go','AWS Glue → each job → <b>Runs</b>: new runs started by Airflow.'],
+  ['click','The green <b>data_quality_checks</b> square → <b>Logs</b>: seven lines starting <code>[PASS]</code>.'],
+  ['run','In Athena, re-run the daily revenue query from step 2.10: the new day is there.']],
+  code:['c-backfill','bash'], code2:['c-backfill4','bash'],
+  why:'A <b>backfill</b> runs the DAG for past dates while it stays paused, so nothing else starts at the same time. Jobs are idempotent, so running a day twice gives the same result.'},
+ {t:'Optional: switch on the daily schedule', m:1, where:['Airflow UI','DAGs'], acts:[
+  ['click','The pause toggle next to <b>ecom_daily_pipeline</b> (it turns blue).'],
+  ['check','Because <code>catchup=False</code>, Airflow runs only the most recent day, then once a day at midnight UTC.']],
+  warn:'Only switch it on if the instance will keep running. Each daily run costs a few cents of Glue time.'},
+ {t:'Stop the instance after the session', m:1, where:['EC2','Instances'], acts:[
+  ['tick','<b>ecom-airflow</b>.'],
+  ['click','<b>Instance state</b> → <b>Stop instance</b> → <b>Stop</b>.'],
+  ['check','Next time: <b>Start instance</b>, connect with Session Manager, <code>sudo su - ec2-user</code>, then the command below. The public IP changes on every start.']],
+  code:['c-restart','bash'],
+  ok:'<b>Project done when:</b> the Airflow Grid shows a green run, all 7 checks pass, Athena shows the new day, and she can draw the architecture from memory.'}
+]}
+];
+
+const CLEAN = [
+ {t:'Terminate the EC2 instance', m:2, where:['EC2','Instances'], acts:[['tick','<b>ecom-airflow</b>.'],['click','<b>Instance state</b> → <b>Terminate (delete) instance</b> → <b>Terminate (delete)</b>.']]},
+ {t:'Delete the security group', m:1, where:['EC2','Security Groups'], acts:[['wait','Until the instance shows Terminated.'],['tick','<b>ecom-airflow-sg</b>.'],['click','<b>Actions</b> → <b>Delete security groups</b> → <b>Delete</b>.']]},
+ {t:'Run the cleanup script in CloudShell', m:3, where:['CloudShell'], acts:[['paste','The command below. Type <code>YES</code> when asked.'],['check','It deletes the Glue jobs, crawler, databases, the bucket and both IAM roles.']], code:['c-cleanup','bash']},
+ {t:'Delete the classifier, logs and budget', m:3, where:['AWS Glue','CloudWatch','Budgets'], acts:[['click','AWS Glue → <b>Classifiers</b> → tick <b>ecom_csv_with_header</b> → <b>Delete</b>.'],['click','CloudWatch → <b>Log groups</b> → tick the <code>/aws-glue/jobs/...</code> groups → <b>Actions</b> → <b>Delete log group(s)</b>.'],['check','Billing → <b>Bills</b> the next day shows no new charges. Keep the budget as a safety net.']]}
+];
+
+/* ---------- render ---------- */
+const verb = v => '<span class="v v-' + v + '">' + v + '</span>';
+const mockHtml = m => '<div class="mock"><div class="mb"><span class="d"></span>' + subHtml(m.bar) + '<small>(sketch)</small></div><div class="mt">' + m.title + '</div>' +
+  m.rows.map(r => '<div class="mr' + (r[2] ? ' h' : '') + '"><span class="ml">' + r[0] + '</span><span class="mv">' + esc(subText(r[1])) + '</span></div>').join('') +
+  (m.btn ? '<div class="mf"><span class="btn">Cancel</span><span class="btn p">' + m.btn + '</span></div>' : '') + '</div>';
+const tableHtml = t => '<div class="tw"><table><tr>' + t[0].map(h => '<th>' + h + '</th>').join('') + '</tr>' + t.slice(1).map(r => '<tr>' + r.map(c => '<td>' + subHtml(c) + '</td>').join('') + '</tr>').join('') + '</table></div>';
+const codeHtml = c => '<div class="codebox" data-src="' + c[0] + '"><span class="lang">' + c[1] + '</span><button type="button" class="cp">Copy</button><pre><code></code></pre></div>';
+const call = (cls, k, h) => h ? '<div class="call ' + cls + '"><b class="k">' + k + '</b>' + subHtml(h) + '</div>' : '';
+const valsHtml = () => '<h4>Your values (saved in this browser)</h4>' +
+  '<label>S3 bucket name<input type="text" data-v="bucket" placeholder="ecom-datalake-priya-4821" autocomplete="off" spellcheck="false"></label>' +
+  '<label>GitHub username (her fork)<input type="text" data-v="gh" placeholder="swapnil-pixel" autocomplete="off" spellcheck="false"></label>';
+
+function stepHtml(s, key, num, color) {
+  const done = !!st.done[key], open = !!st.open[key];
+  return '<article class="step' + (done ? ' done' : '') + (open ? ' open' : '') + '" id="' + key + '" style="--pc:' + color + '">' +
+   '<header data-k="' + key + '"><input type="checkbox" aria-label="Mark step ' + num + ' done" data-done="' + key + '"' + (done ? ' checked' : '') + '>' +
+   '<span class="num">' + num + '</span><h3>' + subHtml(s.t) + '</h3><span class="mins">' + s.m + ' min</span><button type="button" class="tog" aria-label="Show or hide step">▾</button></header>' +
+   '<div class="body"><div class="where">' + s.where.map(w => '<span>' + subHtml(w) + '</span>').join('<i>›</i>') + '</div>' +
+   '<ol class="acts">' + s.acts.map(a => '<li>' + verb(a[0]) + '<span>' + subHtml(a[1]) + '</span></li>').join('') + '</ol>' +
+   (s.vals ? '<div class="vals">' + valsHtml() + '</div>' : '') +
+   (s.mock ? mockHtml(s.mock) : '') + (s.mock2 ? mockHtml(s.mock2) : '') +
+   (s.mock ? '<p class="cap">Sketch of the screen: orange boxes are the fields to set. Labels can differ slightly as AWS updates the console.</p>' : '') +
+   (s.table ? tableHtml(s.table) : '') +
+   (s.code ? codeHtml(s.code) : '') + (s.code2 ? codeHtml(s.code2) : '') + (s.code3 ? codeHtml(s.code3) : '') +
+   call('why','Why',s.why) + call('warn','Watch out',s.warn) + call('ok','Done when',s.ok) + '</div></article>';
+}
+
+const partsEl = document.getElementById('parts');
+function render() {
+  partsEl.innerHTML = P.map(p =>
+    '<section class="page" id="' + p.id + '"><h2>' + (p.n === '0' ? '' : 'Part ' + p.n + ': ') + p.name + '</h2><p class="sub">' + p.blurb + ' Time: ' + p.time + '.</p>' +
+    '<div class="tools"><button type="button" data-all="open">Expand all</button><button type="button" data-all="close">Collapse all</button><button type="button" data-hide>Hide done steps</button></div>' +
+    p.steps.map((s, i) => stepHtml(s, p.id + '-' + (i + 1), p.n + '.' + (i + 1), p.color)).join('') +
+    (P.indexOf(p) < P.length - 1 ? '<p><a href="#' + P[P.indexOf(p) + 1].id + '">Next: ' + P[P.indexOf(p) + 1].name + ' →</a></p>' : '<p><a href="#git">Next: how the code is deployed →</a></p>') +
+    '</section>').join('');
+  document.getElementById('cleanup-steps').innerHTML = CLEAN.map((s, i) => stepHtml(s, 'clean-' + (i + 1), 'C.' + (i + 1), '#8a1c1c')).join('');
+  document.getElementById('vals-ov').innerHTML = valsHtml();
+  document.getElementById('partcards').innerHTML = P.map(p => '<a href="#' + p.id + '" style="--pc:' + p.color + '"><b>' + (p.n === '0' ? 'Part 0' : 'Part ' + p.n) + ': ' + p.name + '</b><span>' + p.blurb + '</span><em>' + p.steps.length + ' steps · ' + p.time + '</em></a>').join('');
+  document.querySelectorAll('.vB').forEach(e => e.textContent = bucket());
+  document.querySelectorAll('.vRepo').forEach(e => e.textContent = 'github.com/' + gh() + '/aws-ecommerce-data-pipeline');
+  document.querySelectorAll('.codebox').forEach(b => { b.querySelector('code').textContent = subText(document.getElementById(b.dataset.src).textContent); });
+  document.querySelectorAll('input[data-v]').forEach(i => { i.value = st.vals[i.dataset.v] || ''; });
+  if (st.hide) document.body.classList.add('hide-done');
+  progress();
+}
+
+const TABS = [['overview','Overview'], ...P.map(p => [p.id, p.n === '0' ? 'Part 0: Start' : 'Part ' + p.n + ': ' + p.name, p.color]), ['git','Git workflow'], ['fix','Troubleshooting'], ['cleanup','Cleanup']];
+function progress() {
+  const keys = []; P.forEach(p => p.steps.forEach((s, i) => keys.push(p.id + '-' + (i + 1))));
+  const n = keys.filter(k => st.done[k]).length;
+  document.getElementById('pb').style.width = (100 * n / keys.length) + '%';
+  document.getElementById('pt').textContent = n + ' of ' + keys.length + ' steps done';
+  document.getElementById('nav').innerHTML = TABS.map(t => {
+    const p = P.find(x => x.id === t[0]);
+    const c = p ? ' <small>' + p.steps.filter((s, i) => st.done[p.id + '-' + (i + 1)]).length + '/' + p.steps.length + '</small>' : '';
+    return '<a href="#' + t[0] + '" data-tab="' + t[0] + '">' + (t[2] ? '<span class="dot" style="background:' + t[2] + '"></span>' : '') + t[1] + c + '</a>';
+  }).join('');
+  route(false);
+}
+function route(scroll) {
+  const h = location.hash.slice(1);
+  const page = TABS.some(t => t[0] === h) ? h : (document.getElementById(h) ? (document.getElementById(h).closest('section.page') || {}).id : 'overview') || 'overview';
+  document.querySelectorAll('section.page').forEach(s => s.classList.toggle('on', s.id === page));
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.tab === page));
+  if (scroll !== false) window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', () => route());
+
+document.addEventListener('click', e => {
+  const cb = e.target.closest('input[data-done]');
+  if (cb) { st.done[cb.dataset.done] = cb.checked; cb.closest('.step').classList.toggle('done', cb.checked); save(); progress(); return; }
+  const cp = e.target.closest('.cp');
+  if (cp) { const t = cp.parentElement.querySelector('code').textContent;
+    Promise.resolve().then(() => navigator.clipboard.writeText(t)).then(() => { cp.textContent = 'Copied'; setTimeout(() => cp.textContent = 'Copy', 1500); }).catch(() => { cp.textContent = 'Select and copy'; }); return; }
+  const all = e.target.closest('[data-all]');
+  if (all) { all.closest('section').querySelectorAll('.step').forEach(s => { s.classList.toggle('open', all.dataset.all === 'open'); st.open[s.id] = all.dataset.all === 'open'; }); save(); return; }
+  if (e.target.closest('[data-hide]')) { st.hide = !st.hide; document.body.classList.toggle('hide-done', st.hide); save(); return; }
+  const hd = e.target.closest('.step > header');
+  if (hd && !e.target.closest('a')) { const s = hd.parentElement; s.classList.toggle('open'); st.open[s.id] = s.classList.contains('open'); save(); }
+});
+let tmr;
+document.addEventListener('input', e => {
+  const i = e.target.closest('input[data-v]'); if (!i) return;
+  st.vals[i.dataset.v] = i.value.trim().toLowerCase() === i.value.trim() || i.dataset.v === 'gh' ? i.value.trim() : i.value.trim().toLowerCase();
+  save(); clearTimeout(tmr);
+  tmr = setTimeout(() => { const id = i.dataset.v, pos = i.closest('.step') ? i.closest('.step').id : null; render(); const again = pos ? document.querySelector('#' + pos + ' input[data-v="' + id + '"]') : document.querySelector('#vals-ov input[data-v="' + id + '"]'); if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); } }, 500);
+});
+render();
+route();
+window.addEventListener('load', () => setTimeout(() => window.scrollTo(0, 0), 0));
+}
+</script>
+</body>
+</html>
