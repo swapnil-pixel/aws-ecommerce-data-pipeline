@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.env
+airflow/logs/
+sample_data/
+.DS_Store
+.venv/
