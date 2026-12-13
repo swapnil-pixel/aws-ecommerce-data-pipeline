@@ -444,7 +444,27 @@ git push`},
  mock2:{bar:'AWS Glue › Data Catalog › Databases',title:'Databases (3 new)',rows:[['ecom_curated','Iceberg star schema for analytics',1],['ecom_processed','Cleaned Parquet, partitioned by ingest_date',1],['ecom_raw','Raw JSON and CSV files as delivered',1]]},
  table:{head:['Database','Layer','S3 folder it describes','Tables come from'],rows:[['ecom_raw','Bronze','s3://{{B}}/raw/','Crawler (Step 19)'],['ecom_processed','Silver','s3://{{B}}/processed/','SQL in Athena (Step 10)'],['ecom_curated','Gold','s3://{{B}}/curated/','SQL in Athena (Step 10), loaded by Glue job 2']]},
  notes:[['why','Why names must be exact','The Glue jobs, the DAG quality checks and all SQL files use exactly these names. A typo (for example ecom-raw with a dash) means “database not found” later. Use the copy buttons.'],['warn','If you see a Lake Formation pop-up','Some accounts show “Lake Formation permissions”. Close it. If creating a database later fails with “Insufficient Lake Formation permission”, tell me in the chat; we then grant access once in Lake Formation.'],['tip','Why Location stays empty','The location of the data is set per table, not per database. Each table in Steps 10 and 19 points at its own S3 folder.']],
- done:'Glue → Databases lists <b>ecom_raw</b>, <b>ecom_processed</b> and <b>ecom_curated</b>, in the Sydney region.'}
+ done:'Glue → Databases lists <b>ecom_raw</b>, <b>ecom_processed</b> and <b>ecom_curated</b>, in the Sydney region.'},
+{n:9,tableTitle:'What each setting does',time:'4 min',title:'Set up Athena (the SQL editor for the data lake)',
+ goal:'Tell Athena where to save query results, confirm it runs engine version 3 (needed for Iceberg), and run a first query to see your three databases.',
+ where:['Search: Athena','Query editor','Settings'],
+ acts:[
+  ['search','Top search bar: type <b>Athena</b>, click <b>Amazon Athena</b>. Region (top right) must be <b>Sydney</b>.'],
+  ['click','If you see a welcome page: click <b>Launch query editor</b> (or <b>Query your data</b> → <b>Launch query editor</b>).'],
+  ['click','In the query editor, click the <b>Settings</b> tab (next to Editor at the top) → <b>Manage</b>.'],
+  ['type','Location of query result: [[s3://{{B}}/athena-results/]] (keep the slash at the end). Leave the other options as they are → <b>Save</b>.'],
+  ['click','Left menu (☰ top left): <b>Workgroups</b> → click <b>primary</b>.'],
+  ['check','Under <b>Analytics engine</b> / Query engine version it says <b>Athena engine version 3</b>. If it shows version 2: <b>Edit</b> → Manual → <b>Athena engine version 3</b> → <b>Save changes</b>.'],
+  ['click','Back to <b>Query editor</b> → <b>Editor</b> tab. On the left: Data source <b>AwsDataCatalog</b>, Database <b>ecom_raw</b>.'],
+  ['paste','Paste the query below into the editor → click <b>Run</b> (or Ctrl/Cmd + Enter).'],
+  ['check','Results show your databases, including <b>ecom_curated</b>, <b>ecom_processed</b> and <b>ecom_raw</b>. Query status: <b>Completed</b>.'],
+  ['check','S3 → your bucket: a new folder <b>athena-results/</b> appeared. Every Athena query saves its result file there.']],
+ mock:{bar:'Athena › Query editor › Settings › Manage settings',title:'Query result location and encryption',rows:[['Location of query result','s3://{{B}}/athena-results/',1],['Expected bucket owner','(leave empty)'],['Encrypt query results','(leave as is)']],btn:'Save'},
+ mock2:{bar:'Athena › Query editor › Editor',title:'Query 1 · Completed',rows:[['Data source','AwsDataCatalog',1],['Database','ecom_raw',1],['Results','default · ecom_curated · ecom_processed · ecom_raw · retail_db',1]]},
+ code:{label:'Your first Athena query',text:`SHOW DATABASES;`},
+ table:{head:['Setting','Value','Why'],rows:[['Query result location','s3://{{B}}/athena-results/','Athena writes every result as a CSV file to S3. Without a location, queries refuse to run.'],['Workgroup','primary','A workgroup groups settings and costs. One is enough for this project.'],['Engine version','3','Version 3 supports Iceberg tables, MERGE and time travel, used in Steps 10, 20 and 21.'],['Data source','AwsDataCatalog','This is the Glue Data Catalog from Step 8. Athena reads table definitions from it.']]},
+ notes:[['why','How Athena works','Athena has no servers or storage of its own. You write SQL; it looks up the table in the Glue Data Catalog, reads the matching files directly from S3, and you pay per data scanned (about $5 per TB; this project scans only kilobytes).'],['tip','Same folder for Airflow later','The Airflow quality-check task (Step 17) also writes its Athena results under athena-results/airflow/ in the same bucket.'],['warn','“No output location provided” error','This means the Save in action 4 did not stick, or you are in another workgroup. Open Settings again and check the location.']],
+ done:'<code>SHOW DATABASES;</code> runs with status <b>Completed</b>, lists <b>ecom_raw</b>, <b>ecom_processed</b> and <b>ecom_curated</b>, and the bucket now has an <b>athena-results/</b> folder.'}
 ];
 
 const KEY='ecom-build-v1';
