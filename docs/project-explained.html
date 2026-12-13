@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The project explained: from messy files to trusted tables</title>
+<meta name="claude:search" content="Teaching explainer for the AWS e-commerce data pipeline: the business story and end goal, the source data and its deliberate problems, what Glue job 1 (raw to processed) and job 2 (processed to curated, SCD1, SCD2, upsert, daily aggregate) do, the 7 data quality checks, and what the final Iceberg star schema in Athena contains, with real counts for 2026-12-10 and a self-check quiz.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f8fa,#0e1215);--card:light-dark(#fff,#161b20);--ink:light-dark(#111827,#e8edf1);--mute:light-dark(#5b6672,#9aa7b2);
+--line:light-dark(#e5e8ec,#29323b);--soft:light-dark(#f2f5f7,#1b2228);--teal:light-dark(#0b7a82,#4cc3c9);--tealbg:light-dark(#e6f4f5,#11292b);
+--raw:light-dark(#b45309,#f5b46b);--rawbg:light-dark(#fff4e6,#33240f);--pro:light-dark(#1d4ed8,#8fb3ff);--probg:light-dark(#eaf0ff,#141f38);
+--cur:light-dark(#047857,#5fd3a5);--curbg:light-dark(#e8f7f0,#10281f);--bad:light-dark(#b42318,#ff8a80);--badbg:light-dark(#fdecea,#3a1614);
+--wbg:light-dark(#fff7e8,#2e2412);--wln:light-dark(#e0a020,#d9a43a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 Inter,system-ui,sans-serif;font-variant-ligatures:none;overflow-x:clip}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;line-height:1.2;margin:0;text-wrap:balance}
+h1{font-size:clamp(26px,4vw,36px)}h2{font-size:24px;margin-bottom:6px}h3{font-size:17px;margin:22px 0 8px}
+p{margin:0 0 12px}
+code,.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.86em}
+code{background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+button{font:inherit;cursor:pointer;color:inherit}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+nav{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line)}
+.nw{max-width:960px;margin:0 auto;padding:10px 20px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.nw a{flex:none;font-size:13px;font-weight:600;text-decoration:none;color:var(--mute);padding:5px 11px;border-radius:999px;border:1px solid var(--line)}
+.nw a.on{color:var(--teal);border-color:var(--teal);background:var(--tealbg)}
+main{max-width:960px;margin:0 auto;padding:28px 20px 90px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px 28px;margin-bottom:18px;scroll-margin-top:64px}
+@media(max-width:640px){section{padding:20px 16px}}
+.eyebrow{font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--teal);margin-bottom:6px}
+.lead{font-size:18px;color:var(--mute);max-width:70ch}
+.say{border-left:4px solid var(--teal);background:var(--tealbg);border-radius:8px;padding:12px 16px;margin:14px 0;font-size:16px}
+.say b:first-child{display:block;font-size:12.5px;color:var(--teal);text-transform:uppercase;letter-spacing:.05em}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--card)}
+.card h4{margin:0 0 4px;font-size:15px}
+.card p{font-size:14.5px;color:var(--mute);margin:0}
+.big{font:600 28px 'Space Grotesk',sans-serif;line-height:1.1}
+.raw{--c:var(--raw);--cb:var(--rawbg)}.pro{--c:var(--pro);--cb:var(--probg)}.cur{--c:var(--cur);--cb:var(--curbg)}.neu{--c:var(--teal);--cb:var(--tealbg)}
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin:18px 0 4px}
+.flow button{flex:1 1 120px;border:1.5px solid var(--c);background:var(--cb);border-radius:12px;padding:10px 10px;text-align:left}
+.flow button b{display:block;font-size:14px;color:var(--c)}
+.flow button span{font-size:12.5px;color:var(--mute)}
+.flow i{align-self:center;color:var(--mute);font-style:normal}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0 4px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.tw table{margin:0}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--soft);font-size:12.5px;color:var(--mute);font-weight:600}
+tr:last-child td{border-bottom:0}
+td.m{font-family:'JetBrains Mono',monospace;font-size:12.5px;white-space:nowrap}
+.pill{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 9px;background:var(--cb);color:var(--c);border:1px solid var(--c)}
+.hl td{background:var(--curbg)}.old td{color:var(--mute);background:var(--soft)}.rej td{background:var(--badbg)}
+.funnel{display:grid;gap:6px;margin:12px 0}
+.fr{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:14px}
+.fb{height:30px;border-radius:7px;background:var(--cb);border:1px solid var(--c);display:flex;align-items:center;padding:0 10px;color:var(--c);font-weight:600;white-space:nowrap;overflow:hidden}
+.fr .n{font:600 15px 'JetBrains Mono',monospace;text-align:right}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 10px}
+.tabs button{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--teal);border-color:var(--teal);color:light-dark(#fff,#0e1215)}
+.star{display:grid;grid-template-columns:1fr 1.2fr 1fr;grid-template-rows:auto auto;gap:10px;align-items:center;margin:14px 0}
+.star .card{text-align:center}.star .fact{grid-row:1/3;grid-column:2;border:2px solid var(--cur);background:var(--curbg)}
+@media(max-width:640px){.star{grid-template-columns:1fr}.star .fact{grid-row:auto;grid-column:auto}}
+.dq{display:grid;gap:8px;margin-top:12px}
+.dq details{border:1px solid var(--line);border-radius:10px;padding:0 14px}
+.dq summary{cursor:pointer;padding:11px 0;display:flex;gap:10px;align-items:baseline;font-weight:600;list-style:none}
+.dq summary::-webkit-details-marker{display:none}
+.dq summary .pass{font:600 12px 'JetBrains Mono',monospace;color:var(--cur);background:var(--curbg);border-radius:5px;padding:1px 6px;flex:none}
+.dq summary .rule{margin-left:auto;font:500 12.5px 'JetBrains Mono',monospace;color:var(--mute);flex:none}
+.dq .in{padding:0 0 12px;font-size:14.5px}
+.dq pre,pre.sql{margin:8px 0 0;background:light-dark(#0f1720,#0a0f14);color:#e6edf3;border-radius:8px;padding:10px 12px;font:12.5px/1.55 'JetBrains Mono',monospace;overflow-x:auto;white-space:pre-wrap}
+.warn{border-left:4px solid var(--wln);background:var(--wbg);border-radius:8px;padding:10px 14px;font-size:15px;margin:12px 0}
+.quiz{display:grid;gap:8px}
+.quiz details{border:1px solid var(--line);border-radius:10px;padding:0 14px}
+.quiz summary{cursor:pointer;padding:12px 0;font-weight:600}
+.quiz details p{font-size:15px;color:var(--mute)}
+.small{font-size:13.5px;color:var(--mute)}
+ul.tight{margin:6px 0 12px;padding-left:20px}ul.tight li{margin:3px 0}
+</style>
+</head>
+<body>
+<nav aria-label="Sections"><div class="nw" id="nav">
+ <a href="#story">1 · Story</a><a href="#flow">2 · Flow</a><a href="#source">3 · Source data</a><a href="#job1">4 · Raw → Processed</a>
+ <a href="#job2">5 · Processed → Curated</a><a href="#dq">6 · Quality checks</a><a href="#final">7 · Final data</a><a href="#quiz">8 · Explain it back</a>
+</div></nav>
+<main>
+
+<section id="story">
+ <div class="eyebrow">The project in one minute</div>
+ <h1>From messy daily files to tables a business can trust</h1>
+ <p class="lead" style="margin-top:10px">An online shop in India sells 40 products to a few hundred customers. Every day its order system exports what happened that day as files. Those files are messy. Our pipeline turns them into clean, history-keeping tables that anyone can query with SQL.</p>
+ <div class="say"><b>Say it like this</b>“We are the shop's data team. Each day a file drop arrives. We check it, clean it, model it into a star schema, test it, and publish it so the business can answer: how much did we sell, what, to whom, and where.”</div>
+ <h3>The end goal</h3>
+ <div class="grid">
+  <div class="card cur"><h4>Trusted numbers</h4><p>Daily revenue, orders, units and customers per category. Bad rows never reach them.</p></div>
+  <div class="card cur"><h4>History is kept</h4><p>If a customer moves city, we keep both cities with dates, so old orders stay in the old city.</p></div>
+  <div class="card cur"><h4>Safe to re-run</h4><p>Running the same day twice gives the same result. No double counting.</p></div>
+  <div class="card cur"><h4>Self-testing</h4><p>7 automatic checks run after every load. If one fails, the run goes red.</p></div>
+ </div>
+ <h3>Who does what</h3>
+ <div class="tw"><table>
+  <tr><th>Part</th><th>Plays the role of</th><th>AWS service</th></tr>
+  <tr><td>Data generator</td><td>The shop's order system (our test data simulator)</td><td>Lambda</td></tr>
+  <tr><td>Data lake</td><td>Storage for every layer</td><td>S3</td></tr>
+  <tr><td>Orchestrator</td><td>The manager: waits for data, starts jobs in order, runs checks</td><td>Airflow on EC2 (Docker)</td></tr>
+  <tr><td>Transform jobs</td><td>The workers: clean and model the data with PySpark</td><td>Glue</td></tr>
+  <tr><td>Table format</td><td>Tables with UPDATE / MERGE and time travel on S3</td><td>Apache Iceberg</td></tr>
+  <tr><td>Catalog + SQL</td><td>The list of tables, and the place you query them</td><td>Glue Data Catalog + Athena</td></tr>
+ </table></div>
+</section>
+
+<section id="flow">
+ <div class="eyebrow">The flow</div>
+ <h2>One run of the DAG, left to right</h2>
+ <p class="small">Click a box to jump to its explanation.</p>
+ <div class="flow">
+  <button class="raw" data-go="source"><b>Lambda</b><span>writes 3 files, then manifest.json</span></button><i>→</i>
+  <button class="raw" data-go="source"><b>raw/</b><span>JSON + CSV, as delivered</span></button><i>→</i>
+  <button class="neu" data-go="source"><b>S3 sensor</b><span>waits for the manifest</span></button><i>→</i>
+  <button class="pro" data-go="job1"><b>Glue job 1</b><span>validate, dedupe, clean</span></button><i>→</i>
+  <button class="pro" data-go="job1"><b>processed/</b><span>Parquet + _rejected</span></button><i>→</i>
+  <button class="cur" data-go="job2"><b>Glue job 2</b><span>MERGE into star schema</span></button><i>→</i>
+  <button class="cur" data-go="final"><b>curated/</b><span>4 Iceberg tables</span></button><i>→</i>
+  <button class="neu" data-go="dq"><b>Quality checks</b><span>7 SQL tests in Athena</span></button>
+ </div>
+ <h3>The three layers (medallion architecture)</h3>
+ <div class="grid">
+  <div class="card raw"><span class="pill">raw</span><h4 style="margin-top:8px">Exactly as delivered</h4><p>Never changed. If something goes wrong later, we can always rebuild from here.</p></div>
+  <div class="card pro"><span class="pill">processed</span><h4 style="margin-top:8px">Clean, typed, one row per key</h4><p>Parquet files, one folder per ingest date. Bad rows are set aside with a reason.</p></div>
+  <div class="card cur"><span class="pill">curated</span><h4 style="margin-top:8px">Modelled for the business</h4><p>A star schema in Iceberg: 1 fact, 2 dimensions, 1 daily summary.</p></div>
+ </div>
+ <div class="say"><b>Key idea: the manifest</b>The Lambda writes the 3 data files first and <code>manifest.json</code> last. The manifest means “the delivery is complete”. Airflow's sensor waits for that file, so Glue never reads a half-written day.</div>
+</section>
+
+<section id="source">
+ <div class="eyebrow">Step 0 · What arrives</div>
+ <h2>The source data: 3 files and a manifest per day</h2>
+ <p>The numbers below are for <b>ingest date 2026-12-10</b>. The generator is deterministic: the same date always gives the same data, so your student will see these same numbers.</p>
+ <div class="grid">
+  <div class="card raw"><div class="big">418</div><h4>orders_20261210.json</h4><p>JSON lines, one order per line. Only that day's activity.</p></div>
+  <div class="card raw"><div class="big">268</div><h4>customers_20261210.csv</h4><p>Full snapshot of all customers (267 unique + 1 duplicate row).</p></div>
+  <div class="card raw"><div class="big">40</div><h4>products_20261210.csv</h4><p>Full snapshot of the catalogue: 8 categories, 40 products.</p></div>
+  <div class="card neu"><div class="big">1</div><h4>manifest.json</h4><p>Lists the 3 files and their row counts. Written last.</p></div>
+ </div>
+ <h3>One order, as it arrives</h3>
+ <pre class="sql">{"order_id": "ORD-20261210-00086", "customer_id": "C00128", "product_id": "P021",
+ "order_timestamp": "2026-12-10 03:46:55", "quantity": 2, "unit_price": 4599.0,
+ "discount_amount": 0.0, "order_status": "PENDING", "payment_method": "CARD",
+ "updated_at": "2026-12-10 04:05:55"}</pre>
+ <h3>Why it is messy on purpose</h3>
+ <p>Real source systems are never clean. The generator builds in the 6 problems a data engineer meets most, so each one has a job in the pipeline that fixes it:</p>
+ <div class="tw"><table>
+  <tr><th>Problem in the 12-10 files</th><th>How many</th><th>Fixed by</th></tr>
+  <tr><td><b>Invalid orders</b>: missing order_id, missing customer_id, quantity −2, status “UNKNOWN”</td><td class="m">4</td><td>Job 1 rejects them with a reason</td></tr>
+  <tr><td><b>Exact duplicates</b>: the same order sent twice</td><td class="m">8</td><td>Job 1 keeps one row per order_id</td></tr>
+  <tr><td><b>Status updates</b>: yesterday's PENDING / SHIPPED order sent again with a new status</td><td class="m">80</td><td>Job 1 keeps the newest; job 2 updates the fact row</td></tr>
+  <tr><td><b>Late orders</b>: placed on 12-09 but only delivered in the 12-10 file</td><td class="m">9</td><td>Partitioned by real order_date; job 2 rebuilds 12-09's summary too</td></tr>
+  <tr><td><b>Messy emails</b> like <code>"  VIHAAN.SINGH16@EXAMPLE.COM "</code>, plus 1 duplicate customer</td><td class="m">3 + 1</td><td>Job 1 trims and lower-cases, keeps one row per customer</td></tr>
+  <tr><td><b>Changes over time</b>: customers move city, product prices change</td><td class="m">daily</td><td>Job 2: SCD Type 2 (customers) and Type 1 (products)</td></tr>
+ </table></div>
+ <h3>Where it lands in S3</h3>
+ <pre class="sql">raw/orders/ingest_date=2026-12-10/orders_20261210.json
+raw/customers/ingest_date=2026-12-10/customers_20261210.csv
+raw/products/ingest_date=2026-12-10/products_20261210.csv
+control/manifests/ingest_date=2026-12-10/manifest.json      ← written last</pre>
+ <div class="say"><b>Ingest date vs order date</b><b>ingest_date</b> = the day the file was <i>delivered</i> (the folder name). <b>order_date</b> = the day the customer <i>ordered</i>. They differ for late orders and status updates. We process by ingest date and report by order date.</div>
+</section>
+
+<section id="job1">
+ <div class="eyebrow">Step 1 · Glue job ecom_raw_to_processed</div>
+ <h2>Raw → Processed: make every row trustworthy</h2>
+ <p class="lead">Job 1 reads one ingest date, decides the column types itself, throws out bad rows with a reason, removes duplicates, and writes clean Parquet.</p>
+ <h3>Orders: from 418 rows to 406 clean orders</h3>
+ <div class="funnel pro">
+  <div class="fr"><div class="fb" style="width:100%">Rows in the raw JSON</div><span class="n">418</span></div>
+  <div class="fr rej"><div class="fb" style="width:6%;--c:var(--bad);--cb:var(--badbg);border-color:var(--bad);color:var(--bad)">−4</div><span class="n" style="color:var(--bad)">−4</span></div>
+  <div class="fr"><div class="fb" style="width:99%">Valid rows (passed all 7 rules)</div><span class="n">414</span></div>
+  <div class="fr"><div class="fb" style="width:6%">−8</div><span class="n">−8</span></div>
+  <div class="fr"><div class="fb" style="width:97%;--cb:var(--curbg);--c:var(--cur);border-color:var(--cur)">One row per order_id → processed/orders</div><span class="n">406</span></div>
+ </div>
+ <p class="small">The 406 = 317 orders placed on 12-10 + 80 status updates of 12-09 orders + 9 late 12-09 orders.</p>
+ <h3>What the job does, in order</h3>
+ <div class="tw"><table>
+  <tr><th>#</th><th>Step</th><th>Why</th></tr>
+  <tr><td>1</td><td><b>Schema on read</b>: we give the types (quantity int, price decimal(10,2), …)</td><td>Never trust the file to decide types; money must be decimal, not float</td></tr>
+  <tr><td>2</td><td><b>Standardise</b>: trim spaces, upper-case status and payment method, parse timestamps</td><td>“shipped ” and “SHIPPED” must count as the same</td></tr>
+  <tr><td>3</td><td><b>Validate</b>: 7 rules, the first failed rule becomes <code>reject_reason</code></td><td>Bad rows are kept for inspection, not silently lost</td></tr>
+  <tr><td>4</td><td><b>De-duplicate</b>: per order_id keep the row with the newest <code>updated_at</code></td><td>Removes exact copies and keeps the latest status</td></tr>
+  <tr><td>5</td><td><b>Enrich</b>: <code>total_amount = quantity × unit_price − discount</code>, <code>order_date</code>, <code>processed_at</code></td><td>Calculate once, use everywhere</td></tr>
+  <tr><td>6</td><td><b>Write Parquet</b> to <code>processed/orders/ingest_date=2026-12-10/</code>, overwriting only that folder</td><td>Columnar and compressed; re-running a day replaces it (idempotent)</td></tr>
+ </table></div>
+ <h3>The 4 rejected rows, and where they go</h3>
+ <p>They are written to <code>processed/_rejected/orders/ingest_date=2026-12-10/</code> with the reason, so someone can tell the source team.</p>
+ <div class="tw"><table>
+  <tr><th>order_id</th><th>The problem</th><th>reject_reason</th></tr>
+  <tr class="rej"><td class="m">(null)</td><td>order has no id</td><td class="m">missing order_id</td></tr>
+  <tr class="rej"><td class="m">ORD-BAD-20261210-00286</td><td>customer_id is null</td><td class="m">missing customer_id</td></tr>
+  <tr class="rej"><td class="m">ORD-BAD-20261210-00258</td><td>quantity = −2</td><td class="m">quantity must be positive</td></tr>
+  <tr class="rej"><td class="m">ORD-BAD-20261210-00085</td><td>order_status = “UNKNOWN”</td><td class="m">unknown order_status</td></tr>
+ </table></div>
+ <h3>Customers and products</h3>
+ <ul class="tight">
+  <li><b>Customers</b>: trim every column, lower-case email, one row per customer_id (newest <code>updated_at</code>): 268 rows → <b>267</b>.</li>
+  <li><b>Products</b>: trim, price to decimal, <code>is_active</code> to true/false, one row per product_id: <b>40</b>.</li>
+ </ul>
+ <div class="say"><b>Say it like this</b>“Job 1 is the security gate. Nothing gets into processed unless it has the right types, passes the rules, and appears once.”</div>
+</section>
+
+<section id="job2">
+ <div class="eyebrow">Step 2 · Glue job ecom_processed_to_curated</div>
+ <h2>Processed → Curated: model it and keep history</h2>
+ <p class="lead">Job 2 reads one ingest date from processed and <b>merges</b> it into 4 Iceberg tables. MERGE means: update rows that already exist, insert rows that are new. This is why we use Iceberg: plain Parquet files cannot be updated.</p>
+ <h3>The star schema</h3>
+ <div class="star">
+  <div class="card"><b>dim_customers</b><p>who · SCD Type 2</p></div>
+  <div class="card fact"><b>fact_orders</b><p>one row per order<br>quantity, price, discount, total, status</p></div>
+  <div class="card"><b>dim_products</b><p>what · SCD Type 1</p></div>
+  <div class="card cur" style="grid-column:1/2"><b>agg_daily_sales</b><p>summary per day + category</p></div>
+  <div class="card" style="grid-column:3/4;border-style:dashed"><b>Athena</b><p>joins them with SQL</p></div>
+ </div>
+ <p class="small">The fact holds the <i>events</i> (orders). The dimensions describe <i>who</i> and <i>what</i>. They join on customer_id and product_id.</p>
+ <div class="tabs" role="tablist" id="t2">
+  <button role="tab" aria-selected="true" data-tab="p1">1 · dim_products (SCD1)</button>
+  <button role="tab" aria-selected="false" data-tab="p2">2 · dim_customers (SCD2)</button>
+  <button role="tab" aria-selected="false" data-tab="p3">3 · fact_orders (upsert)</button>
+  <button role="tab" aria-selected="false" data-tab="p4">4 · agg_daily_sales</button>
+ </div>
+ <div data-panel="p1">
+  <p><b>SCD Type 1 = overwrite.</b> We only care about the product as it is now. If the price changes, the old price is replaced. Rows are compared with a <code>record_hash</code> (a fingerprint of the columns), so unchanged products are not touched.</p>
+  <p>Real example from the data: on 12-11 the price of <b>P038 Puzzle 1000 pcs</b> changes.</p>
+  <div class="tw"><table><tr><th>product_id</th><th>product_name</th><th>unit_price</th><th>after loading</th></tr>
+   <tr class="old"><td class="m">P038</td><td>Puzzle 1000 pcs</td><td class="m">1499.00</td><td>12-10</td></tr>
+   <tr class="hl"><td class="m">P038</td><td>Puzzle 1000 pcs</td><td class="m">1274.00</td><td>12-11 (same row, overwritten)</td></tr></table></div>
+  <p class="small" style="margin-top:8px">Still 40 rows. The price paid on each order is safe in fact_orders.unit_price, so history of sales is not lost.</p>
+ </div>
+ <div data-panel="p2" hidden>
+  <p><b>SCD Type 2 = keep history.</b> When a customer's details change we <b>close</b> the old row (set <code>effective_to</code>, <code>is_current = false</code>) and <b>insert</b> a new current row. So we know where every customer lived on any date.</p>
+  <div class="tabs" id="scd"><button aria-selected="true" data-day="10">After loading 12-10</button><button aria-selected="false" data-day="11">After loading 12-11</button></div>
+  <div class="tw"><table id="scdt"></table></div>
+  <p class="small" style="margin-top:8px" id="scdn"></p>
+ </div>
+ <div data-panel="p3" hidden>
+  <p><b>Upsert on order_id.</b> New order → insert. Known order with a newer <code>updated_at</code> → update. Older or same → ignore. That is why re-running a day changes nothing.</p>
+  <p>Real example: order <b>ORD-20261209-00060</b> was SHIPPED on 12-09 and arrives again in the 12-10 file as COMPLETED.</p>
+  <div class="tw"><table><tr><th>order_id</th><th>order_status</th><th>updated_at</th><th></th></tr>
+   <tr class="old"><td class="m">ORD-20261209-00060</td><td>SHIPPED</td><td class="m">2026-12-09 13:33:47</td><td>row already in the table</td></tr>
+   <tr class="hl"><td class="m">ORD-20261209-00060</td><td>COMPLETED</td><td class="m">2026-12-10 08:00:00</td><td>newer → UPDATE, still 1 row</td></tr></table></div>
+  <p class="small" style="margin-top:8px">The table is partitioned by <b>order_date</b>, so “sales on 12-09” is fast to read even though the data came in later.</p>
+ </div>
+ <div data-panel="p4" hidden>
+  <p><b>A ready-made summary.</b> For every order_date this batch touched, the job recalculates one row per category from fact_orders + dim_products, excluding CANCELLED orders, and overwrites those dates.</p>
+  <p>The 12-10 batch touched <b>two</b> dates: 12-10 and 12-09 (late orders and status updates). So both days' summaries are rebuilt, and late data is never missed.</p>
+  <p>Columns: <code>order_date, category, total_orders, total_units, gross_revenue, unique_customers</code>.</p>
+ </div>
+ <div class="say"><b>Say it like this</b>“Job 2 is the librarian. It files each order once, updates it when its status changes, remembers where customers used to live, and keeps a daily summary ready for the business.”</div>
+</section>
+
+<section id="dq">
+ <div class="eyebrow">Step 3 · Airflow task data_quality_checks</div>
+ <h2>Quality checks: 7 tests before anyone trusts the data</h2>
+ <p>After job 2, Airflow runs 7 SQL queries in Athena. Each returns one number and must meet its rule. The log prints <code>[PASS]</code> or <code>[FAIL]</code> for each. One FAIL makes the task, and the whole run, <b>red</b>. Click a check to see what it catches.</p>
+ <div class="dq" id="dql"></div>
+ <div class="warn"><b>Why at the end?</b> The checks test the final tables, because that is what people query. A green run means: loaded, unique, complete, consistent. If a check fails, the data is already in the table but the red run tells us not to trust that day until it is fixed and re-run (re-runs are safe).</div>
+</section>
+
+<section id="final">
+ <div class="eyebrow">The result</div>
+ <h2>The final data: where it is and what is in it</h2>
+ <div class="grid">
+  <div class="card cur"><h4>Files</h4><p><code>s3://…/curated/&lt;table&gt;/</code>: Parquet data files + Iceberg metadata (snapshots)</p></div>
+  <div class="card cur"><h4>Tables</h4><p>Glue Data Catalog, database <code>ecom_curated</code></p></div>
+  <div class="card cur"><h4>Query it</h4><p>Athena (SQL). Any BI tool such as QuickSight could connect next.</p></div>
+ </div>
+ <h3>After loading 12-10</h3>
+ <div class="tw"><table>
+  <tr><th>Table</th><th>Grain (one row is…)</th><th>Rows</th><th>Key columns</th></tr>
+  <tr><td><b>fact_orders</b></td><td>an order</td><td class="m">406</td><td>order_id, customer_id, product_id, order_date, quantity, unit_price, discount_amount, total_amount, order_status, payment_method</td></tr>
+  <tr><td><b>dim_customers</b></td><td>a version of a customer</td><td class="m">267</td><td>customer_id, name, email, city, state, effective_from, effective_to, is_current</td></tr>
+  <tr><td><b>dim_products</b></td><td>a product</td><td class="m">40</td><td>product_id, product_name, category, brand, unit_price</td></tr>
+  <tr><td><b>agg_daily_sales</b></td><td>a day + category</td><td class="m">16</td><td>order_date, category, total_orders, total_units, gross_revenue, unique_customers</td></tr>
+ </table></div>
+ <p class="small">16 = 8 categories × 2 order dates (12-10 and 12-09). After also loading 12-11: fact_orders 775, dim_customers 280 rows (270 current).</p>
+ <h3>What the business sees for 12-10</h3>
+ <p>283 orders (not cancelled), <b>₹14,86,029.90</b> revenue:</p>
+ <div id="rev"></div>
+ <p class="small">Computed from the generator's data with the same rules as the pipeline; Athena's <code>agg_daily_sales</code> should match (to the paisa, give or take rounding).</p>
+ <h3>Questions the final data answers (sql/04_analytics_queries.sql)</h3>
+ <div class="grid">
+  <div class="card"><h4>Daily revenue trend</h4><p>Is the shop growing?</p></div>
+  <div class="card"><h4>Revenue by category</h4><p>What sells most?</p></div>
+  <div class="card"><h4>Top 10 products</h4><p>Fact + product dimension</p></div>
+  <div class="card"><h4>Revenue by city at order time</h4><p>Point-in-time join on SCD2</p></div>
+  <div class="card"><h4>Payment method mix</h4><p>UPI vs card vs COD</p></div>
+  <div class="card"><h4>Order status funnel</h4><p>Pending → shipped → completed</p></div>
+ </div>
+ <h3>Extra power from Iceberg (sql/05)</h3>
+ <ul class="tight">
+  <li><b>Time travel</b>: <code>FOR TIMESTAMP AS OF</code> shows a table as it was before a load.</li>
+  <li><b>Snapshots</b>: <code>"fact_orders$snapshots"</code> lists every load (each MERGE = one snapshot).</li>
+ </ul>
+ <div class="say"><b>The final step</b>The pipeline ends when the quality checks pass. From then on, the curated tables are the single source of truth: analysts, dashboards or ML use <code>ecom_curated</code>, never raw files.</div>
+</section>
+
+<section id="quiz">
+ <div class="eyebrow">Check understanding</div>
+ <h2>Ask her to explain it back</h2>
+ <p class="small">Ask the question, let her answer, then open it to compare.</p>
+ <div class="quiz">
+  <details><summary>1. Why does the Lambda write manifest.json last?</summary><p>It is the “delivery complete” signal. The sensor waits for it, so Glue never starts on a half-written day.</p></details>
+  <details><summary>2. 418 orders arrived but only 406 reached processed. Where did 12 go?</summary><p>4 failed a rule and went to processed/_rejected with a reason. 8 were exact duplicates and were collapsed to one row per order_id.</p></details>
+  <details><summary>3. Why is ingest_date different from order_date?</summary><p>ingest_date is when the file arrived; order_date is when the customer ordered. Late orders and status updates of 12-09 orders arrive in the 12-10 file.</p></details>
+  <details><summary>4. A customer moves from Kochi to Chennai. What happens in dim_customers?</summary><p>SCD Type 2: the Kochi row is closed (is_current = false, effective_to = the load date) and a new Chennai row is inserted as current. Old orders still map to Kochi.</p></details>
+  <details><summary>5. A product's price changes. Why don't we keep history there?</summary><p>It is SCD Type 1 by design: we only need the current catalogue. The price actually paid is stored on each order in fact_orders.</p></details>
+  <details><summary>6. What happens if we run the same day twice?</summary><p>Nothing changes. Job 1 overwrites only that day's folder; job 2's MERGE ignores rows that are not newer; the summary is recalculated to the same values. This is idempotency.</p></details>
+  <details><summary>7. Why Iceberg instead of plain Parquet in curated?</summary><p>Plain Parquet files cannot be updated row by row. Iceberg adds MERGE/UPDATE, snapshots and time travel on top of Parquet in S3.</p></details>
+  <details><summary>8. One quality check fails. What does the run look like and what do we do?</summary><p>The data_quality_checks task goes red and its log shows [FAIL] with the number. We find the cause (often in raw or the job), fix it, and re-run the day safely.</p></details>
+ </div>
+</section>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+$$('[data-go]').forEach(b=>b.addEventListener('click',()=>document.getElementById(b.dataset.go).scrollIntoView({behavior:'smooth'})));
+// tabs for job 2
+$$('#t2 button').forEach(b=>b.addEventListener('click',()=>{
+  $$('#t2 button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  $$('[data-panel]').forEach(p=>p.hidden=p.dataset.panel!==b.dataset.tab);
+}));
+// SCD2 example (real customer C00001)
+const H=['customer_id','name','city','effective_from','effective_to','is_current'];
+const R10=[['C00001','Priya Joshi','Kochi','1900-01-01','9999-12-31','true','hl']];
+const R11=[['C00001','Priya Joshi','Kochi','1900-01-01','2026-12-11','false','old'],['C00001','Priya Joshi','Chennai','2026-12-11','9999-12-31','true','hl']];
+function scd(d){
+  $$('#scd button').forEach(x=>x.setAttribute('aria-selected',x.dataset.day===d));
+  const rows=d==='10'?R10:R11;
+  $('#scdt').innerHTML='<tr>'+H.map(h=>`<th>${h}</th>`).join('')+'</tr>'+rows.map(r=>`<tr class="${r[6]}">${r.slice(0,6).map((c,i)=>`<td class="${i===1||i===2?'':'m'}">${esc(c)}</td>`).join('')}</tr>`).join('');
+  $('#scdn').textContent=d==='10'?'First load: every customer gets one current row, valid “since forever” (1900-01-01) until “forever” (9999-12-31). 267 rows.'
+    :'On 12-11, 10 customers moved city: 10 old rows closed + 10 new current rows, plus 3 new sign-ups. 280 rows, 270 current. Orders before 12-11 still join to Kochi.';
+}
+$$('#scd button').forEach(b=>b.addEventListener('click',()=>scd(b.dataset.day)));scd('10');
+// quality checks
+const DQ=[
+ ['orders loaded for this ingest date','> 0',"SELECT count(*) FROM ecom_curated.fact_orders\nWHERE ingest_date = DATE '2026-12-10'",'Catches an empty or missing delivery, or a job that ran but wrote nothing. Expected for 12-10: 406.'],
+ ['no duplicate order_id in fact_orders','= 0','SELECT count(*) FROM (SELECT order_id FROM ecom_curated.fact_orders\n  GROUP BY order_id HAVING count(*) > 1)','Catches double counting, e.g. a MERGE that inserted instead of updating. Revenue would be inflated.'],
+ ['no null keys in fact_orders','= 0','SELECT count(*) FROM ecom_curated.fact_orders\nWHERE order_id IS NULL OR customer_id IS NULL OR product_id IS NULL','Proves job 1\'s validation worked. A null key cannot join to a dimension.'],
+ ['no negative amounts','= 0','SELECT count(*) FROM ecom_curated.fact_orders WHERE total_amount < 0','Catches bad quantities or a discount bigger than the price.'],
+ ['exactly one current row per customer','= 0','SELECT count(*) FROM (SELECT customer_id FROM ecom_curated.dim_customers\n  WHERE is_current GROUP BY customer_id HAVING count(*) > 1)','The SCD Type 2 rule. Two current rows would make every join to that customer count orders twice.'],
+ ['every order has a known product','= 0','SELECT count(*) FROM ecom_curated.fact_orders f\nLEFT JOIN ecom_curated.dim_products p ON f.product_id = p.product_id\nWHERE p.product_id IS NULL','Referential integrity: every fact row must find its dimension row, or it lands in “Unknown”.'],
+ ['daily aggregate exists for this date','> 0',"SELECT count(*) FROM ecom_curated.agg_daily_sales\nWHERE order_date = DATE '2026-12-10'",'Proves the summary step ran. Expected for 12-10: 8 rows (one per category).']];
+$('#dql').innerHTML=DQ.map((d,i)=>`<details><summary><span class="pass">[PASS]</span><span>${i+1}. ${esc(d[0])}</span><span class="rule">${esc(d[1])}</span></summary><div class="in"><p>${esc(d[3])}</p><pre>${esc(d[2])}</pre></div></details>`).join('');
+// revenue bars
+const REV=[['Electronics',53,555062.85],['Home & Kitchen',44,208275.65],['Fashion',40,200535.50],['Toys',31,152402.45],['Sports',40,151843.60],['Beauty',31,96540.35],['Books',28,95074.50],['Grocery',16,26295.00]];
+const mx=REV[0][2],inr=n=>'₹'+n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+$('#rev').innerHTML='<div class="funnel cur">'+REV.map(r=>`<div class="fr" style="grid-template-columns:minmax(0,1fr) 120px"><div class="fb" style="width:${Math.max(r[2]/mx*100,22)}%" title="${r[1]} orders">${esc(r[0])} · ${r[1]}</div><span class="n" style="font-size:13px">${inr(r[2])}</span></div>`).join('')+'</div>';
+// active nav chip
+const links=$$('#nav a'),secs=links.map(a=>document.querySelector(a.getAttribute('href')));
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id));}}),{rootMargin:'-30% 0px -60% 0px'});
+secs.forEach(s=>io.observe(s));
+}
+</script>
+</body>
+</html>
