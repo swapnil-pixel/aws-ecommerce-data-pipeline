@@ -389,6 +389,9 @@ def generate_for_date(d, bucket=None, output_dir=None, region=None):
 REGION = Variable.get("aws_region", default_var="ap-southeast-2")
 ATHENA_OUTPUT = f"s3://{BUCKET}/athena-results/airflow/"
 
+# The date this run processes: the trigger parameter, or yesterday (UTC).
+INGEST_DATE = "{{ params.ingest_date or macros.ds_add(ds, -1) }}"
+
 default_args = {
     "owner": "data-engineering",
     "retries": 1,
@@ -397,29 +400,36 @@ default_args = {
 }</script>
 <script type="text/plain" id="c-dag-dag">with DAG(
     dag_id="ecom_daily_pipeline",
-    description="Daily e-commerce pipeline: S3 raw -> Glue -> Iceberg -> quality checks",
-    start_date=datetime(2026, 12, 10),
-    schedule="@daily",      # midnight UTC; the run for day D starts on D+1
-    catchup=True,           # runs every missed day since start_date, in order
-    max_active_runs=1,      # SCD Type 2 needs days loaded in order
+    description="On-demand e-commerce pipeline (manual trigger): S3 raw -> Glue -> Iceberg -> quality checks",
+    start_date=datetime(2026, 12, 1),
+    schedule=None,          # no schedule: triggered by hand from the UI
+    catchup=False,
+    max_active_runs=1,      # one date at a time; SCD Type 2 needs dates in order
+    params={
+        "ingest_date": Param(
+            None,
+            type=["null", "string"],
+            title="Ingest date (YYYY-MM-DD)",
+            description="Day to process. Leave empty for yesterday (UTC).",
+        ),
+    },
     default_args=default_args,
     tags=["ecommerce", "glue", "iceberg"],
 ) as dag:</script>
 <script type="text/plain" id="c-dag-sensor">    wait_for_export = S3KeySensor(
         task_id="wait_for_source_export",
         bucket_name=BUCKET,
-        bucket_key="control/manifests/ingest_date={{ ds }}/manifest.json",
+        bucket_key="control/manifests/ingest_date=" + INGEST_DATE + "/manifest.json",
         aws_conn_id="aws_default",
         mode="reschedule",              # frees the worker slot between checks
-        poke_interval=120,              # check every 2 minutes
-        timeout=23 * 60 * 60,           # wait up to 23 hours for the delivery
-        soft_fail=True,                 # no delivery that day -> skipped, not failed
+        poke_interval=60,               # check every minute
+        timeout=60 * 60,                # wait up to 1 hour for the delivery, then fail
         retries=0,
     )</script>
 <script type="text/plain" id="c-dag-glue">    raw_to_processed = GlueJobOperator(
         task_id="raw_to_processed",
         job_name="ecom_raw_to_processed",
-        script_args={"--INGEST_DATE": "{{ ds }}", "--BUCKET": BUCKET},
+        script_args={"--INGEST_DATE": INGEST_DATE, "--BUCKET": BUCKET},
         region_name=REGION,
         wait_for_completion=True,
         verbose=False,
@@ -428,7 +438,7 @@ default_args = {
     processed_to_curated = GlueJobOperator(
         task_id="processed_to_curated",
         job_name="ecom_processed_to_curated",
-        script_args={"--INGEST_DATE": "{{ ds }}", "--BUCKET": BUCKET},
+        script_args={"--INGEST_DATE": INGEST_DATE, "--BUCKET": BUCKET},
         region_name=REGION,
         wait_for_completion=True,
         verbose=False,
@@ -451,12 +461,12 @@ default_args = {
 
     rows = athena.get_query_results(QueryExecutionId=qid)["ResultSet"]["Rows"]
     return [[c.get("VarCharValue") for c in r["Data"]] for r in rows[1:]]</script>
-<script type="text/plain" id="c-dag-dq">def data_quality_checks(ds: str, **_) -> None:
+<script type="text/plain" id="c-dag-dq">def data_quality_checks(ingest_date: str, **_) -> None:
     """Fail the run if the curated data breaks any rule."""
     checks = [
         # (name, SQL returning one number, rule)
         ("orders loaded for this ingest date",
-         f"SELECT count(*) FROM ecom_curated.fact_orders WHERE ingest_date = DATE '{ds}'",
+         f"SELECT count(*) FROM ecom_curated.fact_orders WHERE ingest_date = DATE '{ingest_date}'",
          lambda n: n > 0),
         ("no duplicate order_id in fact_orders",
          "SELECT count(*) FROM (SELECT order_id FROM ecom_curated.fact_orders "
@@ -477,8 +487,11 @@ default_args = {
     if failed:
         raise AirflowException(f"Data quality checks failed: {failed}")</script>
 <script type="text/plain" id="c-dag-deps">    start = EmptyOperator(task_id="start")
-    quality = PythonOperator(task_id="data_quality_checks",
-                             python_callable=data_quality_checks)
+    quality = PythonOperator(
+        task_id="data_quality_checks",
+        python_callable=data_quality_checks,
+        op_kwargs={"ingest_date": INGEST_DATE},   # templated: the run's date
+    )
     end = EmptyOperator(task_id="end")
 
     start >> wait_for_export >> raw_to_processed >> processed_to_curated >> quality >> end</script>
@@ -764,25 +777,25 @@ const S=[
 
 {id:'dag',lane:'run',file:'airflow/dags/ecom_daily_pipeline.py',name:'Airflow DAG',lang:'python',
  short:'Waits for the delivery, runs both Glue jobs, checks the result.',
- facts:[['Runs on','Airflow scheduler on EC2 (Docker)'],['Triggered by','schedule @daily, or Trigger DAG'],['Reads','the manifest in S3, Athena results'],['Writes','nothing itself: starts Glue and Athena']],
+ facts:[['Runs on','Airflow scheduler on EC2 (Docker)'],['Triggered by','you: Trigger DAG (no schedule)'],['Reads','the manifest in S3, Athena results'],['Writes','nothing itself: starts Glue and Athena']],
  steps:[
   {t:'Settings and defaults',sub:'Variables, default_args',code:'c-dag-set',
-   ex:['<code>Variable.get("ecom_bucket")</code> reads <code>AIRFLOW_VAR_ECOM_BUCKET</code> from the container environment (set from .env).','<b>default_args</b> apply to every task: 1 retry after 2 minutes, and a task is killed after 45 minutes.']},
-  {t:'The DAG itself',sub:'schedule, catchup, max_active_runs',code:'c-dag-dag',
-   ex:['<b>@daily</b>: one run per day. The run for 2026-12-11 starts at 2026-12-12 00:00 UTC, and <code>{{ ds }}</code> = 2026-12-11.','<b>catchup=True</b>: switching the DAG on creates runs for every day since 2026-12-10.','<b>max_active_runs=1</b>: days load strictly in order.','<b>tags</b> let you filter the DAG list in the UI.']},
+   ex:['<code>Variable.get("ecom_bucket")</code> reads <code>AIRFLOW_VAR_ECOM_BUCKET</code> from the container environment (set from .env).','<code>INGEST_DATE</code> is a Jinja template used by every task: the <b>ingest_date</b> you typed when triggering, or yesterday (<code>ds</code> − 1 day) if you left it empty.','<b>default_args</b> apply to every task: 1 retry after 2 minutes, and a task is killed after 45 minutes.']},
+  {t:'The DAG itself',sub:'schedule=None, params, max_active_runs',code:'c-dag-dag',
+   ex:['<b>schedule=None</b>: Airflow never starts a run by itself. You click <b>Trigger DAG</b> (or Trigger DAG w/ config to choose the date).','<b>catchup=False</b>: switching the DAG on creates no runs for past days.','<b>params</b> adds an “Ingest date” field to the trigger form; empty means yesterday.','<b>max_active_runs=1</b>: one date at a time, so triggered dates load in the order you triggered them.','<b>tags</b> let you filter the DAG list in the UI.']},
   {t:'Wait for the delivery',sub:'S3KeySensor',code:'c-dag-sensor',
-   ex:['Checks every 2 minutes whether <code>control/manifests/ingest_date={{ ds }}/manifest.json</code> exists.','<b>reschedule</b> mode: between checks the task sleeps and frees its worker slot.','Waits up to 23 hours. <b>soft_fail</b>: if nothing arrives the run is marked skipped, not failed.'],
-   note:['tip','Your manual flow','DAG switched on → sensor waiting → you click Test on the Lambda → within 2 minutes the sensor turns green.']},
+   ex:['Checks every minute whether <code>control/manifests/ingest_date=&lt;date&gt;/manifest.json</code> exists.','If you delivered first (the normal flow), the file is there and the sensor passes in seconds.','<b>reschedule</b> mode: between checks the task sleeps and frees its worker slot.','After 1 hour without the manifest the task fails: a clear sign the data for that date was never delivered.'],
+   note:['tip','Your manual flow','Run the Lambda for a date → trigger the DAG with that date → the sensor finds the manifest at once → Glue starts.']},
   {t:'Run the two Glue jobs',sub:'GlueJobOperator × 2',code:'c-dag-glue',
-   ex:['Starts the Glue job by name and passes <code>--INGEST_DATE</code> = the run’s date.','<code>wait_for_completion=True</code>: the task stays running until Glue finishes, then turns green or red.','The code comes from S3 (deployed by CI/CD); Airflow only says “run it for this date”.']},
+   ex:['Starts the Glue job by name and passes <code>--INGEST_DATE</code> = the date this run processes (INGEST_DATE).','<code>wait_for_completion=True</code>: the task stays running until Glue finishes, then turns green or red.','The code comes from S3 (deployed by CI/CD); Airflow only says “run it for this date”.']},
   {t:'Athena helper',sub:'run_athena_query()',code:'c-dag-athena',
    ex:['Starts a query, polls every 2 seconds until it finishes, raises an error if it failed.','Returns the rows without the header row, as lists of strings.']},
   {t:'Quality gate',sub:'data_quality_checks()',code:'c-dag-dq',
    ex:['A list of <code>(name, SQL, rule)</code>. Each SQL returns one number; the rule says whether that number is OK.','All 7 checks run; each prints PASS or FAIL in the task log.','If any fail, one <code>AirflowException</code> lists them all and the run turns red.']},
   {t:'Wire the tasks',sub:'dependencies',code:'c-dag-deps',
    ex:['<code>&gt;&gt;</code> means “then”. Each task starts only after the previous one succeeded.','<code>start</code> and <code>end</code> are empty markers that make the graph easy to read.']}],
- funcs:[['run_athena_query(sql)','Runs SQL in Athena and returns the rows'],['data_quality_checks(ds)','Runs 7 checks; fails the task on any violation'],['wait_for_source_export','S3KeySensor on the manifest'],['raw_to_processed / processed_to_curated','GlueJobOperator tasks']],
- quiz:[['The run for 2026-12-11 starts when, and what is {{ ds }}?','At 2026-12-12 00:00 UTC; ds = 2026-12-11.'],['What happens if no data is delivered for a day?','The sensor waits 23 hours, then soft-fails: that run is skipped and the next day can proceed.'],['Why max_active_runs=1?','SCD Type 2 history must be built in date order.']]},
+ funcs:[['run_athena_query(sql)','Runs SQL in Athena and returns the rows'],['data_quality_checks(ingest_date)','Runs 7 checks; fails the task on any violation'],['wait_for_source_export','S3KeySensor on the manifest'],['raw_to_processed / processed_to_curated','GlueJobOperator tasks']],
+ quiz:[['You trigger the DAG without filling in a date. Which day does it process?','Yesterday (UTC): ds − 1 day, the same day the Lambda delivers with an empty test event.'],['What happens if you trigger a date whose data was never delivered?','The sensor checks every minute for 1 hour, then fails. Glue never runs on missing data.'],['Why max_active_runs=1?','SCD Type 2 history must be built in date order.']]},
 
 {id:'job1',lane:'run',file:'glue_jobs/raw_to_processed.py',name:'Glue job 1',lang:'python',
  short:'Raw JSON/CSV → validated, de-duplicated Parquet.',
@@ -876,7 +889,7 @@ function demoJob2(){
    bind(root){root.querySelectorAll('#c2 button').forEach(b=>b.addEventListener('click',()=>{root.querySelectorAll('#c2 button').forEach(x=>x.classList.toggle('on',x===b));root.querySelector('#v2').innerHTML=table(stages[+b.dataset.g])}))}};
 }
 function demoDag(){
-  const T=[['start','',''],['wait_for_source_export','sensor','Sensor checks S3 every 2 minutes. No manifest yet: up_for_reschedule.'],['raw_to_processed','Glue job 1','Manifest found. Glue job 1 is running for this date.'],['processed_to_curated','Glue job 2','Job 1 succeeded. Glue job 2 is merging into Iceberg.'],['data_quality_checks','Athena','Running the 7 Athena checks.'],['end','','All green. Fresh data is ready in Athena.']];
+  const T=[['start','',''],['wait_for_source_export','sensor','Sensor checks S3 every minute. No manifest yet: up_for_reschedule.'],['raw_to_processed','Glue job 1','Manifest found. Glue job 1 is running for this date.'],['processed_to_curated','Glue job 2','Job 1 succeeded. Glue job 2 is merging into Iceberg.'],['data_quality_checks','Athena','Running the 7 Athena checks.'],['end','','All green. Fresh data is ready in Athena.']];
   return {html:`<div class="ctl"><button id="play" class="on">▶ Simulate a run</button><button id="deliver" disabled>Deliver data (click Test on the Lambda)</button></div>
    <div class="tasks" id="tk">${T.map((t,i)=>`${i?'<span class="arrow">→</span>':''}<div class="task" data-k="${i}">${t[0]}${t[1]?`<small>${t[1]}</small>`:''}</div>`).join('')}</div><div class="say" id="sayd">Press “Simulate a run” to watch the order tasks run in.</div>`,
    bind(root){
