@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Advanced architecture (v2): CDC lakehouse on AWS</title>
-<meta name="claude:search" content="Target architecture for the advanced (v2) version of the AWS e-commerce data pipeline: Terraform and GitHub Actions, RDS PostgreSQL source with AWS DMS change data capture into S3, Glue PySpark with Glue Data Quality, Iceberg curated layer with SCD2 and deletes, dbt on Athena marts, dashboard, Lake Formation PII masking, Airflow on EC2 orchestration, audit table, CloudWatch and SNS alerts. Compares v1 and v2, follows one change end to end, explains choices and phases.">
+<meta name="claude:search" content="Target architecture for the advanced (v2) version of the AWS e-commerce data pipeline: Terraform and GitHub Actions, RDS PostgreSQL source read by Glue over JDBC, md5 hash-based change data capture (insert, update, delete) with a delete guard, Glue Data Quality, Iceberg curated layer with SCD2 and soft deletes, dbt on Athena marts, dashboard, Lake Formation PII masking, Airflow on EC2 orchestration, audit table, CloudWatch and SNS alerts. Compares v1 and v2, follows one change end to end, explains choices and phases.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -46,13 +46,13 @@ ol.walk{margin:0;padding-left:22px}ol.walk li{margin:6px 0}
 <body>
 <main>
 <h1>Advanced architecture (v2): a production-style CDC lakehouse</h1>
-<p class="lead">v1 read daily files that a Lambda dropped in S3, and everything was clicked in the console. v2 reads <b>every insert, update and delete</b> from the shop's database, is built entirely from <b>code</b>, tests itself, guards its data quality, hides personal data, and tells you when something breaks.</p>
+<p class="lead">v1 read daily files that a Lambda dropped in S3, and everything was clicked in the console. v2 reads the shop's database, works out <b>every insert, update and delete</b> itself by comparing md5 hashes, is built entirely from <b>code</b>, tests itself, guards its data quality, hides personal data, and tells you when something breaks.</p>
 
 <section>
  <div class="legend"><span><i></i>Already in v1 (kept, some upgraded)</span><span><i class="n"></i>New in v2</span><span>Dashed arrow: build/deploy, not data</span></div>
  <figure>
  <div class="svgwrap">
- <svg class="arch" viewBox="0 0 1160 720" role="img" aria-label="v2 architecture: code in GitHub is tested and deployed by GitHub Actions and Terraform into AWS. Inside AWS, a simulator writes orders into RDS PostgreSQL, DMS captures every change into S3 raw, Glue job 1 validates and checks quality into processed Parquet, Glue job 2 merges into curated Iceberg tables with SCD2 and deletes, dbt builds marts on Athena for a dashboard, Lake Formation masks personal data, Airflow on EC2 orchestrates the jobs, and an audit table, CloudWatch and SNS report runs and failures.">
+ <svg class="arch" viewBox="0 0 1160 720" role="img" aria-label="v2 architecture: code in GitHub is tested and deployed by GitHub Actions and Terraform into AWS. Inside AWS, a simulator writes orders into RDS PostgreSQL, Glue job 1 extracts a snapshot into S3 raw, Glue job 2 compares md5 hashes against the curated tables to find inserts, updates and deletes, Glue job 3 merges them into curated Iceberg tables with SCD2 and soft deletes, dbt builds marts on Athena for a dashboard, Lake Formation masks personal data, Airflow on EC2 orchestrates the jobs, and an audit table, CloudWatch and SNS report runs and failures.">
   <defs>
    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
   </defs>
@@ -88,25 +88,26 @@ ol.walk{margin:0;padding-left:22px}ol.walk li{margin:6px 0}
   <text x="290" y="230" text-anchor="middle" font-weight="600">Shop database</text>
   <text x="290" y="248" text-anchor="middle" font-size="11.5" opacity=".75">RDS PostgreSQL</text>
   <rect x="400" y="200" width="140" height="74" rx="10" fill="var(--newbg)" stroke="var(--new)" stroke-width="2"/>
-  <text x="470" y="230" text-anchor="middle" font-weight="600">AWS DMS</text>
-  <text x="470" y="248" text-anchor="middle" font-size="11.5" opacity=".75">full load + CDC</text>
+  <text x="470" y="224" text-anchor="middle" font-weight="600">Glue job 1</text>
+  <text x="470" y="242" text-anchor="middle" font-size="11.5" opacity=".75">extract (JDBC)</text>
+  <text x="470" y="258" text-anchor="middle" font-size="11.5" fill="var(--new)" font-weight="600">+ Data Quality</text>
   <rect x="580" y="200" width="140" height="74" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
-  <text x="650" y="230" text-anchor="middle" font-weight="600">S3 raw/cdc</text>
-  <text x="650" y="248" text-anchor="middle" font-size="11.5" opacity=".75">Parquet, op = I/U/D</text>
-  <rect x="760" y="200" width="160" height="74" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
-  <text x="840" y="224" text-anchor="middle" font-weight="600">Glue job 1</text>
-  <text x="840" y="242" text-anchor="middle" font-size="11.5" opacity=".75">validate · dedupe</text>
-  <text x="840" y="258" text-anchor="middle" font-size="11.5" fill="var(--new)" font-weight="600">+ Glue Data Quality</text>
+  <text x="650" y="230" text-anchor="middle" font-weight="600">S3 raw</text>
+  <text x="650" y="248" text-anchor="middle" font-size="11.5" opacity=".75">snapshot per run</text>
+  <rect x="760" y="200" width="160" height="74" rx="10" fill="var(--newbg)" stroke="var(--new)" stroke-width="2"/>
+  <text x="840" y="224" text-anchor="middle" font-weight="600">Glue job 2: CDC</text>
+  <text x="840" y="242" text-anchor="middle" font-size="11.5" opacity=".75">md5 compare → I/U/D</text>
+  <text x="840" y="258" text-anchor="middle" font-size="11.5" opacity=".75">+ delete guard</text>
   <rect x="960" y="200" width="160" height="74" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
   <text x="1040" y="230" text-anchor="middle" font-weight="600">S3 processed</text>
-  <text x="1040" y="248" text-anchor="middle" font-size="11.5" opacity=".75">Parquet + quarantine</text>
+  <text x="1040" y="248" text-anchor="middle" font-size="11.5" opacity=".75">change sets (op, batch)</text>
 
   <line x1="180" y1="237" x2="216" y2="237" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
-  <text x="198" y="229" text-anchor="middle" font-size="11">SQL</text>
+  <text x="198" y="229" text-anchor="middle" font-size="11">writes</text>
   <line x1="360" y1="237" x2="396" y2="237" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
-  <text x="378" y="229" text-anchor="middle" font-size="11">WAL</text>
+  <text x="378" y="229" text-anchor="middle" font-size="11">reads</text>
   <line x1="540" y1="237" x2="576" y2="237" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
-  <text x="558" y="229" text-anchor="middle" font-size="11">writes</text>
+  <text x="558" y="229" text-anchor="middle" font-size="11">lands</text>
   <line x1="720" y1="237" x2="756" y2="237" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
   <text x="738" y="229" text-anchor="middle" font-size="11">reads</text>
   <line x1="920" y1="237" x2="956" y2="237" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
@@ -117,20 +118,20 @@ ol.walk{margin:0;padding-left:22px}ol.walk li{margin:6px 0}
   <text x="1048" y="360" font-size="11">reads</text>
 
   <!-- middle band: Airflow + audit -->
-  <rect x="220" y="318" width="700" height="60" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
-  <text x="570" y="343" text-anchor="middle" font-weight="600">Airflow on EC2 (Docker)</text>
-  <text x="570" y="362" text-anchor="middle" font-size="11.5" opacity=".75">CDC DAG every hour · nightly Iceberg maintenance · backfill DAG</text>
+  <rect x="220" y="318" width="480" height="60" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <text x="460" y="343" text-anchor="middle" font-weight="600">Airflow on EC2 (Docker)</text>
+  <text x="460" y="362" text-anchor="middle" font-size="11.5" opacity=".75">starts Glue jobs 1 → 2 → 3 · dbt · nightly compaction</text>
   <rect x="40" y="318" width="140" height="60" rx="10" fill="var(--newbg)" stroke="var(--new)" stroke-width="2"/>
   <text x="110" y="343" text-anchor="middle" font-weight="600">Audit table</text>
   <text x="110" y="361" text-anchor="middle" font-size="11.5" opacity=".75">rows in/out · status</text>
   <line x1="220" y1="348" x2="184" y2="348" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
   <text x="200" y="340" text-anchor="middle" font-size="11">logs</text>
-  <line x1="840" y1="318" x2="840" y2="278" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
-  <text x="848" y="302" font-size="11">starts</text>
-  <line x1="920" y1="364" x2="972" y2="436" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
-  <text x="954" y="396" font-size="11">starts</text>
-  <line x1="810" y1="378" x2="810" y2="436" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
-  <text x="818" y="412" font-size="11">compacts</text>
+  <line x1="470" y1="318" x2="470" y2="278" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="478" y="302" font-size="11">starts</text>
+  <line x1="880" y1="440" x2="880" y2="278" stroke="var(--new)" stroke-width="2" marker-end="url(#ar)"/>
+  <text x="888" y="372" font-size="11" fill="var(--new)" font-weight="600">key + stored md5</text>
+  <line x1="680" y1="378" x2="740" y2="436" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="716" y="400" font-size="11">compacts</text>
   <line x1="570" y1="378" x2="570" y2="436" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
   <text x="578" y="412" font-size="11">runs</text>
   <line x1="260" y1="378" x2="146" y2="436" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
@@ -138,9 +139,9 @@ ol.walk{margin:0;padding-left:22px}ol.walk li{margin:6px 0}
 
   <!-- row C: job 2 to dashboard (right to left) -->
   <rect x="960" y="440" width="160" height="74" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
-  <text x="1040" y="464" text-anchor="middle" font-weight="600">Glue job 2</text>
+  <text x="1040" y="464" text-anchor="middle" font-weight="600">Glue job 3: apply</text>
   <text x="1040" y="482" text-anchor="middle" font-size="11.5" opacity=".75">MERGE · SCD1 · SCD2</text>
-  <text x="1040" y="498" text-anchor="middle" font-size="11.5" fill="var(--new)" font-weight="600">+ deletes</text>
+  <text x="1040" y="498" text-anchor="middle" font-size="11.5" fill="var(--new)" font-weight="600">+ soft deletes</text>
   <rect x="720" y="440" width="180" height="74" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
   <text x="810" y="470" text-anchor="middle" font-weight="600">S3 curated</text>
   <text x="810" y="488" text-anchor="middle" font-size="11.5" opacity=".75">Iceberg star schema</text>
@@ -177,7 +178,7 @@ ol.walk{margin:0;padding-left:22px}ol.walk li{margin:6px 0}
   </g>
  </svg>
  </div>
- <figcaption>Data flows left to right on the top row, then right to left on the bottom row. Airflow in the middle starts each step; orange boxes are new in v2.</figcaption>
+ <figcaption>Data flows left to right on the top row, then right to left on the bottom row. Airflow in the middle starts each Glue job in order. The orange arrow is the heart of the CDC: job 2 compares each source row's md5 with the hash stored in the curated tables.</figcaption>
  </figure>
 </section>
 
@@ -186,9 +187,9 @@ ol.walk{margin:0;padding-left:22px}ol.walk li{margin:6px 0}
  <p>Customer Priya moves from Kochi to Chennai, and later cancels an order.</p>
  <ol class="walk">
   <li><b>Shop database</b>: the simulator runs <code>UPDATE customers SET city='Chennai'</code> and <code>DELETE FROM orders WHERE …</code> in PostgreSQL, like a real app would.</li>
-  <li><b>DMS</b> reads PostgreSQL's change log (WAL) and writes each change to <code>raw/cdc/</code> as a row with <code>op = U</code> or <code>op = D</code> and the commit time. Nobody has to export files any more.</li>
-  <li><b>Airflow</b> (every hour) starts <b>Glue job 1</b>: keeps only the latest change per key, validates it, and runs <b>Glue Data Quality</b> rules. A batch that fails the rules goes to quarantine and the run stops.</li>
-  <li><b>Glue job 2</b> MERGEs into Iceberg: Priya's Kochi row is closed and a Chennai row is added (SCD2), and the deleted order is removed from <code>fact_orders</code>.</li>
+  <li><b>Airflow</b> starts <b>Glue job 1</b>: it reads the tables over JDBC, runs <b>Glue Data Quality</b> rules, and lands the snapshot in <code>raw/</code>. A snapshot that fails the rules stops the run.</li>
+  <li><b>Glue job 2 (CDC)</b> computes an md5 per row and compares it with the hash stored in the curated tables. Priya's hash differs, so she is <code>op = U</code>. The cancelled order is missing from the source, so it is <code>op = D</code>. Before writing, the <b>delete guard</b> checks the snapshot is complete. The change set goes to <code>processed/changes/</code>.</li>
+  <li><b>Glue job 3</b> MERGEs the change set into Iceberg: Priya's Kochi row is closed and a Chennai row is added (SCD2), and the order is marked <code>is_deleted = true</code> (soft delete).</li>
   <li><b>dbt</b> rebuilds the marts (daily sales, customer lifetime value) and runs its tests. The <b>dashboard</b> shows the new numbers.</li>
   <li>Airflow writes the run's row counts and status to the <b>audit table</b>. If anything failed or took too long, <b>SNS</b> sends an email or Slack message.</li>
   <li>An analyst queries <code>dim_customers</code> in Athena: <b>Lake Formation</b> shows the city but hides Priya's email and phone.</li>
@@ -201,8 +202,8 @@ ol.walk{margin:0;padding-left:22px}ol.walk li{margin:6px 0}
   <tr><th>Area</th><th>v1 (beginner, built)</th><th>v2 (advanced, target)</th></tr>
   <tr><td>Infrastructure</td><td>Clicked in the console</td><td><b class="n">Terraform</b>, dev and prod from the same code</td></tr>
   <tr><td>Source</td><td>Lambda writes JSON/CSV files once a day</td><td><b class="n">RDS PostgreSQL</b>: the simulator writes rows, like a real shop app</td></tr>
-  <tr><td>Ingestion</td><td>Files + manifest; S3 sensor waits</td><td><b class="n">DMS change data capture</b>: every insert, update and delete, continuously</td></tr>
-  <tr><td>Processing</td><td>Glue job 1 and 2, one day at a time</td><td>Same jobs, refactored into tested functions, hourly micro-batches, <b class="n">handles deletes</b></td></tr>
+  <tr><td>Ingestion</td><td>Files + manifest; S3 sensor waits</td><td>Glue reads the database over JDBC; <b class="n">md5 hash compare</b> finds every insert, update and delete</td></tr>
+  <tr><td>Processing</td><td>Glue job 1 and 2, one day at a time</td><td>3 jobs (extract, compare, apply), refactored into tested functions, <b class="n">soft deletes with a delete guard</b></td></tr>
   <tr><td>Data volume</td><td>~400 orders a day</td><td><b class="n">Millions of rows</b>, partitioning and Spark tuning, measured</td></tr>
   <tr><td>Data quality</td><td>7 hand-written SQL checks after loading</td><td><b class="n">Glue Data Quality</b> rules before loading + quarantine; the 7 checks stay as a final gate</td></tr>
   <tr><td>Storage upkeep</td><td>None: small files and snapshots pile up</td><td><b class="n">Nightly compaction + snapshot expiry</b></td></tr>
@@ -217,14 +218,14 @@ ol.walk{margin:0;padding-left:22px}ol.walk li{margin:6px 0}
 <section>
  <h2>Why these choices (and what we did not pick)</h2>
  <div class="grid">
-  <div class="card"><h3>DMS, not Kafka/Debezium</h3><p>Same CDC idea, but no always-on Kafka brokers to pay for and run. Kafka (MSK) is the bigger-company version and can be explained as the alternative.</p></div>
+  <div class="card"><h3>md5 compare, not DMS or Debezium</h3><p>No extra service to pay for, and you learn how CDC really works. The cost: a full read of each table per run, and a row that changes twice between runs shows only its final state. Log-based CDC (DMS, Debezium) is the alternative to explain in interviews.</p></div>
   <div class="card"><h3>Glue, not EMR</h3><p>Serverless: pay only while a job runs. EMR gives more control at large scale but needs a cluster to manage.</p></div>
   <div class="card"><h3>Athena + dbt, not Redshift</h3><p>Pay per query on the same Iceberg tables. Redshift Serverless has a minimum charge whenever it runs.</p></div>
   <div class="card"><h3>Airflow on EC2, not MWAA</h3><p>Same Airflow, a fraction of the cost: MWAA costs money every hour even when idle. Stop the EC2 when not studying.</p></div>
   <div class="card"><h3>Terraform, not CloudFormation</h3><p>Most common in job posts, works on every cloud, and readable for students.</p></div>
   <div class="card"><h3>Keep v1 as it is</h3><p>v2 is built as a new dev environment on its own branch. v1 stays the beginner course.</p></div>
  </div>
- <div class="note"><b>Cost to watch:</b> RDS, DMS and EC2 cost money while running, unlike Glue and Athena. We will stop them after each session and give every resource a cost tag. Exact prices will be checked for Sydney when we build each part.</div>
+ <div class="note"><b>Cost to watch:</b> RDS and EC2 cost money while running, unlike Glue and Athena. We will stop them after each session and give every resource a cost tag. Exact prices will be checked for Sydney when we build each part.</div>
 </section>
 
 <section>
@@ -235,7 +236,7 @@ ol.walk{margin:0;padding-left:22px}ol.walk li{margin:6px 0}
   <tr><td>M4–M5</td><td>Tests in GitHub Actions; plan → apply</td></tr>
   <tr><td>M6–M8</td><td>Glue Data Quality, quarantine, audit table, CloudWatch, SNS</td></tr>
   <tr><td>M9–M10</td><td>Millions of rows, tuning, nightly Iceberg maintenance</td></tr>
-  <tr><td>M11–M12</td><td>RDS PostgreSQL, DMS, CDC with deletes (replaces the file drop)</td></tr>
+  <tr><td>M11–M12</td><td>RDS PostgreSQL source, md5 CDC jobs with soft deletes and the delete guard (replaces the file drop)</td></tr>
   <tr><td>M13+</td><td>Lake Formation, dbt marts, dashboard</td></tr>
  </table></div>
  <p style="margin-top:12px">After every milestone the pipeline works end to end, so you can stop at any point and still have a better project.</p>
