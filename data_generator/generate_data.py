@@ -35,6 +35,9 @@ Local usage:
 
     # upload straight to S3 (needs boto3 and AWS credentials)
     python3 generate_data.py --start-date 2026-12-10 --end-date 2026-12-11 --bucket YOUR_BUCKET_NAME
+
+    # 10,000 orders a day instead of ~400
+    python3 generate_data.py --start-date 2026-12-10 --output-dir ./sample_data --orders-per-day 10000
 """
 
 import argparse
@@ -50,6 +53,7 @@ from typing import Dict, List, Optional
 # Configuration
 # --------------------------------------------------------------------------
 EPOCH = date(2026, 11, 1)      # the shop "opens" on this date
+# Volume settings. configure() below can scale them up (e.g. 10,000 orders a day).
 BASE_CUSTOMERS = 150           # customers on opening day
 NEW_CUSTOMERS_PER_DAY = 3      # sign-ups per day after that
 CUSTOMER_MOVE_RATE = 0.03      # daily chance a customer changes city
@@ -115,6 +119,38 @@ PRODUCTS = [
 STATUSES = ["COMPLETED"] * 6 + ["SHIPPED"] * 2 + ["PENDING"] * 2 + ["CANCELLED"]
 PAYMENT_METHODS = ["CARD", "UPI", "UPI", "NET_BANKING", "WALLET", "COD"]
 ORDERS_PER_DAY = (300, 450)
+LATE_ORDERS_PER_DAY = (5, 12)  # orders placed yesterday that arrive in today's file
+BAD_ORDER_SETS = 1             # each set = 4 invalid orders (one per rule)
+MESSY_EMAILS = 3               # customer emails sent in upper case with spaces
+
+
+def configure(orders_per_day: Optional[int] = None) -> None:
+    """Set the data volume. None or 0 keeps the small default (300-450 orders a day).
+
+    A number scales everything with it, e.g. 10000 gives about 9,500-10,500
+    orders a day, 5,000 opening customers plus 100 sign-ups a day, and
+    proportionally more late orders, invalid rows and messy emails.
+    The same date and the same volume always produce the same data.
+    """
+    global BASE_CUSTOMERS, NEW_CUSTOMERS_PER_DAY, ORDERS_PER_DAY
+    global LATE_ORDERS_PER_DAY, BAD_ORDER_SETS, MESSY_EMAILS
+    if not orders_per_day:
+        BASE_CUSTOMERS, NEW_CUSTOMERS_PER_DAY = 150, 3
+        ORDERS_PER_DAY, LATE_ORDERS_PER_DAY = (300, 450), (5, 12)
+        BAD_ORDER_SETS, MESSY_EMAILS = 1, 3
+        return
+    n = int(orders_per_day)
+    if not 100 <= n <= 90_000:
+        raise ValueError("orders_per_day must be between 100 and 90000")
+    BASE_CUSTOMERS = max(150, n // 2)
+    NEW_CUSTOMERS_PER_DAY = max(3, n // 100)
+    ORDERS_PER_DAY = (int(n * 0.95), int(n * 1.05))
+    LATE_ORDERS_PER_DAY = (max(5, n // 200), max(12, n // 80))
+    BAD_ORDER_SETS = max(1, n // 2500)
+    MESSY_EMAILS = max(3, n // 500)
+
+
+configure(int(os.environ["ORDERS_PER_DAY"]) if os.environ.get("ORDERS_PER_DAY") else None)
 
 
 def rng(*parts) -> random.Random:
@@ -186,7 +222,7 @@ def generate_customers(d: date) -> List[Dict]:
     rows = [customer_record(n, d) for n in range(1, customer_count(d) + 1)]
     # messy source: a few emails in upper case with spaces, one duplicate row
     r = rng("customers-mess", d)
-    for row in r.sample(rows, 3):
+    for row in r.sample(rows, MESSY_EMAILS):
         row["email"] = "  " + row["email"].upper() + " "
     rows.append(dict(r.choice(rows)))
     return rows
@@ -256,8 +292,9 @@ def generate_orders(d: date) -> List[Dict]:
 
     # 1. Late-arriving orders: placed yesterday, only arriving in today's file
     late_r = rng("late", d)
-    for i in range(1, late_r.randint(5, 12) + 1):
-        late = dict(late_r.choice(base_orders(yesterday)))
+    yesterday_orders = base_orders(yesterday)  # built once, reused below
+    for i in range(1, late_r.randint(*LATE_ORDERS_PER_DAY) + 1):
+        late = dict(late_r.choice(yesterday_orders))
         late["order_id"] = f"ORD-{yesterday:%Y%m%d}-9{i:04d}"
         orders.append(late)
 
@@ -273,11 +310,12 @@ def generate_orders(d: date) -> List[Dict]:
     orders.extend(dict(o) for o in r.sample(orders, max(1, len(orders) // 50)))
 
     # 4. Invalid records that must be rejected
-    bad = r.sample(base_orders(d), 4)
-    bad[0]["customer_id"] = None
-    bad[1]["quantity"] = -2
-    bad[2]["order_status"] = "UNKNOWN"
-    bad[3]["order_id"] = None
+    bad = r.sample(base_orders(d), 4 * BAD_ORDER_SETS)
+    for k in range(0, len(bad), 4):
+        bad[k]["customer_id"] = None
+        bad[k + 1]["quantity"] = -2
+        bad[k + 2]["order_status"] = "UNKNOWN"
+        bad[k + 3]["order_id"] = None
     for b in bad:
         if b["order_id"]:
             b["order_id"] = b["order_id"].replace("ORD-", "ORD-BAD-")
@@ -367,7 +405,11 @@ def main() -> None:
     parser.add_argument("--bucket", help="S3 bucket to upload to")
     parser.add_argument("--output-dir", help="local folder to write to")
     parser.add_argument("--region", default=os.environ.get("AWS_REGION", "ap-southeast-2"))
+    parser.add_argument("--orders-per-day", type=int,
+                        help="data volume, e.g. 10000 (default: the small 300-450)")
     args = parser.parse_args()
+    if args.orders_per_day is not None:
+        configure(args.orders_per_day)
 
     if not args.bucket and not args.output_dir:
         parser.error("give --bucket, --output-dir, or both")

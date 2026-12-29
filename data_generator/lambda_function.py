@@ -13,6 +13,11 @@ Event formats (the Test event JSON):
     {}                                                  -> yesterday (UTC), matches Airflow's latest run
     {"date": "2026-12-10"}                              -> one day
     {"start_date": "2026-12-10", "end_date": "2026-12-11"}  -> a range (backfill), in date order
+    add "orders_per_day": 10000 to any of them              -> 10,000 orders a day instead of ~400
+
+Volume: the event's "orders_per_day" wins, else the ORDERS_PER_DAY environment
+variable, else the small default. Use one volume for all days of a project:
+switching changes the customer list, which the SCD2 history would see as changes.
 
 Code is deployed by GitHub Actions (.github/workflows/deploy.yml), never edited in the console.
 """
@@ -20,7 +25,7 @@ Code is deployed by GitHub Actions (.github/workflows/deploy.yml), never edited 
 import os
 from datetime import datetime, timedelta, timezone
 
-from generate_data import generate_for_date, parse_date
+from generate_data import configure, generate_for_date, parse_date
 
 MAX_DAYS_PER_CALL = 31
 
@@ -48,9 +53,12 @@ def dates_from_event(event: dict):
 def lambda_handler(event, context):
     bucket = os.environ["ECOM_BUCKET"]
     region = os.environ.get("AWS_REGION", "ap-southeast-2")
+    # set on every call: a warm Lambda keeps module settings from the last call
+    volume = (event or {}).get("orders_per_day") or os.environ.get("ORDERS_PER_DAY")
+    configure(int(volume) if volume else None)
     done = []
     for d in dates_from_event(event or {}):
         files = generate_for_date(d, bucket=bucket, region=region)
         print(f"{d}: delivered {len(files)} files to s3://{bucket}/")
         done.append(d.isoformat())
-    return {"bucket": bucket, "dates": done}
+    return {"bucket": bucket, "dates": done, "orders_per_day": int(volume) if volume else "default"}
