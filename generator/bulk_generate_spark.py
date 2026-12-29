@@ -47,6 +47,7 @@ or /Volumes/<catalog>/<schema>/<volume>.
 import argparse
 import json
 import math
+import os
 import random
 from datetime import date, datetime, timedelta
 from functools import lru_cache
@@ -591,9 +592,24 @@ def control_totals(name: str, df: DataFrame) -> dict:
     return {}
 
 
+ON_DATABRICKS = "DATABRICKS_RUNTIME_VERSION" in os.environ
+
+
+def keep(df: DataFrame) -> DataFrame:
+    """Cache locally to avoid computing twice; serverless Databricks (Spark Connect) has no cache."""
+    if ON_DATABRICKS:
+        return df
+    return df.persist()
+
+
+def release(df: DataFrame) -> None:
+    if not ON_DATABRICKS:
+        df.unpersist()
+
+
 def write_day(spark: SparkSession, d: date, vol: Volume, root: str, put_text) -> dict:
     part = f"ingest_date={d.isoformat()}"
-    returns = returns_df(spark, d, vol).persist()
+    returns = keep(returns_df(spark, d, vol))
     datasets = [
         ("orders", orders_df(spark, d, vol), "json"),
         ("payments", payments_df(spark, d, vol, returns), "json"),
@@ -608,7 +624,7 @@ def write_day(spark: SparkSession, d: date, vol: Volume, root: str, put_text) ->
     ]
     entries = []
     for name, df, fmt in datasets:
-        df = df.persist()
+        df = keep(df)
         rows = df.count()
         files = max(1, math.ceil(rows / ROWS_PER_FILE))
         writer = df.repartition(files).write.mode("overwrite").option("compression", "gzip")
@@ -620,10 +636,10 @@ def write_day(spark: SparkSession, d: date, vol: Volume, root: str, put_text) ->
                   .option("ignoreTrailingWhiteSpace", "false").csv(path)   # keep the messy spaces
         entry = {"dataset": name, "prefix": f"landing/{name}/{part}/", "format": f"{fmt}.gz",
                  "files": files, "rows": rows, **control_totals(name, df)}
-        df.unpersist()
+        release(df)
         entries.append(entry)
         print(f"{d} {name:<12} {rows:>12,} rows  {files} file(s)")
-    returns.unpersist()
+    release(returns)
     manifest = {"ingest_date": d.isoformat(), "generator": "bulk_generate_spark v2",
                 "orders_per_day": vol.n, "created_at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "datasets": entries}
@@ -633,12 +649,9 @@ def write_day(spark: SparkSession, d: date, vol: Volume, root: str, put_text) ->
 
 def text_writer(spark: SparkSession, root: str):
     """How to write the manifest: local folder, a Databricks path, or S3 from outside Databricks."""
-    try:
-        from pyspark.dbutils import DBUtils  # only on Databricks
-        dbutils = DBUtils(spark)
+    if ON_DATABRICKS:
+        from databricks.sdk.runtime import dbutils  # available in Databricks jobs, also serverless
         return lambda key, body: dbutils.fs.put(f"{root}/{key}", body, overwrite=True)
-    except ImportError:
-        pass
     if root.startswith("s3://"):
         import boto3
         bucket, _, prefix = root[5:].partition("/")
@@ -667,17 +680,18 @@ def main(argv=None) -> None:
     p.add_argument("--output-root", required=True,
                    help="local folder, s3://bucket[/prefix] or /Volumes/catalog/schema/volume")
     a = p.parse_args(argv)
-    import os
     root = a.output_root if "://" in a.output_root or a.output_root.startswith("/Volumes") \
         else os.path.abspath(a.output_root)
 
-    # Local runs only: give the JVM more memory (ignored on Databricks, where Spark is already running)
-    spark = (SparkSession.builder.appName("ecom_generate_source_data")
-             .config("spark.driver.memory", os.environ.get("GEN_DRIVER_MEMORY", "6g"))
-             .config("spark.sql.shuffle.partitions", os.environ.get("GEN_SHUFFLE_PARTITIONS", "64"))
-             .getOrCreate())
+    if ON_DATABRICKS:
+        spark = SparkSession.builder.getOrCreate()
+    else:   # local runs: more memory for the JVM, no _SUCCESS marker files
+        spark = (SparkSession.builder.appName("ecom_generate_source_data")
+                 .config("spark.driver.memory", os.environ.get("GEN_DRIVER_MEMORY", "6g"))
+                 .config("spark.sql.shuffle.partitions", os.environ.get("GEN_SHUFFLE_PARTITIONS", "64"))
+                 .config("spark.hadoop.mapreduce.fileoutputcommitter.marksuccessfuljobs", "false")
+                 .getOrCreate())
     spark.conf.set("spark.sql.session.timeZone", "UTC")
-    spark.sparkContext._jsc.hadoopConfiguration().set("mapreduce.fileoutputcommitter.marksuccessfuljobs", "false")
     put_text = text_writer(spark, root)
     vol = Volume(a.orders_per_day)
     d, end = a.start_date, a.end_date or a.start_date

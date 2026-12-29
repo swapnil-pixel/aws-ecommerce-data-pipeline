@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars and fill in (terraform.tfvars is not committed)
+env                = "dev"
+region             = "ap-southeast-2"
+bucket_suffix      = "4821"          # any number that makes the bucket name unique
+databricks_profile = "DEFAULT"
+alert_email        = ""              # optional: your email for alerts
+airflow_role_name  = ""              # optional: e.g. ecom-airflow-ec2-role (the v1 Airflow EC2)

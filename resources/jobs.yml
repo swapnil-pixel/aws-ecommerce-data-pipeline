@@ -1,0 +1,96 @@
+resources:
+  jobs:
+    # ------------------------------------------------------------------ the shop's daily delivery
+    ecom_generate_source_data:
+      name: ecom_generate_source_data_${bundle.target}
+      description: Writes the 10 raw datasets + manifest for each date into landing_root
+      parameters:
+        - name: start_date
+          default: "2026-12-10"
+        - name: end_date
+          default: "2026-12-12"
+        - name: orders_per_day
+          default: ${var.orders_per_day}
+      environments:
+        - environment_key: default
+          spec:
+            client: "2"
+      tasks:
+        - task_key: generate
+          environment_key: default
+          spark_python_task:
+            python_file: ../generator/bulk_generate_spark.py
+            parameters:
+              - --start-date
+              - "{{job.parameters.start_date}}"
+              - --end-date
+              - "{{job.parameters.end_date}}"
+              - --orders-per-day
+              - "{{job.parameters.orders_per_day}}"
+              - --output-root
+              - ${var.landing_root}
+
+    # ------------------------------------------------------------------ one delivery day, bronze to gold
+    ecom_daily_pipeline:
+      name: ecom_daily_pipeline_${bundle.target}
+      description: Processes one ingest_date - ingest, silver, CDC/SCD, gold facts, marts, DQ and reconciliation
+      max_concurrent_runs: 1          # days never overlap: SCD2 history needs order
+      parameters:
+        - name: ingest_date
+          default: "2026-12-10"
+        - name: allow_mass_delete
+          default: "false"
+      environments:
+        - environment_key: default
+          spec:
+            client: "2"
+      tasks:
+        - task_key: ingest_bronze
+          environment_key: default
+          max_retries: 1
+          min_retry_interval_millis: 120000
+          spark_python_task:
+            python_file: ../src/ecom/ingest.py
+            parameters: &args
+              - --catalog
+              - ${var.catalog}
+              - --landing-root
+              - ${var.landing_root}
+              - --ingest-date
+              - "{{job.parameters.ingest_date}}"
+              - --run-id
+              - "{{job.run_id}}"
+              - --allow-mass-delete
+              - "{{job.parameters.allow_mass_delete}}"
+        - task_key: build_silver
+          environment_key: default
+          depends_on: [{task_key: ingest_bronze}]
+          max_retries: 1
+          min_retry_interval_millis: 120000
+          spark_python_task:
+            python_file: ../src/ecom/silver.py
+            parameters: *args
+        - task_key: cdc_dimensions
+          environment_key: default
+          depends_on: [{task_key: build_silver}]
+          spark_python_task:
+            python_file: ../src/ecom/cdc.py
+            parameters: *args
+        - task_key: build_gold_facts
+          environment_key: default
+          depends_on: [{task_key: cdc_dimensions}]
+          spark_python_task:
+            python_file: ../src/ecom/gold.py
+            parameters: *args
+        - task_key: build_marts
+          environment_key: default
+          depends_on: [{task_key: build_gold_facts}]
+          spark_python_task:
+            python_file: ../src/ecom/marts.py
+            parameters: *args
+        - task_key: dq_and_reconcile
+          environment_key: default
+          depends_on: [{task_key: build_marts}]
+          spark_python_task:
+            python_file: ../src/ecom/dq.py
+            parameters: *args

@@ -1,0 +1,45 @@
+# Databricks Asset Bundle: the v2 jobs and their code, deployed with
+#   databricks bundle deploy -t dev --var landing_root=s3://ecom-landing-dev-<suffix>
+bundle:
+  name: ecom_platform_v2
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog created by Terraform
+    default: ecom_dev
+  landing_root:
+    description: Where raw files land (Terraform output landing_root), e.g. s3://ecom-landing-dev-4821
+  orders_per_day:
+    description: Generator volume
+    default: "100000"
+
+# Only the v2 code goes to the workspace (the repo also holds v1 and docs)
+sync:
+  exclude:
+    - "airflow/**"
+    - "data_generator/**"
+    - "glue_jobs/**"
+    - "docs/**"
+    - "infra/**"
+    - "iam/**"
+    - "sql/**"
+    - "tests/**"
+    - "tools/**"
+    - ".github/**"
+
+targets:
+  dev:
+    mode: development
+    default: true
+    presets:
+      name_prefix: ""          # keep plain job names so Airflow can find them
+    variables:
+      catalog: ecom_dev
+  prod:
+    mode: production
+    variables:
+      catalog: ecom_prod
+      orders_per_day: "1000000"
