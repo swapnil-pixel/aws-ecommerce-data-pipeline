@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Advanced architecture (v2): CDC lakehouse on AWS + Databricks</title>
-<meta name="claude:search" content="Modular target architecture for the advanced (v2) e-commerce data pipeline on AWS and Databricks Free Edition, drawn with real tool icons: Lambda and a Spark bulk generator land files in S3; Databricks serverless jobs ingest them with Auto Loader into Unity Catalog managed Delta tables (bronze, silver, gold), run md5 CDC with inserts, updates and deletes, MERGE, SCD1 and SCD2; Airflow in Docker on EC2 triggers the Databricks job; serving with a Databricks SQL warehouse, dbt and AI/BI dashboards; Unity Catalog governance; Terraform and Databricks Asset Bundles for CI/CD. Explains Delta vs Iceberg storage choice and Free Edition limits.">
+<meta name="claude:search" content="Modular v2 architecture for a big-data e-commerce pipeline on AWS and Databricks Free Edition, drawn with real tool icons: a PySpark bulk generator writes ten raw datasets (nested orders, payments, shipments, returns, clickstream, coupons, FX rates, inventory, customers, products) to S3; Databricks serverless jobs ingest them with Auto Loader into Unity Catalog Delta bronze, silver and gold tables using multi-table, point-in-time and range joins, window functions, sessionization, md5 CDC, MERGE, SCD1 and SCD2; Airflow on EC2 triggers the jobs; gold marts in Spark SQL feed an AI/BI dashboard. No Lambda, no dbt.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -16,6 +16,7 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 Inter,system-ui,sans-serif;font-variant-ligatures:none;overflow-x:clip}
 main{max-width:1200px;margin:0 auto;padding:28px 20px 90px}
+h3{font-size:16.5px;margin:18px 0 8px}
 h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;line-height:1.2;margin:0;text-wrap:balance}
 h1{font-size:clamp(26px,4vw,34px)}h2{font-size:22px;margin-bottom:10px}
 p{margin:0 0 12px}
@@ -40,92 +41,106 @@ ol.walk{margin:0;padding-left:22px}ol.walk li{margin:7px 0}
 </head>
 <body>
 <main>
-<h1>Advanced architecture (v2): AWS + Databricks</h1>
-<p class="lead">Same eight modules as before, with <b>Databricks serverless</b> doing the Spark work instead of AWS Glue. Files still land in <b>your S3</b>; Databricks turns them into <b>Unity Catalog Delta tables</b>; <b>Airflow</b> on EC2 decides when it runs. Built on Databricks <b>Free Edition</b>.</p>
+<h1>Advanced architecture (v2): big data on AWS + Databricks</h1>
+<p class="lead">One <b>PySpark bulk generator</b> produces millions of rows a day across <b>ten raw datasets</b>, landing in <b>your S3</b>. A <b>Databricks serverless</b> job turns them into <b>Unity Catalog Delta</b> tables through real joins, window functions, sessionization and CDC. <b>Airflow</b> on EC2 starts everything. All marts are built in Spark SQL inside the job: no Lambda, no dbt.</p>
 
 <section>
  <figure>
   <div class="svgwrap">__SVG__</div>
-  <figcaption>Files move M1 → M2 (S3 landing) → M3 (Databricks) → M2 (Unity Catalog Delta tables), and M5 serves the gold layer. Airflow (M4) triggers the Databricks job over its REST API.</figcaption>
+  <figcaption>The generator (M1) writes raw files to S3 (M2); the Databricks job (M3) ingests them with Auto Loader and writes Delta tables back to Unity Catalog (M2); the AI/BI dashboard (M5) reads gold. Airflow (M4) starts both Databricks jobs.</figcaption>
  </figure>
 </section>
 
 <section>
- <h2>Where the data lives: the decision</h2>
- <p>Two places, on purpose:</p>
+ <h2>The raw data: ten datasets</h2>
+ <p>Volumes for the default of <b>1 million orders a day</b> (configurable). Every dataset keeps deliberate problems so the pipeline has real work to do.</p>
  <div class="tw"><table>
-  <tr><th>Layer</th><th>Where</th><th>Format</th><th>Why</th></tr>
-  <tr><td>Landing (raw files)</td><td><b>Your S3 bucket</b></td><td>JSON / CSV (gzip) as delivered</td><td>The source system's drop zone. Never changed, so any day can be replayed.</td></tr>
-  <tr><td>Bronze</td><td>Unity Catalog, schema <code>ecom.bronze</code></td><td>Managed <b>Delta</b> table</td><td>Raw rows ingested once by Auto Loader, plus file name and load time.</td></tr>
-  <tr><td>Silver</td><td><code>ecom.silver</code></td><td>Managed Delta</td><td>Validated, typed, deduplicated; rejected rows in a quarantine table.</td></tr>
-  <tr><td>Gold</td><td><code>ecom.gold</code></td><td>Managed Delta</td><td>Star schema: <code>fact_orders</code>, <code>dim_customers</code> (SCD2), <code>dim_products</code> (SCD1), <code>agg_daily_sales</code>.</td></tr>
+  <tr><th>Dataset</th><th>Arrives as</th><th>Rows / day</th><th>What makes it interesting</th></tr>
+  <tr><td>orders</td><td>Nested JSON: header + <b>items array</b></td><td>~1M orders, ~2.5M items</td><td>Explode arrays; currency, coupon, channel, device; late orders; status updates; duplicates; invalid rows</td></tr>
+  <tr><td>payments</td><td>JSON events</td><td>~1.3M</td><td>Several attempts per order (failed → captured), refunds; latest-state with window functions</td></tr>
+  <tr><td>shipments</td><td>CSV events</td><td>~1M</td><td>packed → shipped → delivered timestamps per warehouse and carrier; delivery SLA</td></tr>
+  <tr><td>returns</td><td>JSON</td><td>~60k</td><td>Partial returns of order items; net revenue</td></tr>
+  <tr><td>clickstream</td><td>JSON lines, gzip</td><td>~10M events</td><td>The biggest table: page views, add-to-cart, checkout; sessionization and funnels</td></tr>
+  <tr><td>customers</td><td>Full CSV snapshot</td><td>~150k</td><td>City changes (SCD2), loyalty tier, accounts closed (deletes), messy emails</td></tr>
+  <tr><td>products</td><td>Full CSV snapshot</td><td>~2,000</td><td>Category → sub-category, cost price, price changes (SCD1), discontinued items (deletes)</td></tr>
+  <tr><td>coupons</td><td>CSV reference</td><td>~50</td><td>Valid from / to dates: range join</td></tr>
+  <tr><td>fx_rates</td><td>CSV daily</td><td>~5 currencies</td><td>USD/EUR/GBP/AED → INR as of the order date</td></tr>
+  <tr><td>inventory</td><td>CSV snapshot per warehouse</td><td>~10k</td><td>Stock per product and warehouse; stock-outs</td></tr>
  </table></div>
- <h3 style="margin-top:18px">Delta in Unity Catalog vs Iceberg in your S3</h3>
- <div class="tw"><table>
-  <tr><th></th><th>Unity Catalog managed Delta (chosen)</th><th>Iceberg tables in your own S3</th></tr>
-  <tr><td>Native to Databricks</td><td>Yes: MERGE, time travel, OPTIMIZE, liquid clustering all built in</td><td>Supported, but Delta is the default and best-tested path</td></tr>
-  <tr><td>Works on Free Edition</td><td>Yes, out of the box</td><td>Needs an external location to your S3, which Free Edition may not allow (to be tested)</td></tr>
-  <tr><td>Governance</td><td>Grants, column masks, lineage in one place</td><td>Split between Unity Catalog and AWS</td></tr>
-  <tr><td>Maintenance</td><td>Databricks can optimise managed tables for you</td><td>Our own compaction and snapshot-expiry jobs</td></tr>
-  <tr><td>Who else can read it</td><td>Databricks (and Iceberg readers via UniForm, an advanced extra)</td><td>Athena, Spark, Trino, Snowflake directly</td></tr>
- </table></div>
- <div class="note"><b>Important:</b> on Free Edition, managed tables are stored in <b>Databricks' storage</b>, not in your AWS account. Your S3 holds the landing files; the tables live in Databricks. That is fine for this track, but Athena can no longer query them. Our v1 (Glue + Iceberg) remains the "all in your own S3" example.</div>
+ <div class="note">Two extra traps on purpose: a <b>schema change</b> mid-month (a new <code>gift_wrap</code> field appears in orders) and <b>skew</b> (one "mega seller" product gets a big share of items), so we practise schema evolution and skew handling.</div>
 </section>
 
 <section>
- <h2>What changes from the Glue design</h2>
+ <h2>The transformations</h2>
  <div class="tw"><table>
-  <tr><th>Module</th><th>Before (Glue)</th><th>Now (Databricks)</th></tr>
-  <tr><td>M0 Platform</td><td>Terraform for everything</td><td>Terraform for AWS (S3, Lambda, EC2, IAM, SNS) + <b>Databricks Asset Bundles</b> for jobs and code</td></tr>
-  <tr><td>M2 Storage</td><td>S3 + Iceberg + Glue Data Catalog</td><td>S3 landing + <b>Unity Catalog managed Delta</b> (bronze, silver, gold)</td></tr>
-  <tr><td>M3 Processing</td><td>3 Glue jobs</td><td>One <b>Databricks job</b> with tasks: ingest (Auto Loader) → silver → CDC → gold → DQ. Same PySpark logic, no <code>awsglue</code></td></tr>
-  <tr><td>M4 Orchestration</td><td>GlueJobOperator</td><td><b>DatabricksRunNowOperator</b> (Airflow Databricks provider + a token in an Airflow connection)</td></tr>
-  <tr><td>M5 Serving</td><td>Athena + Streamlit</td><td><b>SQL warehouse</b> (2X-Small) + dbt-databricks + built-in <b>AI/BI dashboard</b></td></tr>
-  <tr><td>M6 Quality</td><td>Glue Data Quality</td><td>DQ checks in the job + quarantine table + dbt tests; job failure emails; Airflow alerts via SNS</td></tr>
-  <tr><td>M7 Governance</td><td>Lake Formation</td><td><b>Unity Catalog</b> grants and column masks; IAM only for the AWS side</td></tr>
-  <tr><td>Unchanged</td><td colspan="2">Lambda and Spark generators, S3 landing + manifest, Airflow on EC2, md5 CDC logic, SCD1/SCD2, soft deletes, audit table, Git + GitHub Actions</td></tr>
+  <tr><th>Technique</th><th>Where we use it</th></tr>
+  <tr><td>Explode nested JSON</td><td>orders.items[] → one row per order line</td></tr>
+  <tr><td>Multi-table joins</td><td>order lines ⋈ products ⋈ customers ⋈ payments ⋈ shipments ⋈ returns</td></tr>
+  <tr><td>Point-in-time (as-of) joins</td><td>customer's city at order time (SCD2); FX rate of the order date; product price of the order date</td></tr>
+  <tr><td>Range join</td><td>order time BETWEEN coupon valid_from AND valid_to</td></tr>
+  <tr><td>Broadcast join</td><td>small lookups (coupons, FX, warehouses) joined to millions of rows</td></tr>
+  <tr><td>Window functions</td><td>dedupe (ROW_NUMBER), latest payment status, LAG/LEAD between status changes, running totals, days between orders</td></tr>
+  <tr><td>Sessionization</td><td>clickstream: new session after 30 minutes of inactivity (LAG + running sum)</td></tr>
+  <tr><td>Funnel and attribution</td><td>view → cart → checkout → purchase per day and category; session that led to each order</td></tr>
+  <tr><td>Customer analytics</td><td>RFM segments (NTILE), lifetime value, first-purchase cohorts and retention</td></tr>
+  <tr><td>md5 CDC + MERGE</td><td>customers and products snapshots → I / U / D → SCD2 / SCD1 with soft deletes</td></tr>
+  <tr><td>Late-arriving dimensions</td><td>an order for a customer not yet in the snapshot gets an "unknown" placeholder, fixed on a later run</td></tr>
+  <tr><td>Skew handling</td><td>the mega-seller product: AQE skew join, or salting, compared with timings</td></tr>
+  <tr><td>Schema evolution</td><td>Auto Loader adds the new <code>gift_wrap</code> column without breaking the run</td></tr>
  </table></div>
 </section>
 
 <section>
- <h2>One day of data, end to end</h2>
- <ol class="walk">
-  <li><b>M1</b> The Lambda writes the day's files to your S3 <code>raw/</code>, manifest last.</li>
-  <li><b>M4</b> Airflow's S3 sensor sees the manifest and triggers the Databricks job with the ingest date as a parameter.</li>
-  <li><b>M3 ingest</b>: Auto Loader picks up only the new files into <b>bronze</b> Delta tables (it remembers what it already loaded).</li>
-  <li><b>M3 silver</b>: validate, dedupe, quarantine bad rows.</li>
-  <li><b>M3 CDC</b>: md5 of each customer and product row vs the hash stored in gold → I / U / D, with the delete guard. Orders are upserted by <code>updated_at</code>.</li>
-  <li><b>M3 gold</b>: MERGE (SCD1 products, SCD2 customers, soft deletes), rebuild the daily aggregate.</li>
-  <li><b>M6</b> DQ checks write results to the audit table; a failure fails the job, and Airflow sends the alert.</li>
-  <li><b>M5</b> Airflow runs dbt; the AI/BI dashboard reads gold through the SQL warehouse.</li>
- </ol>
+ <h2>The gold layer (built in Spark SQL)</h2>
+ <div class="tw"><table>
+  <tr><th>Table</th><th>Grain</th><th>Answers</th></tr>
+  <tr><td>fact_order_items</td><td>one order line</td><td>revenue in INR, discount, coupon, margin (price − cost)</td></tr>
+  <tr><td>fact_payments / fact_shipments / fact_returns</td><td>one event</td><td>payment success rate, delivery time, return rate</td></tr>
+  <tr><td>fact_sessions</td><td>one web session</td><td>pages, duration, converted or not</td></tr>
+  <tr><td>dim_customers (SCD2), dim_products (SCD1), dim_date, dim_warehouse, dim_coupon</td><td>one member</td><td>who, what, when, where</td></tr>
+  <tr><td>mart_daily_sales</td><td>day × category × channel</td><td>net revenue after returns, orders, units</td></tr>
+  <tr><td>mart_customer_360</td><td>customer</td><td>RFM segment, lifetime value, cohort, last order</td></tr>
+  <tr><td>mart_funnel</td><td>day × category</td><td>conversion at each funnel step</td></tr>
+  <tr><td>mart_delivery_sla</td><td>day × warehouse × carrier</td><td>% delivered on time</td></tr>
+  <tr><td>mart_inventory_health</td><td>day × product × warehouse</td><td>stock-outs, days of cover</td></tr>
+ </table></div>
+</section>
+
+<section>
+ <h2>Where the data lives</h2>
+ <div class="tw"><table>
+  <tr><th>Layer</th><th>Where</th><th>Format</th></tr>
+  <tr><td>Landing</td><td><b>Your S3 bucket</b></td><td>JSON / CSV, gzip, as delivered (replayable)</td></tr>
+  <tr><td>Bronze</td><td>Unity Catalog <code>ecom.bronze</code></td><td>Managed Delta: raw rows + file name + load time</td></tr>
+  <tr><td>Silver</td><td><code>ecom.silver</code></td><td>Managed Delta: exploded, typed, deduplicated, quarantine tables</td></tr>
+  <tr><td>Gold</td><td><code>ecom.gold</code></td><td>Managed Delta: facts, dimensions, marts</td></tr>
+ </table></div>
+ <div class="note">On Free Edition, managed tables live in <b>Databricks' storage</b>, not in your AWS account. Your S3 keeps the landing files. Delta is Databricks' native format (MERGE, time travel, OPTIMIZE built in), which is why it beats Iceberg here.</div>
+</section>
+
+<section>
+ <h2>What changed in this version</h2>
+ <div class="tw"><table>
+  <tr><th>Change</th><th>Why</th></tr>
+  <tr><td>Lambda removed; the Spark bulk generator is the only source (a Databricks job started by Airflow)</td><td>Big data: millions of rows a day need Spark, not row-by-row Python</td></tr>
+  <tr><td>3 raw datasets → 10, orders now nested</td><td>So joins, windows, sessionization and as-of joins have real work to do</td></tr>
+  <tr><td>dbt removed; marts built in Spark SQL tasks</td><td>One tool for all transformations; dbt's tests move into the DQ checks (M6)</td></tr>
+  <tr><td>Glue → Databricks serverless; Iceberg → Unity Catalog Delta</td><td>Databricks Free Edition: $0 compute, native Delta</td></tr>
+ </table></div>
 </section>
 
 <section>
  <h2>Free Edition: limits that shape the design</h2>
  <div class="tw"><table>
   <tr><th>Limit</th><th>What we do about it</th></tr>
-  <tr><td>Serverless only, limited size, daily usage quota (compute stops for the day if exceeded)</td><td>Keep volumes modest (about 10k–1M orders a day); one job per day; no long-running streams</td></tr>
-  <tr><td>Max 5 concurrent job tasks</td><td>Our job has 5 tasks that run one after another</td></tr>
-  <tr><td>One SQL warehouse, 2X-Small</td><td>Enough for dbt and one dashboard</td></tr>
-  <tr><td>Outbound network limited to trusted domains; no custom workspace storage</td><td><b>First milestone tests reading your S3</b> via a Unity Catalog external location. Fallback: Airflow copies new files from S3 into a Unity Catalog <b>volume</b> through the Databricks Files API</td></tr>
-  <tr><td>No SLA; inactive accounts can be deleted</td><td>All code lives in Git and deploys with Asset Bundles, so a workspace can be rebuilt quickly</td></tr>
-  <tr><td>Non-commercial use only</td><td>Check Databricks' terms before using it to deliver a paid course</td></tr>
+  <tr><td>Serverless only; daily usage quota (compute stops for the day if exceeded)</td><td>Volume is a setting. Start at 100k orders a day, raise it while watching the quota; clickstream scales with it</td></tr>
+  <tr><td>Max 5 concurrent job tasks</td><td>Tasks run in sequence; generator and pipeline are separate jobs</td></tr>
+  <tr><td>One SQL warehouse, 2X-Small</td><td>Enough for the marts and one dashboard</td></tr>
+  <tr><td>Restricted outbound network; no custom workspace storage</td><td><b>First milestone tests reading and writing your S3</b> via a Unity Catalog external location. Fallback: landing in a Unity Catalog <b>volume</b> instead of S3</td></tr>
+  <tr><td>No SLA; inactive accounts can be deleted</td><td>Everything in Git, deployed with Asset Bundles</td></tr>
+  <tr><td>Non-commercial use only</td><td>Check Databricks' terms before using it for a paid course</td></tr>
  </table></div>
-</section>
-
-<section>
- <h2>Build order</h2>
- <div class="tw"><table>
-  <tr><th>Milestones</th><th>Modules</th></tr>
-  <tr><td>M1</td><td>Free Edition workspace + <b>S3 connection test</b> (external location, else the volume fallback)</td></tr>
-  <tr><td>M2–M3</td><td>M0 Terraform for the AWS side; Asset Bundle with the Databricks job; Airflow triggers it</td></tr>
-  <tr><td>M4–M5</td><td>Port the PySpark logic to bronze → silver → gold; tests in GitHub Actions</td></tr>
-  <tr><td>M6–M8</td><td>M6 DQ checks, quarantine, audit table, alerts</td></tr>
-  <tr><td>M9–M10</td><td>md5 CDC with deletes and the delete guard; Spark bulk generator volumes</td></tr>
-  <tr><td>M11+</td><td>M7 column masks, M5 dbt and the AI/BI dashboard</td></tr>
- </table></div>
- <p class="small" style="margin-top:14px">Icons: AWS Architecture Icons (AWS icon package, 31 July 2026); Databricks, Apache Airflow, Spark, Docker, Python, Terraform, GitHub, GitHub Actions, dbt and pytest logos from Simple Icons 16.42; Delta Lake logo from delta.io; Unity Catalog logo from unitycatalog.io. All names and logos belong to their owners.</p>
+ <p class="small" style="margin-top:14px">Icons: AWS Architecture Icons (AWS icon package, 31 July 2026); Databricks, Apache Airflow, Spark, Docker, Python, Terraform, GitHub, GitHub Actions and pytest logos from Simple Icons 16.42; Delta Lake logo from delta.io; Unity Catalog logo from unitycatalog.io. All names and logos belong to their owners.</p>
 </section>
 </main>
 </body>
