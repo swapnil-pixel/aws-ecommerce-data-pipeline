@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Advanced architecture (v2): CDC lakehouse on AWS</title>
+<meta name="claude:search" content="Modular target architecture for the advanced (v2) AWS e-commerce data pipeline, drawn with real AWS and tool icons: M0 platform and CI/CD (GitHub Actions, pytest, Terraform), M1 simulated sources (Lambda, Spark bulk generator), M2 lakehouse storage (S3, Iceberg, Parquet, Glue Data Catalog), M3 processing (PySpark on Glue: validation, md5 CDC with inserts, updates and deletes, MERGE, SCD1, SCD2), M4 orchestration (Airflow in Docker on EC2), M5 serving (Athena, dbt, Streamlit), M6 quality and observability (Glue Data Quality, CloudWatch, SNS), M7 governance (IAM, Lake Formation). No RDS.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f8fa,#0e1215);--card:light-dark(#fff,#161b20);--ink:light-dark(#111827,#e8edf1);--mute:light-dark(#5b6672,#9aa7b2);
+--line:light-dark(#e5e8ec,#29323b);--soft:light-dark(#f2f5f7,#1b2228);--teal:light-dark(#0b7a82,#4cc3c9);--tealbg:light-dark(#e6f4f5,#11292b);
+--head:light-dark(#f1f4f7,#1d242b);--chip:light-dark(#eef6f7,#13272a);--chipln:light-dark(#cfe5e8,#24464a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 Inter,system-ui,sans-serif;font-variant-ligatures:none;overflow-x:clip}
+main{max-width:1200px;margin:0 auto;padding:28px 20px 90px}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;line-height:1.2;margin:0;text-wrap:balance}
+h1{font-size:clamp(26px,4vw,34px)}h2{font-size:22px;margin-bottom:10px}
+p{margin:0 0 12px}
+.lead{font-size:17.5px;color:var(--mute);max-width:80ch;margin-top:10px}
+code{font-family:'JetBrains Mono',monospace;font-size:.86em;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 26px;margin-top:18px}
+@media(max-width:640px){section{padding:18px 14px}}
+figure{margin:0}
+.svgwrap{overflow-x:auto}
+svg.arch{width:100%;min-width:900px;height:auto;display:block;color:var(--ink)}
+figcaption{font-size:14px;color:var(--mute);margin-top:10px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--soft);font-size:12.5px;color:var(--mute);font-weight:600}
+tr:last-child td{border-bottom:0}
+td:first-child{white-space:nowrap;font-weight:600}
+ol.walk{margin:0;padding-left:22px}ol.walk li{margin:7px 0}
+.note{border-left:4px solid var(--teal);background:var(--tealbg);border-radius:8px;padding:11px 15px;font-size:15px;margin-top:14px}
+.small{font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>Advanced architecture (v2): a modular CDC lakehouse</h1>
+<p class="lead">Eight modules, each with one job and its own tools. Data arrives as files from two simulators, is cleaned and change-detected with PySpark, stored as Iceberg tables, tested, monitored, secured, and served. Everything is built from code. No database to run.</p>
+
+<section>
+ <figure>
+  <div class="svgwrap">__SVG__</div>
+  <figcaption>Data moves M1 → M2 ⇄ M3, and is served from M2 by M5. M4 starts the work, M6 watches it, M0 deploys all of it, and M7 applies everywhere.</figcaption>
+ </figure>
+</section>
+
+<section>
+ <h2>The modules</h2>
+ <div class="tw"><table>
+  <tr><th>Module</th><th>Job</th><th>Tools</th><th>Skills you practise</th></tr>
+  <tr><td>M0 Platform</td><td>Build, test and deploy everything from Git</td><td>GitHub, GitHub Actions, pytest, Terraform</td><td>Infrastructure as code, CI/CD, unit testing PySpark, dev/prod</td></tr>
+  <tr><td>M1 Sources</td><td>Play the shop's systems and send daily files</td><td>Lambda (~10k orders/day), Spark bulk generator on Glue (1M+/day)</td><td>Realistic messy data, manifests, deterministic generation at scale</td></tr>
+  <tr><td>M2 Storage</td><td>Keep every layer of the data lake</td><td>S3, Apache Iceberg, Parquet, Glue Data Catalog</td><td>Medallion layers, table formats, partitioning, compaction, time travel</td></tr>
+  <tr><td>M3 Processing</td><td>Clean, detect changes, merge</td><td>AWS Glue, Apache Spark, Python</td><td>Validation, dedupe, md5 CDC, MERGE, SCD1/SCD2, soft deletes, tuning</td></tr>
+  <tr><td>M4 Orchestration</td><td>Decide what runs when, retry, backfill</td><td>Apache Airflow in Docker on EC2</td><td>DAG design, sensors, dynamic task mapping, maintenance jobs</td></tr>
+  <tr><td>M5 Serving</td><td>Turn tables into answers</td><td>Athena, dbt, Streamlit</td><td>Analytics SQL, dbt models and tests, dashboards</td></tr>
+  <tr><td>M6 Quality &amp; observability</td><td>Stop bad data, notice failures</td><td>Glue Data Quality, CloudWatch, SNS</td><td>DQ rules, quarantine, audit tables, alerting, SLAs</td></tr>
+  <tr><td>M7 Governance</td><td>Only the right people and services see the right data</td><td>IAM, Lake Formation</td><td>Least privilege, column-level security for PII</td></tr>
+ </table></div>
+</section>
+
+<section>
+ <h2>One day of data, end to end</h2>
+ <ol class="walk">
+  <li><b>M1</b> The Lambda (or the Spark bulk generator) writes the day's files to <code>raw/</code>: orders (that day's new orders and status changes) plus <b>full snapshots</b> of customers and products, then the manifest last.</li>
+  <li><b>M4</b> Airflow's S3 sensor sees the manifest and starts the Glue jobs in order.</li>
+  <li><b>M3 job 1</b> validates and dedupes, runs <b>Glue Data Quality</b> rules (<b>M6</b>), quarantines bad rows, and writes Parquet to <code>processed/</code>.</li>
+  <li><b>M3 job 2</b> (CDC) computes an <b>md5 per row</b> of the customer and product snapshots and compares it with the hash stored in the curated tables: new key → <b>I</b>, different hash → <b>U</b>, key missing from today's snapshot → <b>D</b> (after the delete guard checks the snapshot is complete). Orders are events, so they are upserted by <code>updated_at</code>.</li>
+  <li><b>M3 job 3</b> MERGEs into Iceberg in <b>M2</b>: SCD1 for products, SCD2 for customers, upsert for orders, soft delete for removed rows. Each MERGE is a new Iceberg snapshot (time travel).</li>
+  <li><b>M4</b> runs <b>dbt</b> (<b>M5</b>): marts and their tests. The dashboard reads the marts through Athena.</li>
+  <li><b>M6</b> Airflow writes row counts and status to the audit table. CloudWatch alarms send an SNS email or Slack message if a job fails, runs long, or data is late.</li>
+  <li><b>M4</b> at night: compaction and snapshot expiry keep the Iceberg tables fast and small.</li>
+ </ol>
+</section>
+
+<section>
+ <h2>Why there is no database (and how CDC still works)</h2>
+ <p>The shop's systems send <b>full snapshots</b> of customers and products every day. A snapshot tells us the current state, not what changed, so we compute the changes ourselves with md5 hashes. Real companies receive exactly this kind of daily snapshot from partners and legacy systems.</p>
+ <div class="tw"><table>
+  <tr><th>Data</th><th>Arrives as</th><th>How changes are found</th><th>Loaded as</th></tr>
+  <tr><td>customers</td><td>Full daily snapshot</td><td>md5 compare: I / U / D</td><td>SCD Type 2 (history), soft delete</td></tr>
+  <tr><td>products</td><td>Full daily snapshot</td><td>md5 compare: I / U / D</td><td>SCD Type 1 (latest only), soft delete</td></tr>
+  <tr><td>orders</td><td>Daily events (new + status changes)</td><td>Newest <code>updated_at</code> per order wins</td><td>Upsert (MERGE)</td></tr>
+ </table></div>
+ <div class="note">To test deletes, the generators will also <b>drop</b> a few customers and products from the snapshot (account closed, product discontinued). That is a small change we will make in the CDC milestone.</div>
+</section>
+
+<section>
+ <h2>Build order</h2>
+ <div class="tw"><table>
+  <tr><th>Milestones</th><th>Modules</th></tr>
+  <tr><td>M1–M3</td><td>M0 Terraform: rebuild today's pipeline (M1–M5) as code in a new dev environment</td></tr>
+  <tr><td>M4–M5</td><td>M0 tests and CI/CD (tests → plan → apply)</td></tr>
+  <tr><td>M6–M8</td><td>M6 Glue Data Quality, audit table, CloudWatch, SNS</td></tr>
+  <tr><td>M9–M10</td><td>M1 Spark bulk generator on Glue + M3/M2 tuning and Iceberg maintenance</td></tr>
+  <tr><td>M11–M12</td><td>M3 md5 CDC job with deletes and the delete guard</td></tr>
+  <tr><td>M13+</td><td>M7 Lake Formation, M5 dbt and dashboard</td></tr>
+ </table></div>
+ <p class="small" style="margin-top:14px">Icons: AWS Architecture Icons (AWS icon package, 31 July 2026); Apache Airflow, Spark, Parquet, Docker, Python, Terraform, GitHub, GitHub Actions, dbt, Streamlit and pytest logos from Simple Icons 16.42; Apache Iceberg logo from iceberg.apache.org. All names and logos belong to their owners.</p>
+</section>
+</main>
+</body>
+</html>

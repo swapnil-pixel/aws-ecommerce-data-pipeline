@@ -1,0 +1,171 @@
+"""Builds docs/architecture-v2.html: the modular v2 design with real tool icons.
+
+Icons are inlined as <symbol>s, so the page has no external images:
+  AWS services : official AWS Architecture Icons (icon package 07/31/2026)
+  Other tools  : Simple Icons (simple-icons@16.42.0), brand colours from its data
+  Iceberg      : the Apache Iceberg logo (iceberg.apache.org), cropped to the symbol
+Usage: python3 build_architecture_v2.py ICON_DIR   (ICON_DIR holds the downloads)
+"""
+import html, re, sys
+from pathlib import Path
+
+ICONS = Path(sys.argv[1])
+OUT = Path(__file__).resolve().parent.parent / "architecture-v2.html"
+AWS = ICONS / "aws/Architecture-Service-Icons_07312026"
+
+def aws_symbol(sid, rel):
+    s = (AWS / rel).read_text()
+    inner = re.search(r"<svg[^>]*>(.*)</svg>", s, re.S).group(1)
+    inner = re.sub(r"<title>.*?</title>", "", inner, flags=re.S)
+    inner = re.sub(r'\sid="[^"]*"', "", inner)
+    vb = re.search(r'viewBox="([^"]+)"', s).group(1)
+    return f'<symbol id="{sid}" viewBox="{vb}">{inner}</symbol>'
+
+def si_symbol(sid, slug, colour):
+    s = (ICONS / "si" / f"{slug}.svg").read_text()
+    d = re.search(r'<path d="([^"]+)"', s).group(1)
+    return f'<symbol id="{sid}" viewBox="-2 -2 28 28"><path fill="{colour}" d="{d}"/></symbol>'
+
+def iceberg_symbol(sid):
+    s = (ICONS / "ib.svg").read_text()
+    inner = re.search(r"<svg[^>]*>(.*)</svg>", s, re.S).group(1)
+    return f'<symbol id="{sid}" viewBox="598 8 196 196">{inner}</symbol>'
+
+SYMBOLS = [
+    aws_symbol("s3", "Arch_Storage/48/Arch_Amazon-Simple-Storage-Service_48.svg"),
+    aws_symbol("lambda", "Arch_Compute/48/Arch_AWS-Lambda_48.svg"),
+    aws_symbol("glue", "Arch_Analytics/48/Arch_AWS-Glue_48.svg"),
+    aws_symbol("athena", "Arch_Analytics/48/Arch_Amazon-Athena_48.svg"),
+    aws_symbol("lakef", "Arch_Analytics/48/Arch_AWS-Lake-Formation_48.svg"),
+    aws_symbol("ec2", "Arch_Compute/48/Arch_Amazon-EC2_48.svg"),
+    aws_symbol("cw", "Arch_Management-Tools/48/Arch_Amazon-CloudWatch_48.svg"),
+    aws_symbol("sns", "Arch_Application-Integration/48/Arch_Amazon-Simple-Notification-Service_48.svg"),
+    aws_symbol("iam", "Arch_Security-Identity/48/Arch_AWS-Identity-and-Access-Management_48.svg"),
+    si_symbol("airflow", "apacheairflow", "#017CEE"),
+    si_symbol("spark", "apachespark", "#E25A1C"),
+    si_symbol("parquet", "apacheparquet", "#50ABF1"),
+    si_symbol("docker", "docker", "#2496ED"),
+    si_symbol("python", "python", "#3776AB"),
+    si_symbol("terraform", "terraform", "#844FBA"),
+    si_symbol("github", "github", "currentColor"),
+    si_symbol("gha", "githubactions", "#2088FF"),
+    si_symbol("dbt", "dbt", "#FF694B"),
+    si_symbol("streamlit", "streamlit", "#FF4B4B"),
+    si_symbol("pytest", "pytest", "#0A9EDC"),
+    iceberg_symbol("iceberg"),
+]
+
+E = html.escape
+out = []
+
+def text(x, y, s, size=12, weight=400, anchor="start", opacity=1, fill="currentColor"):
+    out.append(f'<text x="{x}" y="{y}" font-size="{size}" font-weight="{weight}" text-anchor="{anchor}" '
+               f'fill="{fill}"{"" if opacity == 1 else f" opacity={chr(34)}{opacity}{chr(34)}"}>{E(s)}</text>')
+
+def chip_w(s):
+    return int(len(s) * 6.4 + 18)
+
+def panel(x, y, w, h, num, title, icons, skills, icon_gap=84):
+    out.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14" fill="var(--card)" stroke="currentColor" stroke-opacity=".28" stroke-width="1.5"/>')
+    out.append(f'<rect x="{x}" y="{y}" width="{w}" height="34" rx="14" fill="var(--head)"/>')
+    out.append(f'<rect x="{x}" y="{y + 20}" width="{w}" height="14" fill="var(--head)"/>')
+    text(x + 16, y + 23, f"{num}  {title}", 13.5, 700)
+    ix = x + 18
+    for sid, label in icons:
+        out.append(f'<use href="#{sid}" x="{ix}" y="{y + 46}" width="42" height="42"/>')
+        text(ix + 21, y + 104, label, 11, 600, "middle")
+        ix += icon_gap
+    cx, cy = x + 16, y + 122
+    for s in skills:
+        w_ = chip_w(s)
+        if cx + w_ > x + w - 12:
+            cx, cy = x + 16, cy + 28
+        out.append(f'<rect x="{cx}" y="{cy}" width="{w_}" height="21" rx="10.5" fill="var(--chip)" stroke="var(--chipln)"/>')
+        text(cx + w_ / 2, cy + 14.5, s, 11.2, 500, "middle")
+        cx += w_ + 7
+
+def arrow(x1, y1, x2, y2, label=None, lx=None, ly=None, dashed=False, anchor="middle"):
+    dash = ' stroke-dasharray="6 5"' if dashed else ""
+    out.append(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="currentColor" stroke-width="1.6"{dash} marker-end="url(#ar)"/>')
+    if label:
+        text(lx if lx is not None else (x1 + x2) / 2, ly if ly is not None else (y1 + y2) / 2 - 6, label, 11, 500, anchor)
+
+def poly(points, label, lx, ly):
+    out.append(f'<polyline points="{" ".join(f"{a},{b}" for a, b in points)}" fill="none" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)"/>')
+    text(lx, ly, label, 11, 500, "middle")
+
+# ---- top band: platform
+out.append('<rect x="20" y="16" width="1160" height="112" rx="14" fill="var(--card)" stroke="currentColor" stroke-opacity=".28" stroke-width="1.5"/>')
+text(36, 40, "M0  Platform & CI/CD", 13.5, 700)
+ix = 36
+for sid, label in [("github", "GitHub"), ("gha", "Actions"), ("pytest", "pytest"), ("terraform", "Terraform"), ("python", "Python")]:
+    out.append(f'<use href="#{sid}" x="{ix}" y="50" width="40" height="40"/>')
+    text(ix + 20, 106, label, 11, 600, "middle")
+    ix += 76
+cx, cy = 440, 52
+for s in ["unit tests (local PySpark)", "DAG integrity tests", "terraform plan → apply", "dev + prod environments",
+          "remote state in S3", "OIDC login, no access keys", "deploy only if tests pass"]:
+    w_ = chip_w(s)
+    if cx + w_ > 1166:
+        cx, cy = 440, cy + 28
+    out.append(f'<rect x="{cx}" y="{cy}" width="{w_}" height="21" rx="10.5" fill="var(--chip)" stroke="var(--chipln)"/>')
+    text(cx + w_ / 2, cy + 14.5, s, 11.2, 500, "middle")
+    cx += w_ + 7
+arrow(600, 128, 600, 182, "deploys every module", 610, 160, dashed=True, anchor="start")
+
+# ---- row 1
+panel(20, 186, 290, 236, "M1", "Data sources (simulated)",
+      [("lambda", "Lambda"), ("spark", "Spark bulk"), ("python", "Python")],
+      ["~10k orders/day", "1M+ orders/day", "manifest written last", "messy on purpose", "deterministic"])
+panel(380, 186, 400, 236, "M2", "Lakehouse storage",
+      [("s3", "S3"), ("iceberg", "Iceberg"), ("parquet", "Parquet"), ("glue", "Data Catalog")],
+      ["raw → processed → curated", "Iceberg star schema", "time travel", "nightly compaction", "snapshot expiry", "partitioning"])
+panel(850, 186, 330, 236, "M3", "Processing (PySpark on Glue)",
+      [("glue", "Glue"), ("spark", "Spark"), ("python", "Python")],
+      ["validate · dedupe", "md5 CDC → I/U/D", "delete guard", "MERGE", "SCD1 · SCD2", "soft deletes", "Spark tuning"])
+
+# ---- row 2
+panel(20, 486, 290, 214, "M6", "Quality & observability",
+      [("glue", "Glue DQ"), ("cw", "CloudWatch"), ("sns", "SNS")],
+      ["DQ rules + quarantine", "audit table", "alerts: email / Slack", "SLA + freshness"])
+panel(380, 486, 400, 214, "M5", "Serving & analytics",
+      [("athena", "Athena"), ("dbt", "dbt"), ("streamlit", "Streamlit")],
+      ["SQL on Iceberg", "dbt marts + tests", "dashboard", "point-in-time joins (SCD2)"])
+panel(850, 486, 330, 214, "M4", "Orchestration",
+      [("airflow", "Airflow"), ("docker", "Docker"), ("ec2", "EC2")],
+      ["pipeline DAG", "maintenance DAG", "backfill (dynamic tasks)", "S3 sensor", "retries"])
+
+# ---- bottom band: governance
+out.append('<rect x="20" y="760" width="1160" height="92" rx="14" fill="var(--card)" stroke="currentColor" stroke-opacity=".28" stroke-width="1.5"/>')
+text(36, 784, "M7  Governance & security  (applies to every module)", 13.5, 700)
+out.append('<use href="#iam" x="36" y="796" width="40" height="40"/>')
+text(84, 820, "IAM", 11, 600)
+out.append('<use href="#lakef" x="130" y="796" width="40" height="40"/>')
+text(178, 820, "Lake Formation", 11, 600)
+cx = 300
+for s in ["least-privilege roles per service", "column-level access: hide email, phone", "encryption at rest", "no access keys anywhere"]:
+    w_ = chip_w(s)
+    out.append(f'<rect x="{cx}" y="806" width="{w_}" height="21" rx="10.5" fill="var(--chip)" stroke="var(--chipln)"/>')
+    text(cx + w_ / 2, 820.5, s, 11.2, 500, "middle")
+    cx += w_ + 8
+
+# ---- data-flow arrows
+arrow(310, 300, 376, 300, "lands raw/", 343, 292)
+arrow(780, 282, 846, 282, "reads", 813, 274)
+arrow(850, 334, 784, 334, "writes", 817, 326)
+arrow(580, 422, 580, 482, "queries curated", 590, 456, anchor="start")
+arrow(1015, 486, 1015, 426, "starts jobs", 1025, 460, anchor="start")
+arrow(850, 600, 784, 600, "runs dbt", 817, 592)
+poly([(1015, 700), (1015, 732), (165, 732), (165, 704)], "run status · DQ scores · metrics → alarms", 590, 726)
+
+svg = (f'<svg class="arch" viewBox="0 0 1200 868" role="img" aria-label="Modular v2 architecture with eight modules: '
+       'M0 platform and CI/CD deploys everything; M1 simulated sources land files in M2 lakehouse storage; '
+       'M3 processing on Glue reads and writes the lakehouse; M5 serving queries the curated layer; M4 Airflow starts the jobs and runs dbt; '
+       'M6 quality and observability receives run status and raises alarms; M7 governance applies to every module.">'
+       '<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
+       '<path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>' + "".join(SYMBOLS) + '</defs>'
+       '<g font-family="Inter, system-ui, sans-serif" fill="currentColor">' + "\n".join(out) + '</g></svg>')
+
+page = (Path(__file__).resolve().parent / "architecture_v2_template.html").read_text().replace("__SVG__", svg)
+OUT.write_text(page)
+print("wrote", OUT, len(page) // 1024, "KB")
