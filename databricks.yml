@@ -32,10 +32,11 @@ sync:
 
 targets:
   dev:
-    mode: development
+    # not "mode: development": that adds a "[dev <user>]" prefix to job names,
+    # and Airflow finds the job by its plain name
     default: true
-    presets:
-      name_prefix: ""          # keep plain job names so Airflow can find them
+    workspace:
+      root_path: ~/.bundle/${bundle.name}/${bundle.target}
     variables:
       catalog: ecom_dev
   prod:
