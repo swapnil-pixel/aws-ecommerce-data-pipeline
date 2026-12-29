@@ -49,7 +49,7 @@ def daily_sales(ctx: Ctx, touched: list) -> list:
             .join(refunds, ["order_date", "category", "channel"], "left")
             .withColumn("returns_inr", F.coalesce("returns_inr", F.lit(0)).cast(MONEY))
             .withColumn("net_after_returns_inr", (F.col("net_inr") - F.col("returns_inr")).cast(MONEY))
-            .withColumn("avg_order_value_inr", (F.col("net_inr") / F.col("orders")).cast(MONEY))
+            .withColumn("avg_order_value_inr", F.try_divide(F.col("net_inr"), F.col("orders")).cast(MONEY))
             .withColumn("date_key", F.date_format("order_date", "yyyyMMdd").cast("int")))
     replace_where(ctx, mart, ctx.t("gold", "mart_daily_sales"), in_dates("order_date", dates), ["order_date"])
     return dates
@@ -91,10 +91,10 @@ def funnel(ctx: Ctx) -> None:
                 F.count("*").alias("sessions"), F.sum(F.col("reached_cart").cast("int")).alias("cart_sessions"),
                 F.sum(F.col("reached_checkout").cast("int")).alias("checkout_sessions"),
                 F.sum(F.col("purchased").cast("int")).alias("purchase_sessions"))
-            .withColumn("cart_rate", F.round(F.col("cart_sessions") / F.col("sessions"), 4))
-            .withColumn("checkout_rate", F.round(F.col("checkout_sessions") / F.col("cart_sessions"), 4))
-            .withColumn("purchase_rate", F.round(F.col("purchase_sessions") / F.col("checkout_sessions"), 4))
-            .withColumn("conversion_rate", F.round(F.col("purchase_sessions") / F.col("sessions"), 4)))
+            .withColumn("cart_rate", F.round(F.try_divide(F.col("cart_sessions"), F.col("sessions")), 4))
+            .withColumn("checkout_rate", F.round(F.try_divide(F.col("checkout_sessions"), F.col("cart_sessions")), 4))
+            .withColumn("purchase_rate", F.round(F.try_divide(F.col("purchase_sessions"), F.col("checkout_sessions")), 4))
+            .withColumn("conversion_rate", F.round(F.try_divide(F.col("purchase_sessions"), F.col("sessions")), 4)))
     replace_where(ctx, mart, ctx.t("gold", "mart_funnel_daily"), in_dates("session_date", dates))
 
 
@@ -104,7 +104,7 @@ def delivery_sla(ctx: Ctx) -> None:
              .where(F.col("delivered_date").isNotNull()).select("delivered_date").distinct().collect()]
     mart = (ship.where(in_dates("delivered_date", dates)).groupBy("delivered_date", "warehouse_id", "carrier").agg(
                 F.count("*").alias("delivered"), F.sum(F.col("on_time").cast("int")).alias("on_time"))
-            .withColumn("on_time_pct", F.round(100 * F.col("on_time") / F.col("delivered"), 1)))
+            .withColumn("on_time_pct", F.round(100 * F.try_divide(F.col("on_time"), F.col("delivered")), 1)))
     replace_where(ctx, mart, ctx.t("gold", "mart_delivery_sla"), in_dates("delivered_date", dates))
 
 
@@ -118,8 +118,8 @@ def inventory_health(ctx: Ctx) -> None:
     mart = (inv.join(demand, "product_id", "left")
             .withColumn("avg_daily_units_per_warehouse", F.coalesce(F.col("avg_daily_units"), F.lit(0)) / warehouses)
             .withColumn("days_of_cover", F.when(F.col("avg_daily_units_per_warehouse") > 0,
-                                                F.round(F.greatest(F.col("stock_on_hand"), F.lit(0))
-                                                        / F.col("avg_daily_units_per_warehouse"), 1)))
+                                                F.round(F.try_divide(F.greatest(F.col("stock_on_hand"), F.lit(0)),
+                                                                     F.col("avg_daily_units_per_warehouse")), 1)))
             .select("snapshot_date", "product_id", "warehouse_id", "stock_on_hand", "stock_out", "below_reorder",
                     "is_suspect", F.round("avg_daily_units_per_warehouse", 2).alias("avg_daily_units"), "days_of_cover"))
     replace_where(ctx, mart, ctx.t("gold", "mart_inventory_health"), f"snapshot_date = DATE'{ctx.ds}'")

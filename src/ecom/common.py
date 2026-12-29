@@ -105,6 +105,7 @@ def get_spark() -> SparkSession:
                .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog")
                .config("spark.driver.memory", os.environ.get("ECOM_DRIVER_MEMORY", "6g"))
                .config("spark.sql.shuffle.partitions", "16")
+               .config("spark.sql.ansi.enabled", "true")       # behave like Databricks serverless
                .config("spark.sql.warehouse.dir", os.environ.get("ECOM_WAREHOUSE", "/tmp/ecom_warehouse"))
                .config("spark.hadoop.javax.jdo.option.ConnectionURL",          # local table catalog kept on disk
                        "jdbc:derby:;databaseName=" + os.environ.get("ECOM_WAREHOUSE", "/tmp/ecom_warehouse")
