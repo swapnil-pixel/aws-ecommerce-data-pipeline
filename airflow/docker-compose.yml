@@ -10,7 +10,11 @@
 #
 # DAG deployment: GitHub Actions uploads airflow/dags/ to
 # s3://BUCKET/scripts/airflow/dags/ and the dag-sync service below pulls it
-# into ./dags every 60 seconds. Nobody edits DAGs on the server.
+# into ./dags every 30 seconds. Nobody edits DAGs on the server.
+#
+# v2 (Databricks): the Databricks provider is installed when the containers
+# start (_PIP_ADDITIONAL_REQUIREMENTS, the version Airflow 2.10.5 pins), and the
+# v2 settings below become Airflow Variables (AIRFLOW_VAR_<NAME> = Variable <name>).
 #
 # AWS access: no keys here. boto3 inside the containers uses the EC2
 # instance role (ecom-airflow-ec2-role) through the instance metadata service.
@@ -29,6 +33,12 @@ x-airflow-common: &airflow-common
     # Project settings, readable in DAGs with Variable.get("ecom_bucket") etc.
     AIRFLOW_VAR_ECOM_BUCKET: ${ECOM_BUCKET:?set ECOM_BUCKET in .env}
     AIRFLOW_VAR_AWS_REGION: ${AWS_REGION:-ap-southeast-2}
+    # v2: Databricks provider + settings used by the ecom_v2_* DAGs
+    _PIP_ADDITIONAL_REQUIREMENTS: "apache-airflow-providers-databricks==7.0.0"
+    AIRFLOW_VAR_ECOM_V2_LANDING_BUCKET: ${ECOM_BUCKET:?set ECOM_BUCKET in .env}
+    AIRFLOW_VAR_ECOM_V2_JOB_NAME: ${ECOM_V2_JOB_NAME:-ecom_daily_pipeline_dev}
+    AIRFLOW_VAR_ECOM_V2_GENERATOR_JOB_NAME: ${ECOM_V2_GENERATOR_JOB_NAME:-ecom_generate_source_data_dev}
+    AIRFLOW_VAR_ECOM_V2_ALERTS_TOPIC_ARN: ${ALERTS_TOPIC_ARN:-}
     AWS_DEFAULT_REGION: ${AWS_REGION:-ap-southeast-2}
   volumes:
     - ./dags:/opt/airflow/dags
@@ -115,7 +125,7 @@ services:
         while true; do
           aws s3 sync "s3://$${ECOM_BUCKET}/scripts/airflow/dags/" /dags/ \
             --delete --exclude "__pycache__/*" --only-show-errors
-          sleep 60
+          sleep 30
         done
     environment:
       ECOM_BUCKET: ${ECOM_BUCKET:?set ECOM_BUCKET in .env}

@@ -273,7 +273,7 @@ PAGES["cdc"] = {
              ["§n I", "in the file, not in gold", "C0000100 on 12-11 (new sign-up)"],
              ["§d D", "in gold, not in the file", "C0000007 on 12-11 (account closed)"],
              ["§c U", "in both, hash differs", "C0000016 on 12-11 (moved city)"],
-             ["–", "in both, same hash", "91 to 93 of the 99 customers on 12-11 to 12-13"]]}]},
+             ["–", "in both, same hash", "92 to 95 of the 99 customers on 12-11 to 12-13"]]}]},
         {"title": "What CDC logged on 12-11 (ops.cdc_changes)",
          "blocks": [{"sample": "cdc_1211", "mark": op_mark}]},
         {"title": "The staging table: today's decisions before they are applied (12-13)",

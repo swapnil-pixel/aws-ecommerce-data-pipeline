@@ -1,7 +1,14 @@
-# Copy to terraform.tfvars and fill in (terraform.tfvars is not committed)
-env                = "dev"
-region             = "ap-southeast-2"
-bucket_suffix      = "4821"          # any number that makes the bucket name unique
-databricks_profile = "DEFAULT"
-alert_email        = ""              # optional: your email for alerts
-airflow_role_name  = ""              # optional: e.g. ecom-airflow-ec2-role (the v1 Airflow EC2)
+# Copy to terraform.tfvars and fill in (terraform.tfvars is not committed to Git)
+env                 = "dev"
+region              = "ap-southeast-2"
+bucket_suffix       = "7392"            # any number that makes the bucket name unique worldwide
+databricks_profile  = "DEFAULT"         # the profile written by `databricks auth login`
+alert_email         = ""                # optional: your email for failure alerts
+
+# Airflow on EC2: Terraform creates the role the EC2 uses
+create_airflow_role = true
+airflow_role_name   = "ecom-airflow-ec2-role"
+
+# GitHub Actions uploads the DAGs to S3: your repository as owner/name
+github_repo                 = "YOUR_GITHUB_USER/aws-ecommerce-data-pipeline"
+github_oidc_provider_exists = false     # true only if this AWS account already trusts GitHub

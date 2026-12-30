@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the whole project works</title>
+<meta name="claude:search" content="One-page explainer of the e-commerce data pipeline: a clickable map of every layer showing where CDC, SCD Type 1 and 2, surrogate keys, quarantine, reconciliation and Unity Catalog apply, and a step-by-step walk that follows real customers, products and one order through landing, bronze, silver, dimensions, facts, marts and checks over three days.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--card:#121d48;--card2:#19275c;--ink:#eef1fb;--mute:#aab4d8;--line:#2b3b7a;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c;--code:#070d24}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+html{scroll-padding-top:20px}
+body{font:16.5px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(34px,5vw,52px);font-weight:800}
+h2{font-size:clamp(26px,3vw,34px);font-weight:800;margin-bottom:8px}
+h3{font-size:20px;font-weight:700;margin-bottom:8px}
+p{margin:0 0 12px;max-width:74ch}
+code{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:.92em;background:var(--card2);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.alt{background:var(--card)}
+.wrap{max-width:1240px;margin:0 auto}
+.kicker{color:var(--mute);font-size:15px;margin-bottom:10px}
+.lead{font-size:clamp(18px,2vw,21px);max-width:66ch;margin:16px 0 8px}
+.mute{color:var(--mute)}
+/* the map */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 14px}
+.chips button{font:500 15px "Red Hat Text",sans-serif;color:var(--ink);background:var(--card2);border:2px solid transparent;border-radius:999px;padding:8px 14px;cursor:pointer;min-height:40px}
+.chips button[aria-pressed=true]{background:var(--yel);color:#0b1433;font-weight:700}
+.chips button:focus-visible,.nav button:focus-visible,.stops button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.map{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.4fr) minmax(0,1fr);gap:12px;align-items:stretch}
+@media(max-width:980px){.map{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:560px){.map{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--card2);border-radius:14px;padding:12px 14px;border:2px solid transparent;transition:opacity .2s,border-color .2s}
+@media(prefers-reduced-motion:reduce){.box,.t{transition:none}}
+.box h3{font-size:17px;margin-bottom:2px}
+.box .where{font-size:13.5px;color:var(--mute);margin-bottom:8px}
+.t{display:block;font:500 13.5px "Red Hat Mono",monospace;padding:4px 8px;margin:3px 0;border-radius:7px;background:rgba(255,255,255,.04);border:1px solid transparent;transition:all .2s}
+.t small{display:block;font:400 12.5px "Red Hat Text",sans-serif;color:var(--mute)}
+.map.focus .box:not(.hit){opacity:.38}
+.map.focus .t.hit{background:rgba(247,228,99,.18);border-color:var(--yel);color:#fff}
+.box.hit{border-color:var(--yel)}
+.uc{grid-column:2 / -1;border:2px dashed #56638f;border-radius:14px;padding:6px 14px;font-size:14px;color:var(--mute);text-align:center}
+.uc.hit{border-color:var(--yel);color:var(--ink);background:rgba(247,228,99,.08)}
+@media(max-width:980px){.uc{grid-column:1 / -1}}
+.ops{grid-column:2 / -1}
+@media(max-width:980px){.ops{grid-column:1 / -1}}
+.ops .row{display:flex;flex-wrap:wrap;gap:6px}
+.ops .t{display:inline-block}
+.explain{margin-top:14px;background:var(--blue);border-radius:14px;padding:16px 18px;min-height:110px}
+.explain h3{color:#fff}
+.explain p{margin-bottom:6px;color:#eef1ff}
+.explain code{background:rgba(0,0,0,.25)}
+/* which tables get CDC */
+.scroll{overflow-x:auto;border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14.5px;background:var(--bg)}
+th{text-align:left;background:#22306a;color:#cfd6f5;font-weight:700;padding:8px 10px;white-space:nowrap}
+td{padding:8px 10px;border-top:1px solid var(--line);vertical-align:top}
+td.m{font-family:"Red Hat Mono",monospace;font-size:13.5px;white-space:nowrap}
+.kinds td:first-child{font-weight:700}
+.big{background:rgba(247,228,99,.12)}
+/* stepper */
+.stepper{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){.stepper{grid-template-columns:minmax(0,1fr)}}
+.stops{display:flex;flex-direction:column;gap:4px;position:sticky;top:12px}
+@media(max-width:900px){.stops{position:static;flex-direction:row;overflow-x:auto;padding-bottom:6px}.stops button{flex:none}}
+.stops button{display:flex;gap:10px;align-items:center;text-align:left;font:500 14.5px "Red Hat Text",sans-serif;color:var(--mute);background:transparent;border:0;border-radius:10px;padding:8px 10px;cursor:pointer;min-height:44px}
+.stops button .d{flex:none;font:700 12px "Red Hat Text",sans-serif;padding:2px 7px;border-radius:6px;background:var(--card2);color:var(--mute)}
+.stops button[aria-current=step]{background:var(--card2);color:var(--ink);font-weight:700}
+.stops button[aria-current=step] .d{background:var(--yel);color:#0b1433}
+.panel{background:var(--card);border-radius:16px;padding:20px;min-height:420px}
+.panel .top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.daytag{font:700 13px "Red Hat Text",sans-serif;padding:3px 10px;border-radius:6px;background:var(--yel);color:#0b1433}
+.layertag{font:700 13px "Red Hat Text",sans-serif;padding:3px 10px;border-radius:6px;background:var(--teal);color:#0b1433}
+.panel h3{font-size:clamp(21px,2.4vw,27px);margin:6px 0 10px}
+.panel .what{font-size:17px}
+.panel .cap{color:var(--mute);font-size:14px;margin:14px 0 6px}
+.panel td.n{background:rgba(79,193,198,.22);color:#c9f6f7;font-weight:500}
+.panel td.c{background:rgba(247,228,99,.2);color:#fff6b8;font-weight:500}
+.panel td.d{background:rgba(232,69,44,.25);color:#ffd2c9;font-weight:500}
+.panel td.k{font-weight:700;color:#fff}
+.uses{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px;align-items:center}
+.uses span{font-size:14px;color:var(--mute)}
+.uses b{font:700 13px "Red Hat Text",sans-serif;padding:3px 10px;border-radius:999px;background:var(--card2);color:var(--ink)}
+.why{border-left:4px solid var(--yel);padding:8px 14px;background:rgba(247,228,99,.08);border-radius:0 10px 10px 0;margin-top:14px;max-width:80ch}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:18px}
+.nav button{font:700 15px "Red Hat Text",sans-serif;border:0;border-radius:10px;padding:10px 18px;min-height:44px;cursor:pointer;background:var(--teal);color:#0b1433}
+.nav button:disabled{background:var(--card2);color:var(--mute);cursor:default}
+.legend{display:flex;gap:8px;flex-wrap:wrap;font-size:14px;margin:4px 0 14px}
+.legend span{padding:3px 10px;border-radius:6px}
+.ln{background:rgba(79,193,198,.22)}.lc{background:rgba(247,228,99,.2)}.ld{background:rgba(232,69,44,.25)}
+footer{color:var(--mute);font-size:14px}
+.chain{display:grid;grid-template-columns:repeat(6,minmax(175px,1fr));gap:10px;min-width:1080px}
+.task{background:var(--card2);border-radius:14px;padding:12px 12px 10px;border-top:5px solid var(--teal);position:relative}
+.task:not(:last-child)::after{content:"→";position:absolute;right:-11px;top:38px;color:var(--yel);font:800 18px "Red Hat Display",sans-serif}
+.task .tn{font:700 12.5px "Red Hat Text",sans-serif;color:var(--yel)}
+.task h3{font-size:18px;margin:2px 0 4px}
+.task .rd,.task .wr{font-size:13px;color:var(--mute);margin:0}
+.task .wr{color:var(--teal);font-weight:700;margin-top:6px}
+.task ol{margin:6px 0 0;padding-left:20px;font:500 13px "Red Hat Mono",monospace}
+.task li{margin:2px 0}.task i{font:400 12px "Red Hat Text",sans-serif;color:var(--mute)}
+table.deps td{font-size:14px}
+tr.hl td{background:rgba(247,228,99,.1)}
+.al{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;margin-top:26px;background:var(--card);border-radius:16px;padding:18px 20px}
+.note{border-left:4px solid var(--yel);padding:8px 12px;background:rgba(247,228,99,.08);border-radius:0 8px 8px 0;font-size:15px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 10px}
+.tabs button{font:700 15px "Red Hat Text",sans-serif;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--yel);color:#0b1433;border-color:var(--yel)}
+.tabs button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.dayflow{display:grid;gap:14px}
+.dt{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px}
+.dt .num{width:52px;height:52px;border-radius:50%;background:var(--teal);color:#0b1433;display:grid;place-items:center;font:800 15px "Red Hat Display",sans-serif;text-align:center;line-height:1}
+.dt .bodyc{background:var(--bg);border-radius:14px;padding:14px 16px}
+.dt h3{font-size:20px;margin-bottom:4px}
+.dt .io{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);margin-bottom:8px}
+.dt .io b{color:var(--ink)}
+.dt .chk{margin-top:10px;font-size:14.5px;color:#c9f6f7}
+.dt .chk::before{content:"✓ ";color:var(--teal);font-weight:700}
+.cap{color:var(--mute);font-size:14px;margin:12px 0 6px}
+td.n{background:rgba(79,193,198,.22);color:#c9f6f7;font-weight:500}
+td.c{background:rgba(247,228,99,.2);color:#fff6b8;font-weight:500}
+td.d{background:rgba(232,69,44,.25);color:#ffd2c9;font-weight:500}
+.legend{display:flex;gap:8px;flex-wrap:wrap;font-size:14px;margin:4px 0 14px}
+.legend span{padding:3px 10px;border-radius:6px}
+.ln{background:rgba(79,193,198,.22)}.lc{background:rgba(247,228,99,.2)}.ld{background:rgba(232,69,44,.25)}
+.day3{margin-top:14px;background:var(--card2);border-radius:14px;padding:14px 16px}
+
+.ops4{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px;margin:14px 0 12px}
+.ops4 div{display:flex;gap:10px;align-items:flex-start;background:var(--bg);border-radius:12px;padding:10px 12px;font-size:14.5px}
+.ops4 div>b{flex:none;width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font:800 18px "Red Hat Display",sans-serif;color:#0b1433}
+.opI{background:var(--teal)}.opU{background:var(--yel)}.opD{background:var(--red);color:#fff!important}.opF{background:#9db2ff}
+.stops .grp{font:800 13px "Red Hat Text",sans-serif;color:var(--yel);margin:10px 10px 2px}
+.stops .grp:first-child{margin-top:0}
+@media(max-width:900px){.stops .grp{display:none}}
+.explainer{background:var(--blue);border-radius:12px;padding:14px 16px;margin-top:14px}
+.explainer h4{font:800 17px "Red Hat Display",sans-serif;margin:0 0 6px;color:#fff}
+.explainer p{color:#eef1ff;margin-bottom:6px}
+.explainer code{background:rgba(0,0,0,.25)}
+.panel .what p{margin-bottom:10px}
+.io{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin:-2px 0 10px}
+.io b{color:var(--ink)}
+.chk{margin-top:12px;font-size:15px;color:#c9f6f7}
+.chk::before{content:"✓ ";color:var(--teal);font-weight:700}
+
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<p class="kicker">E-commerce data platform v2 · the whole project on one page</p>
+<h1>How the whole project works</h1>
+<p class="lead">Every day the shop sends 10 files. We load them, clean them, find what changed in customers and products (CDC), keep their history (SCD), join everything into facts, build business tables, and check every number on the way.</p>
+<p class="mute">Part 1 is the map: click a word to see where it happens. Part 2 shows the order things run in. Part 3 walks Day 1, Day 2 and Day 3 task by task.</p>
+</div></header>
+
+<section class="band alt" id="map"><div class="wrap">
+<h2>Part 1. The map: click a word</h2>
+<div class="chips" id="chips" role="group" aria-label="Concepts"></div>
+<div class="map" id="mapgrid">
+  <div class="box" data-box="landing"><h3>Landing</h3><div class="where">S3 folder · files</div>
+    <span class="t" data-t="files">10 files a day<small>orders, payments, shipments, returns, clicks, customers, products, coupons, fx_rates, inventory</small></span>
+    <span class="t" data-t="manifest">manifest.json<small>written last: "the day is complete"</small></span></div>
+  <div class="box" data-box="bronze"><h3>Bronze</h3><div class="where">task 1 · ingest.py · 10 tables</div>
+    <span class="t" data-t="bronze">orders_raw … inventory_raw<small>same rows as the files, all text, + _ingest_date, _source_file</small></span></div>
+  <div class="box" data-box="silver"><h3>Silver</h3><div class="where">task 2 · silver.py · 12 tables</div>
+    <span class="t" data-t="s-events">orders, order_items, payments, shipments, returns, web_events<small>typed, cleaned, duplicates removed</small></span>
+    <span class="t" data-t="s-snap">customers_snapshot, products_snapshot<small>today's FULL list + md5 hash</small></span>
+    <span class="t" data-t="s-ref">coupons, fx_rates, inventory</span>
+    <span class="t" data-t="quarantine">quarantine<small>bad rows + reason</small></span></div>
+  <div class="box" data-box="gold"><h3>Gold</h3><div class="where">tasks 3-4 · cdc.py, gold.py · star schema</div>
+    <span class="t" data-t="dim_customer">dim_customer<small>one row per customer VERSION · key customer_sk</small></span>
+    <span class="t" data-t="dim_product">dim_product<small>one row per product · key product_id</small></span>
+    <span class="t" data-t="dim_small">dim_coupon, dim_warehouse, dim_date</span>
+    <span class="t" data-t="fact_order_item">fact_order_item<small>one row per order line</small></span>
+    <span class="t" data-t="facts_other">fact_payment, fact_shipment, fact_return, fact_web_session, fact_inventory_daily</span></div>
+  <div class="box" data-box="marts"><h3>Marts</h3><div class="where">task 5 · marts.py · 5 tables</div>
+    <span class="t" data-t="marts">mart_daily_sales, mart_customer_360, mart_funnel_daily, mart_delivery_sla, mart_inventory_health<small>ready for the dashboard</small></span></div>
+  <div class="box ops" data-box="ops"><h3>Ops</h3><div class="where">every task writes here · task 6 dq.py checks gold</div>
+    <div class="row"><span class="t" data-t="dq_results">dq_results</span><span class="t" data-t="reconciliation">reconciliation</span><span class="t" data-t="cdc_changes">cdc_changes</span><span class="t" data-t="stage">stage_customer_changes, stage_product_changes</span><span class="t" data-t="runs">pipeline_runs, run_state, dim_loads</span><span class="t" data-t="checkpoints">volume: checkpoints</span></div></div>
+  <div class="uc" data-box="uc">Unity Catalog: catalog <b>ecom_dev</b> → schemas bronze · silver · gold · ops → tables. Their files are stored in our own S3 under <code>unity/</code>.</div>
+</div>
+<div class="explain" id="explain" aria-live="polite"></div>
+
+<h2 style="margin-top:34px">Which tables get CDC, and why only those</h2>
+<p>CDC means "find what changed since yesterday". It is only needed where the shop sends the <b>whole current list</b> every day. Everything else is handled more simply.</p>
+<div class="scroll"><table class="kinds"><thead><tr><th>Kind of data</th><th>Datasets</th><th>What arrives each day</th><th>How we load it into gold</th></tr></thead><tbody>
+<tr class="big"><td>Full snapshot (state)</td><td>customers, products</td><td>EVERY customer / product, as they are today</td><td><b>CDC</b>: compare with gold by md5 → I / U / D / F → <b>SCD Type 2</b> for customers (keep history), <b>SCD Type 1</b> for products (overwrite)</td></tr>
+<tr><td>Events</td><td>orders, payments, shipments, returns, clickstream</td><td>New things that happened (and status updates)</td><td>No CDC: <b>MERGE by key, the newer version wins</b> (orders, payments, returns), combine times (shipments), replace the day (sessions)</td></tr>
+<tr><td>Reference</td><td>coupons, fx_rates, inventory</td><td>The current list or today's numbers</td><td>Overwrite (dim_coupon, dim_warehouse) or replace that day (fx, inventory). dim_date is made once.</td></tr>
+</tbody></table></div>
+</div></section>
+
+
+<section class="band" id="order"><div class="wrap">
+<h2>Part 2. One run = one day: what runs, in what order</h2>
+<p>Airflow starts the Databricks job once per delivery day. The job has <b>6 tasks in a fixed chain</b>: a task starts only when the one before it has finished. Inside a task, the tables are built <b>one after another</b>, in the order shown. Nothing in gold is built "all at once".</p>
+<div class="scroll"><div class="chain">
+ <div class="task"><span class="tn">Task 1</span><h3>ingest.py</h3><p class="rd">reads: S3 landing + manifest</p><ol><li>check the manifest</li><li>orders_raw</li><li>payments_raw</li><li>shipments_raw</li><li>returns_raw</li><li>clickstream_raw</li><li>customers_raw</li><li>products_raw</li><li>coupons_raw</li><li>fx_rates_raw</li><li>inventory_raw</li><li>R1, R2</li></ol><p class="wr">writes: bronze</p></div>
+ <div class="task"><span class="tn">Task 2 · after 1</span><h3>silver.py</h3><p class="rd">reads: today's bronze rows</p><ol><li>fx_rates <i>(first: others check currency)</i></li><li>customers_snapshot</li><li>products_snapshot</li><li>coupons, inventory</li><li>orders + order_items</li><li>payments</li><li>shipments</li><li>returns</li><li>web_events</li><li>quarantine</li><li>R3</li></ol><p class="wr">writes: silver</p></div>
+ <div class="task"><span class="tn">Task 3 · after 2</span><h3>cdc.py</h3><p class="rd">reads: silver snapshots + gold dims</p><ol><li>save gold versions</li><li>dim_product <i>(CDC, SCD1)</i></li><li>dim_customer <i>(CDC, SCD2)</i></li><li>dim_coupon</li><li>dim_warehouse</li><li>dim_date <i>(first day only)</i></li><li>R6</li></ol><p class="wr">writes: gold dimensions</p></div>
+ <div class="task"><span class="tn">Task 4 · after 3</span><h3>gold.py</h3><p class="rd">reads: silver + gold dims</p><ol><li>placeholders → dim_customer</li><li>fact_order_item</li><li>fact_payment</li><li>fact_shipment</li><li>fact_return</li><li>fact_web_session</li><li>fact_inventory_daily</li></ol><p class="wr">writes: gold facts</p></div>
+ <div class="task"><span class="tn">Task 5 · after 4</span><h3>marts.py</h3><p class="rd">reads: gold facts + dims</p><ol><li>mart_daily_sales</li><li>mart_customer_360</li><li>mart_funnel_daily</li><li>mart_delivery_sla</li><li>mart_inventory_health</li></ol><p class="wr">writes: marts</p></div>
+ <div class="task"><span class="tn">Task 6 · after 5</span><h3>dq.py</h3><p class="rd">reads: everything</p><ol><li>gold checks</li><li>R4, R5, R7</li><li>restore gold if a check fails</li><li>pipeline_runs row</li></ol><p class="wr">writes: ops</p></div>
+</div></div>
+
+<h3 style="margin-top:26px">Why this order: what each gold table needs</h3>
+<p>Dimensions come first because <b>fact_order_item looks up</b> the customer version and the product cost. Facts come before marts because <b>marts are sums of facts</b>. Some facts (payments, shipments, sessions, inventory) need no dimension at all; they sit in the same task only to keep the job simple.</p>
+<div class="scroll"><table class="deps"><thead><tr><th>Gold table</th><th>Built in</th><th>Reads from</th><th>So it must wait for</th></tr></thead><tbody>
+<tr><td class="m">dim_product</td><td>task 3</td><td>silver.products_snapshot</td><td>task 2</td></tr>
+<tr><td class="m">dim_customer</td><td>task 3 (+ placeholders in task 4)</td><td>silver.customers_snapshot</td><td>task 2</td></tr>
+<tr><td class="m">dim_coupon, dim_warehouse</td><td>task 3</td><td>silver.coupons, silver.inventory</td><td>task 2</td></tr>
+<tr><td class="m">dim_date</td><td>task 3, first day only</td><td>nothing: a calendar it makes itself</td><td>nothing</td></tr>
+<tr class="hl"><td class="m">fact_order_item</td><td>task 4</td><td>silver.order_items + <b>dim_customer, dim_product, dim_coupon</b> + silver.fx_rates</td><td><b>the dimensions (task 3)</b></td></tr>
+<tr><td class="m">fact_payment, fact_return</td><td>task 4</td><td>silver.payments / returns + silver.fx_rates</td><td>task 2 only</td></tr>
+<tr><td class="m">fact_shipment</td><td>task 4</td><td>silver.shipments + its own earlier rows</td><td>task 2 only</td></tr>
+<tr><td class="m">fact_web_session, fact_inventory_daily</td><td>task 4</td><td>silver.web_events / silver.inventory</td><td>task 2 only</td></tr>
+<tr class="hl"><td class="m">mart_daily_sales</td><td>task 5</td><td>fact_order_item, fact_return, dim_product</td><td><b>the facts (task 4)</b></td></tr>
+<tr><td class="m">mart_customer_360</td><td>task 5</td><td>fact_order_item, fact_return, dim_customer</td><td>task 4</td></tr>
+<tr><td class="m">mart_funnel_daily · delivery_sla · inventory_health</td><td>task 5</td><td>fact_web_session · fact_shipment · fact_inventory_daily (+ fact_order_item, dim_warehouse)</td><td>task 4</td></tr>
+</tbody></table></div>
+
+<div class="al">
+ <div><h3>What is Auto Loader?</h3>
+ <p>Auto Loader is Databricks' way to <b>load files that keep arriving</b> into a table. Task 1 points it at a folder, e.g. <code>landing/orders/</code>, and it loads <b>every file it has not loaded before</b>, then stops.</p>
+ <p>It remembers each loaded file in its <b>checkpoint</b> (the volume <code>ops.checkpoints</code>), like a gate register. It also remembers the columns it has seen: when a new field like <code>gift_wrap</code> appears, it adds the column instead of failing.</p></div>
+ <div><h3>Why we need it</h3>
+ <p>Without it, every run would have to work out which files are new, or reload the whole folder and create duplicates. With it, <b>loading is incremental for free</b>: day 2 loads only day 2's files, even though the folder holds every day.</p>
+ <p class="note">In our demo, all 4 days of files were written before the first run, so the first run's Auto Loader loaded all 4 days into bronze at once. That is harmless: every later task reads only its own day (<code>WHERE _ingest_date = today</code>). In real daily life, one new day arrives each day.</p></div>
+</div>
+</div></section>
+
+<section class="band alt" id="days"><div class="wrap">
+<h2>Part 3. Day 1, Day 2 and Day 3, task by task</h2>
+<p class="mute">Each day is one run of the same 6 tasks. Pick a step on the left, or use Next / Back (← → keys). Real numbers from the demo run; our sample order is ORD-20261210-00000065 of customer C0000016.</p>
+<div class="ops4">
+ <div><b class="opI">I</b><span><b>Insert</b>: a new customer or product. Add it.</span></div>
+ <div><b class="opU">U</b><span><b>Update</b>: something changed. Customers: new version. Products: overwrite.</span></div>
+ <div><b class="opD">D</b><span><b>Delete</b>: missing from today's file. Flag it as deleted, keep the row.</span></div>
+ <div><b class="opF">F</b><span><b>Fill</b>: a placeholder customer finally arrived. Fill in their real details.</span></div>
+</div>
+<div class="legend"><span class="ln">new</span><span class="lc">changed</span><span class="ld">removed / bad</span><span>hashes shortened to 8 characters</span></div>
+<div class="stepper">
+  <nav class="stops" id="stops" aria-label="Steps"></nav>
+  <div>
+    <div class="panel" id="panel" aria-live="polite"></div>
+    <div class="nav"><button type="button" id="prev">← Back</button><button type="button" id="next">Next →</button></div>
+  </div>
+</div>
+</div></section>
+
+<footer class="band"><div class="wrap"><p>Data: Databricks catalog ecom_dev, 100-orders-a-day demo run, delivery days 2026-12-10 to 2026-12-13. Customer and product names are made up by the generator. Mart and check numbers are from the finished run.</p></div></footer>
+
+<script>
+{
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+
+/* ---------- Part 1: concepts ---------- */
+const CONCEPTS = [
+ {id:"flow", label:"Whole flow", boxes:["landing","bronze","silver","gold","marts","ops"], t:[],
+  title:"The whole flow",
+  text:["Files land in S3 → task 1 copies them into bronze → task 2 cleans them into silver → task 3 updates the dimensions (CDC + SCD) → task 4 builds the facts → task 5 builds the marts → task 6 checks everything. Airflow starts the Databricks job once the day's manifest exists."]},
+ {id:"uc", label:"Unity Catalog", boxes:["uc","bronze","silver","gold","marts","ops"], t:[],
+  title:"Unity Catalog: the address book of all tables",
+  text:["Every table has a 3-part name: <code>catalog.schema.table</code>, e.g. <code>ecom_dev.gold.dim_customer</code>. Unity Catalog keeps these names, who may read them, and where their files are. The files themselves are Delta files in our own S3 bucket under <code>unity/</code>.","It also gives the storage credential (an IAM role) that lets Databricks read our S3 landing folder, and the volume <code>ops.checkpoints</code>."]},
+ {id:"autoloader", label:"Auto Loader", boxes:["bronze","ops"], t:["bronze","checkpoints"],
+  title:"Auto Loader: load each file exactly once",
+  text:["Task 1 reads the landing folders with Auto Loader. It remembers every file it has loaded in the checkpoint volume, so a file is never loaded twice. Everything is kept as text in bronze, so a bad value can never break the load."]},
+ {id:"quarantine", label:"Quarantine", boxes:["silver"], t:["quarantine","s-events"],
+  title:"Quarantine: bad rows are kept aside, not lost",
+  text:["Task 2 checks every row against rules (missing id, unknown currency, quantity ≤ 0 …). A row that breaks a rule goes to <code>silver.quarantine</code> with the reason. If more than 1% of a file is bad, the job stops (BLOCK)."]},
+ {id:"dedupe", label:"De-duplication", boxes:["silver"], t:["s-events","s-snap"],
+  title:"De-duplication: one row per key",
+  text:["The files contain exact copies and several versions of the same order. Task 2 removes exact copies, then keeps only the newest version per key (<code>row_number()</code> over the key, newest = 1)."]},
+ {id:"md5", label:"md5 hash", boxes:["silver"], t:["s-snap"],
+  title:"md5 hash: one fingerprint per customer",
+  text:["Task 2 joins the tracked columns with <code>||</code> and takes the md5: <code>md5(\"Chennai||Tamil Nadu||India||Bronze\") = 95c7b909…</code>. If any value changes, the hash changes. CDC compares hashes instead of every column."]},
+ {id:"cdc", label:"CDC", boxes:["silver","gold","ops"], t:["s-snap","dim_customer","dim_product","cdc_changes","stage"],
+  title:"CDC: only for customers and products",
+  text:["Task 3 joins today's snapshot (silver) with the current rows of the dimension (gold) on the id, FULL OUTER JOIN, and compares the hashes:","<b>I</b> only in the file · <b>U</b> hash differs · <b>D</b> only in gold · <b>F</b> a placeholder customer now arrived. The decisions are saved in <code>ops.stage_*_changes</code> and logged in <code>ops.cdc_changes</code>. No copy of yesterday's file is needed: yesterday's state IS the gold table."]},
+ {id:"scd2", label:"SCD Type 2", boxes:["gold"], t:["dim_customer"],
+  title:"SCD Type 2: keep the history (dim_customer)",
+  text:["When a customer's city, state, country or tier changes, the old row is closed (<code>is_current = false</code>, <code>effective_to</code> = today) and a new row is added (version + 1). So an old order still shows the city the customer had when they ordered."]},
+ {id:"scd1", label:"SCD Type 1", boxes:["gold"], t:["dim_product","dim_customer"],
+  title:"SCD Type 1: keep only the latest value",
+  text:["dim_product: a new price simply overwrites the old one. dim_customer also uses Type 1 for name, email, phone and opt-in: corrected on every version, no history (a fixed typo is not history)."]},
+ {id:"sk", label:"Surrogate key", boxes:["gold"], t:["dim_customer","fact_order_item"],
+  title:"Surrogate key: customer_sk",
+  text:["C0000016 now has 2 rows in dim_customer, so customer_id cannot identify one row. Each VERSION gets its own key: <code>customer_sk = xxhash64(customer_id, effective_from)</code>. fact_order_item stores the customer_sk of the version valid at order time.","dim_product needs no surrogate key: with Type 1 there is only one row per product, so product_id is enough."]},
+ {id:"softdel", label:"Soft delete", boxes:["gold"], t:["dim_customer","dim_product"],
+  title:"Soft delete: flag it, never remove it",
+  text:["A customer missing from the file (account closed) keeps its row with <code>is_deleted = true</code>. Old orders still find their customer, and the history stays complete."]},
+ {id:"inferred", label:"Late customer", boxes:["gold"], t:["dim_customer","fact_order_item"],
+  title:"Late-arriving customer: a placeholder first",
+  text:["An order can arrive before its customer is in the customer file. Task 4 adds a placeholder row (city \"Unknown\", <code>is_inferred = true</code>). When the customer arrives, CDC logs F and fills that same row."]},
+ {id:"pit", label:"Point-in-time join", boxes:["gold"], t:["fact_order_item","dim_customer"],
+  title:"Point-in-time join",
+  text:["Each order line joins the customer version where <code>order_ts</code> is between <code>effective_from</code> and <code>effective_to</code>. Exactly one version matches."]},
+ {id:"merge", label:"MERGE / upsert", boxes:["gold"], t:["fact_order_item","facts_other","dim_customer","dim_product"],
+  title:"MERGE: update or insert by key",
+  text:["The same order arrives again when it is shipped and delivered. MERGE on (order_id, line_no) inserts new lines and replaces a line only if the incoming one is newer (<code>updated_at</code>). Running a day twice gives the same result."]},
+ {id:"recon", label:"Reconciliation", boxes:["bronze","silver","gold","marts","ops"], t:["bronze","s-events","dim_customer","fact_order_item","marts","reconciliation"],
+  title:"Reconciliation: the same number from two places must agree",
+  text:["R1 bronze rows = manifest rows · R2 order money = manifest total · R3 bronze = silver + quarantined + duplicates · R6 active customers = file rows · R4 every order line reached gold · R5 same money in silver and gold · R7 mart total = facts total. Each is saved in <code>ops.reconciliation</code>; a mismatch stops the job."]},
+ {id:"restore", label:"Restore on failure", boxes:["gold","marts","ops"], t:["runs"],
+  title:"Restore: never publish half-checked data",
+  text:["Before changing gold, task 3 saves every gold table's Delta version. If a BLOCK check fails, gold goes back to those versions (<code>RESTORE TABLE … VERSION AS OF</code>), so the dashboard keeps yesterday's correct numbers."]},
+];
+const chips = document.getElementById("chips"), grid = document.getElementById("mapgrid"), explain = document.getElementById("explain");
+chips.innerHTML = CONCEPTS.map(c => `<button type="button" id="chip-${c.id}" aria-pressed="false">${esc(c.label)}</button>`).join("");
+const pick = id => {
+  const c = CONCEPTS.find(x => x.id === id);
+  CONCEPTS.forEach(x => document.getElementById("chip-" + x.id).setAttribute("aria-pressed", x.id === id));
+  grid.classList.toggle("focus", id !== "flow");
+  grid.querySelectorAll("[data-box]").forEach(b => b.classList.toggle("hit", c.boxes.includes(b.dataset.box)));
+  grid.querySelectorAll("[data-t]").forEach(t => t.classList.toggle("hit", c.t.includes(t.dataset.t)));
+  explain.innerHTML = `<h3>${esc(c.title)}</h3>` + c.text.map(p => `<p>${p}</p>`).join("");
+};
+CONCEPTS.forEach(c => document.getElementById("chip-" + c.id).addEventListener("click", () => pick(c.id)));
+pick("cdc");
+
+/* ---------- Part 3: the days, task by task ---------- */
+const T = (cols, rows) => `<div class="scroll"><table><thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>` +
+  rows.map(r => "<tr>" + r.map(v => { const m = /^(n|c|d|k)\|/.exec(v); return m ? `<td class="m ${m[1]}">${esc(v.slice(2))}</td>` : `<td class="m">${esc(v)}</td>`; }).join("") + "</tr>").join("") + "</tbody></table></div>";
+const cap = s => `<p class="cap">${s}</p>`;
+const ex = (h, ps) => `<div class="explainer"><h4>${h}</h4>${ps.map(p => `<p>${p}</p>`).join("")}</div>`;
+const STEPS = [
+ /* ------------------------------ DAY 1 ------------------------------ */
+ {g:"Day 1 · 2026-12-10 · first load", day:"Day 1 · 12-10", task:"Task 1", nav:"Ingest → bronze", title:"Task 1: the files are copied into bronze",
+  reads:"10 files of 12-10 + manifest", writes:"10 bronze tables",
+  what:["The manifest says the day is complete and lists all 10 files. Auto Loader then loads each file into its bronze table, one table after another. Nothing is changed: every column is kept as text, and two columns are added that say which day and which file each row came from."],
+  body: T(["bronze table","rows for 12-10"],[["orders_raw","280"],["payments_raw","112"],["shipments_raw","254"],["returns_raw","5"],["clickstream_raw","1,302"],["customers_raw","99"],["products_raw","50"],["coupons_raw · fx_rates_raw · inventory_raw","50 · 5 · 250"]]) +
+   cap("our sample order, exactly as delivered") + T(["_ingest_date","order_id","customer_id","status","items"],[["2026-12-10","ORD-20261210-00000065","C0000016","PLACED","[{\"line_no\":1,…}] (still JSON text)"]]),
+  chk:"R1: the manifest says 280 order rows, bronze has 280 (and the same check for the other 9 files). R2: the order money per currency matches the manifest."},
+ {g:"", day:"Day 1 · 12-10", task:"Task 2", nav:"Silver", title:"Task 2: clean, check and remove duplicates",
+  reads:"bronze rows of 12-10", writes:"12 silver tables",
+  what:["Text becomes real types (dates, numbers). Each row is checked against rules; a broken row goes to the quarantine table with the reason. Duplicates are removed. The order's items, which arrived as one JSON list, become one row per item.","Order inside the task: fx_rates first (the other datasets check their currency against it), then customers, products, coupons and inventory, orders, payments, shipments, returns, clicks, and last the quarantine table."],
+  body: T(["dataset","rows in bronze","kept","quarantined","duplicates removed"],[["orders","280","274","d|2","4"],["customers","99","99","0","0"],["clickstream","1,302","1,294","0","8"]]) +
+   cap("our order: 1 order with 3 items becomes 3 rows") + T(["order_id","line_no","product_id","quantity","line_amount"],[["ORD-20261210-00000065","n|1","P00008","1","4587.55"],["ORD-20261210-00000065","n|2","P00042","4","10116.00"],["ORD-20261210-00000065","n|3","P00005","1","899.00"]]) +
+   cap("every customer gets a fingerprint (md5 of city, state, country, tier)") + T(["customer_id","city","loyalty_tier","record_hash"],[["C0000007","Jaipur","Bronze","a53d31c9…"],["C0000016","Chennai","Bronze","95c7b909…"],["C0000022","Chennai","Silver","8eeb1dcb…"]]),
+  chk:"R3: 280 order rows in bronze = 274 kept + 2 quarantined + 4 duplicates. Nothing lost."},
+ {g:"", day:"Day 1 · 12-10", task:"Task 3", nav:"Dimensions", title:"Task 3: the dimensions are created",
+  reads:"silver customer and product lists", writes:"dim_product, dim_customer, dim_coupon, dim_warehouse, dim_date",
+  what:["This is the very first run, so the dimension tables do not exist yet and there is nothing to compare with. Every product and every customer is simply new (I).","Order inside the task: dim_product (50 products), dim_customer (99 customers, each version 1), dim_coupon (50), dim_warehouse (5), dim_date (730 days, made only on this first run)."],
+  body: T(["customer_sk","customer_id","version","city","effective_from","effective_to","is_current"],[["n|-959190732703497246","C0000007","1","Jaipur","1900-01-01","9999-12-31","true"],["n|5529005827735374822","C0000016","1","Chennai","1900-01-01","9999-12-31","true"],["n|-2294593396130487227","C0000022","1","Chennai","1900-01-01","9999-12-31","true"]]) +
+   ex("What is customer_sk?", ["A customer can have several versions over time (see Day 2), so customer_id alone cannot point to one row. Each version gets its own key: <code>customer_sk = xxhash64(customer_id, effective_from)</code>. The same input always gives the same key, so running the day again gives the same keys."]),
+  chk:"R6: 99 active customers in dim_customer = 99 rows in today's customer file."},
+ {g:"", day:"Day 1 · 12-10", task:"Task 4", nav:"Facts", title:"Task 4: the order lines are joined to the dimensions",
+  reads:"silver order lines, payments, … + the dimensions", writes:"6 fact tables",
+  what:["fact_order_item is built first. Each order line looks up the customer version that was valid when the order was placed (12-10 at 18:46: C0000016 was in Chennai, version 1), the product's cost, the coupon and the currency rate. The money is converted to INR and the margin is worked out.","Then fact_payment, fact_shipment, fact_return, fact_web_session and fact_inventory_daily (250 rows)."],
+  body: T(["order_id","line_no","customer_sk","product","line_amount_inr","margin_inr","status"],[["ORD-20261210-00000065","1","5529005827735374822","Levis Classic Shirt","4587.55","848.83","n|PLACED"],["ORD-20261210-00000065","2","5529005827735374822","Funskool Neo Toy Train","10116.00","2389.56","n|PLACED"],["ORD-20261210-00000065","3","5529005827735374822","Mamaearth Max Hair Oil","899.00","239.51","n|PLACED"]]),
+  chk:"Checked at the end (task 6): R4, all 697 order lines of the day reached gold; R5, the same money in silver and gold (3,059,915.15)."},
+ {g:"", day:"Day 1 · 12-10", task:"Task 5", nav:"Marts", title:"Task 5: the business tables are built",
+  reads:"the facts and dimensions", writes:"5 marts",
+  what:["The marts add up the facts for the dashboard: daily sales, customer 360, funnel, delivery on time, stock health.","The 12-10 file also contained status updates of orders placed on 12-04 to 12-09, so daily sales is rebuilt for 7 order dates: 12-04 to 12-10."],
+  body: "",
+  chk:"Checked at the end (task 6): R7, the marts' total = the facts' total for those 7 dates (3,452,527.33)."},
+ {g:"", day:"Day 1 · 12-10", task:"Task 6", nav:"Checks", title:"Task 6: every number is checked",
+  reads:"everything", writes:"ops tables",
+  what:["The final checks run: unique keys, one current row per customer, every order line has a customer, a date and a rate, R4, R5, R7. All pass, so nothing is undone.","One row goes into ops.pipeline_runs: SUCCESS, products I 50, customers I 99. Day 1 is done."],
+  body: "", chk:"Day 1: SUCCESS."},
+ /* ------------------------------ DAY 2 ------------------------------ */
+ {g:"Day 2 · 2026-12-11 · incremental load", day:"Day 2 · 12-11", task:"Task 1", nav:"Ingest → bronze", title:"Task 1: only the new files are loaded",
+  reads:"the 12-11 files", writes:"bronze (adds the 12-11 rows)",
+  what:["Auto Loader looks at its memory (the checkpoint): the 12-10 files are already loaded, so it loads only the 12-11 files. This is the <b>incremental load</b>: old files are never read again.","Our order arrives again, because it was shipped. It is a new row in bronze with a newer time."],
+  body: T(["bronze table","rows for 12-11"],[["orders_raw","294"],["customers_raw","101 (2 duplicate rows inside)"],["products_raw","50"],["payments_raw · shipments_raw · returns_raw","119 · 266 · 6"]]) +
+   cap("our order, second time") + T(["_ingest_date","order_id","status","updated_at"],[["2026-12-10","ORD-20261210-00000065","PLACED","2026-12-10T19:10:54Z"],["n|2026-12-11","ORD-20261210-00000065","c|SHIPPED","c|2026-12-11T09:19:09Z"]]),
+  chk:"R1: 294 order rows in the manifest = 294 in bronze for 12-11."},
+ {g:"", day:"Day 2 · 12-11", task:"Task 2", nav:"Silver", title:"Task 2: the 12-11 rows are cleaned",
+  reads:"bronze rows of 12-11 only", writes:"the 12-11 part of each silver table",
+  what:["The same cleaning as day 1, only for today's rows. The customer list now looks different from yesterday's: some fingerprints changed, one customer is missing, one is new. Nobody tells us what changed; task 3 has to find it."],
+  body: T(["dataset","rows in bronze","kept","quarantined","duplicates removed"],[["orders","294","287","d|1","6"],["customers","101","99","0","2"],["clickstream","1,280","1,268","0","12"]]) +
+   cap("the customer list, yesterday vs today") + T(["customer_id","in the 12-10 file","in the 12-11 file","record_hash"],[["C0000016","Chennai, Bronze","c|Mumbai, Bronze","95c7b909… → c|0b9b474d…"],["C0000022","Chennai, Silver","c|Chennai, Gold","8eeb1dcb… → c|dfacd7b0…"],["C0000007","Jaipur, Bronze","d|missing","a53d31c9… → d|none"],["C0000100","not there","n|Indore, Silver","none → n|09942ccb…"],["C0000101","not there","not there (but has orders today!)","none"]]),
+  chk:"R3: 294 order rows = 287 kept + 1 quarantined + 6 duplicates."},
+ {g:"", day:"Day 2 · 12-11", task:"Task 3", nav:"Dimensions (CDC)", title:"Task 3: CDC finds what changed, SCD applies it",
+  reads:"today's customer and product lists + the dimensions", writes:"dim_product, dim_customer (+ staging and log tables)",
+  what:["<b>Find the changes (CDC).</b> Today's customer list is joined to the current rows of dim_customer on customer_id (FULL OUTER JOIN, so customers on only one side are kept) and the fingerprints are compared. Each difference gets a letter. The decisions are saved in <code>ops.stage_customer_changes</code> before anything changes.","<b>Apply them (SCD).</b> For customers we keep history (Type 2): the old version is closed and a new version is added. Products first, the same way: P00010 is missing (D: flagged deleted), P00051 is new (I)."],
+  body: T(["customer","letter","why","what happens in dim_customer"],[["C0000016","c|U","fingerprint changed (moved to Mumbai)","close version 1, add version 2"],["C0000022","c|U","fingerprint changed (Silver → Gold)","close version 1, add version 2"],["C0000003, C0000085","c|U","fingerprint changed (city / tier)","close, add a version"],["C0000007","d|D","missing from today's file","is_deleted = true, the row stays"],["C0000100","n|I","new in the file","add version 1"],["the other 94 in the file","–","same fingerprint","nothing"]]) +
+   cap("dim_customer after task 3") + T(["customer_sk","customer_id","ver","city / tier","effective_from","effective_to","is_current","is_deleted"],[["5529005827735374822","C0000016","1","Chennai, Bronze","1900-01-01","c|2026-12-11","c|false","false"],["n|-3018557597560820382","C0000016","n|2","n|Mumbai, Bronze","n|2026-12-11","9999-12-31","true","false"],["n|-7136047030693651105","C0000022","n|2","n|Chennai, Gold","n|2026-12-11","9999-12-31","true","false"],["-959190732703497246","C0000007","1","Jaipur, Bronze","1900-01-01","9999-12-31","true","d|true"],["n|2101089881759667009","C0000100","n|1","n|Indore, Silver","1900-01-01","9999-12-31","true","false"]]) +
+   ex("Why is a deleted customer only flagged?", ["C0000007 closed the account, but their old orders still exist. If we removed the row, those orders would point to nothing. So the row stays and gets <code>is_deleted = true</code>: a <b>soft delete</b>."]),
+  chk:"Delete guard: 1 delete out of 99 = 1%, under the 2% limit (a half-delivered file would stop here). R6: 99 active customers = 99 in the file."},
+ {g:"", day:"Day 2 · 12-11", task:"Task 4", nav:"Facts", title:"Task 4: a placeholder first, then the newer version wins",
+  reads:"silver order lines of 12-11 + the dimensions", writes:"dim_customer (placeholder), 6 fact tables",
+  what:["<b>Step 1: the placeholder.</b> C0000101 placed orders today, but is not in today's customer list, so dim_customer has no row for them. Every order line needs a customer_sk, so task 4 first adds a <b>placeholder</b> row for C0000101.","<b>Step 2: MERGE the order lines.</b> New lines are inserted. Our order 065 already exists from day 1; the incoming copy (SHIPPED) is newer than the stored one (PLACED), so it replaces it."],
+  body: cap("the placeholder added to dim_customer") + T(["customer_sk","customer_id","version","city","loyalty_tier","is_inferred"],[["n|2192248675244836571","C0000101","1","n|Unknown","n|Unknown","n|true"]]) +
+   ex("What is a placeholder, and why do we need one?", ["The shop sends orders and the customer list as separate files. C0000101 signed up and ordered on 12-11, but the 12-11 customer list was made before they signed up, so they only appear in tomorrow's list. This is called a <b>late-arriving customer</b>.","The order cannot wait a day: it needs a customer_sk now. So we create a temporary row with the only thing we know, the id, and mark it <code>is_inferred = true</code> (\"we guessed this row\"). City and tier say \"Unknown\". The order points to this row. When the real details arrive, the row is filled in: that is the <b>F</b> you will see on day 3."]) +
+   cap("fact_order_item: what MERGE did") + T(["order_id","line_no","customer_sk","status","updated_at"],[["ORD-20261210-00000065","1–3","5529005827735374822","c|SHIPPED (was PLACED)","c|2026-12-11 09:19:09 (was 2026-12-10 19:10:54)"],["n|ORD-20261211-00000030","1…","n|2192248675244836571","new order","points to the placeholder"]]) +
+   ex("What does \"the newer version wins\" mean?", ["The same order line can arrive several times: PLACED, then SHIPPED, then DELIVERED. MERGE matches it by its key (order_id + line_no). If the incoming row has a newer <code>updated_at</code>, it <b>replaces</b> the stored row; if it is older (a late copy), it is ignored. So the table always holds the latest status, and never two rows for one line.","Notice that customer_sk did <b>not</b> change: the order was placed on 12-10, when C0000016 still lived in Chennai, so it stays on version 1. New orders from C0000016 after 12-11 00:00 point to version 2 (Mumbai)."]),
+  chk:"Checked at the end (task 6): R4, all 689 order lines of 12-11 reached gold; R5, the same money in silver and gold (2,502,341.92)."},
+ {g:"", day:"Day 2 · 12-11", task:"Task 5", nav:"Marts", title:"Task 5: every touched date is rebuilt",
+  reads:"the facts and dimensions", writes:"5 marts",
+  what:["The 12-11 file touched orders placed from 12-05 to 12-11 (status updates and deliveries), so daily sales is rebuilt for those 7 dates. customer 360 is rebuilt in full and now shows C0000016 in Mumbai, their current version."],
+  body: "", chk:"Checked at the end (task 6): R7, the marts' total = the facts' total (5,066,611.73)."},
+ {g:"", day:"Day 2 · 12-11", task:"Task 6", nav:"Checks", title:"Task 6: every number is checked",
+  reads:"everything", writes:"ops tables",
+  what:["All checks pass. ops.pipeline_runs gets: SUCCESS · products I 1, D 1 · customers U 4, I 1, D 1 · 1 placeholder customer. Day 2 is done."],
+  body: "", chk:"Day 2: SUCCESS."},
+ /* ------------------------------ DAY 3 ------------------------------ */
+ {g:"Day 3 · 2026-12-12 · two special cases", day:"Day 3 · 12-12", task:"Task 3", nav:"The late customer arrives (F)", title:"Task 3: the placeholder is filled in (F)",
+  reads:"today's customer list + dim_customer", writes:"dim_customer",
+  what:["Today C0000101 is in the customer list: Ahmedabad, Gujarat, Gold. CDC compares and finds that the gold row for C0000101 is a placeholder (<code>is_inferred = true</code>) and the customer is now in the file. That combination gets the letter <b>F</b>, for Fill.","F updates the <b>same row</b>: the real city, state, tier, name and email go in, and is_inferred becomes false. No new version is added, and the customer_sk stays the same."],
+  body: T(["customer_sk","customer_id","version","city","loyalty_tier","is_inferred",""],[["2192248675244836571","C0000101","1","Unknown","Unknown","true","end of day 2"],["2192248675244836571","C0000101","1","c|Ahmedabad","c|Gold","c|false","after day 3"]]) +
+   ex("Why fill the row instead of adding a version 2?", ["\"Unknown\" was never a real address; it only meant \"not known yet\". It is not history worth keeping. Filling the same row also keeps the same customer_sk, so every order that already points to it (8 orders of C0000101 in our data) now shows Ahmedabad without being touched."]),
+  chk:"After F, C0000101 counts as an active customer, and R6 still balances."},
+ {g:"", day:"Day 3 · 12-12", task:"Task 3", nav:"A price changes (overwrite)", title:"Task 3: a product's price is overwritten (SCD Type 1)",
+  reads:"today's product list + dim_product", writes:"dim_product",
+  what:["P00012 \"Fortune Ultra Atta\" costs 119 in today's file instead of 129. Its fingerprint changes, so CDC gives it <b>U</b>.","Products use <b>SCD Type 1</b>: the new value simply <b>overwrites</b> the old one in the same row. After this, dim_product only knows 119; 129 is gone from this table."],
+  body: T(["product_id","product_name","unit_price_inr","record_hash",""],[["P00012","Fortune Ultra Atta","129.00","2a7ef3e2…","before (day 2)"],["P00012","Fortune Ultra Atta","c|119.00","c|687c511f…","after (day 3): same row, overwritten"]]) +
+   ex("Overwrite (Type 1) vs new version (Type 2): which, and why?", ["<b>Type 1, overwrite:</b> replace the value, keep no history. Right for a product's current price or a customer's phone number: we only ever need the latest value. (The price actually paid is safe anyway: every order line stores its own unit_price.)","<b>Type 2, new version:</b> close the old row and add a new one. Right for a customer's city and tier: old orders must keep the city the customer had when they ordered (C0000016's order stays in Chennai)."]),
+  chk:"Our order 065 also arrives today as DELIVERED, and MERGE replaces SHIPPED with DELIVERED, the newer version, exactly like on day 2."},
+];
+const stops = document.getElementById("stops"), panel = document.getElementById("panel"), prev = document.getElementById("prev"), next = document.getElementById("next");
+stops.innerHTML = STEPS.map((s, i) => (s.g ? `<div class="grp">${esc(s.g)}</div>` : "") +
+  `<button type="button" id="stop-${i}"><span class="d">${esc(s.task.replace("Task ", "T"))}</span>${esc(s.nav)}</button>`).join("");
+let cur = 0;
+const show = i => {
+  cur = Math.max(0, Math.min(STEPS.length - 1, i));
+  const s = STEPS[cur];
+  STEPS.forEach((_, j) => { const b = document.getElementById("stop-" + j); if (j === cur) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
+  panel.innerHTML = `<div class="top"><span class="daytag">${esc(s.day)}</span><span class="layertag">${esc(s.task)}</span><span class="mute">step ${cur + 1} of ${STEPS.length}</span></div>` +
+    `<h3>${esc(s.title)}</h3><div class="io"><span>reads <b>${esc(s.reads)}</b></span><span>writes <b>${esc(s.writes)}</b></span></div>` +
+    `<div class="what">${s.what.map(p => `<p>${p}</p>`).join("")}</div>${s.body}<p class="chk">${esc(s.chk)}</p>`;
+  prev.disabled = cur === 0; next.disabled = cur === STEPS.length - 1;
+};
+STEPS.forEach((_, i) => document.getElementById("stop-" + i).addEventListener("click", () => show(i)));
+prev.addEventListener("click", () => show(cur - 1));
+next.addEventListener("click", () => show(cur + 1));
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input,textarea")) return;
+  if (e.key === "ArrowRight") show(cur + 1);
+  if (e.key === "ArrowLeft") show(cur - 1);
+});
+show(0);
+}
+
+</script>
+</body>
+</html>

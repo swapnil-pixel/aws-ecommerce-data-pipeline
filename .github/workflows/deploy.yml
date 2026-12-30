@@ -1,18 +1,21 @@
-# CI/CD: every push to master tests the code and deploys it to AWS.
+# v2 CI/CD: every push checks the Python code, then uploads the Airflow folder to S3.
 #
-#   glue_jobs/*.py        -> s3://BUCKET/scripts/glue_jobs/   + Glue job definitions created/updated
-#   data_generator/*.py   -> Lambda ecom-source-data-generator (zip also kept in s3://BUCKET/scripts/lambda/)
-#   airflow/ (dags, compose) -> s3://BUCKET/scripts/airflow/  (EC2 dag-sync pulls DAGs within 60 s)
+#   airflow/ (DAGs + docker-compose) -> s3://V2_ECOM_BUCKET/scripts/airflow/
+#   On the EC2, the dag-sync container copies scripts/airflow/dags/ into Airflow every 30 s,
+#   so a DAG pushed to GitHub appears in the Airflow UI about a minute later.
 #
-# AWS login uses GitHub OIDC: no access keys are stored in GitHub.
-# Set these in GitHub -> Settings -> Secrets and variables -> Actions -> Variables:
-#   AWS_DEPLOY_ROLE_ARN   arn:aws:iam::<account id>:role/ecom-github-deploy-role
-#   ECOM_BUCKET           your data lake bucket name
-name: Deploy to AWS
+# The Databricks code is deployed with `databricks bundle deploy` from your laptop.
+#
+# AWS login uses GitHub OIDC: no access keys are stored in GitHub. Set these in
+# GitHub -> your repo -> Settings -> Secrets and variables -> Actions -> Variables:
+#   V2_AWS_DEPLOY_ROLE_ARN   terraform output github_deploy_role_arn
+#   V2_ECOM_BUCKET           terraform output landing_bucket
+# Until both are set, only the check runs (nothing is deployed).
+name: Deploy v2 (Airflow DAGs to S3)
 
 on:
   push:
-    branches: [master, main]
+    branches: [advanced, main, master]
   workflow_dispatch: {}      # "Run workflow" button in the Actions tab
 
 permissions:
@@ -20,71 +23,46 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-aws
+  group: deploy-v2
   cancel-in-progress: false
 
 env:
   AWS_REGION: ap-southeast-2
-  BUCKET: ${{ vars.ECOM_BUCKET }}
-  LAMBDA_NAME: ecom-source-data-generator
+  BUCKET: ${{ vars.V2_ECOM_BUCKET }}
 
 jobs:
-  test:
-    name: Test
+  check:
+    name: Check the code
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - name: Syntax check every Python file
-        run: python -m py_compile data_generator/*.py glue_jobs/*.py airflow/dags/*.py infra/*.py
-      - name: Generator produces a day of data and a manifest
-        run: |
-          python data_generator/generate_data.py --start-date 2026-12-10 --output-dir /tmp/sample
-          test -s /tmp/sample/raw/orders/ingest_date=2026-12-10/orders_20261210.json
-          test -s /tmp/sample/control/manifests/ingest_date=2026-12-10/manifest.json
-          cat /tmp/sample/control/manifests/ingest_date=2026-12-10/manifest.json
+          python-version: "3.11"
+      - name: Every Python file compiles
+        run: python -m py_compile src/ecom/*.py generator/*.py tools/*.py airflow/dags/ecom_v2_*.py
 
   deploy:
-    name: Deploy
-    needs: test
+    name: Upload Airflow to S3
+    needs: check
     runs-on: ubuntu-latest
-    if: vars.AWS_DEPLOY_ROLE_ARN != '' && vars.ECOM_BUCKET != ''
+    if: vars.V2_AWS_DEPLOY_ROLE_ARN != '' && vars.V2_ECOM_BUCKET != ''
     steps:
       - uses: actions/checkout@v4
 
       - name: Log in to AWS (OIDC, no keys)
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-to-assume: ${{ vars.V2_AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Upload Glue scripts
-        run: |
-          aws s3 sync glue_jobs/ "s3://$BUCKET/scripts/glue_jobs/" \
-            --delete --exclude "*" --include "*.py"
-
-      - name: Create or update Glue jobs
-        run: |
-          pip install --quiet boto3
-          python infra/deploy_glue_jobs.py --bucket "$BUCKET" --region "$AWS_REGION"
-
-      - name: Deploy Lambda (source system)
-        run: |
-          cd data_generator
-          zip -q ../generator.zip generate_data.py lambda_function.py
-          cd ..
-          aws s3 cp generator.zip "s3://$BUCKET/scripts/lambda/generator-${GITHUB_SHA}.zip"
-          aws lambda update-function-code --function-name "$LAMBDA_NAME" \
-            --zip-file fileb://generator.zip --query 'LastModified' --output text
-
-      - name: Upload Airflow DAGs and compose file
+      - name: Upload the Airflow folder (DAGs + docker-compose)
         run: |
           aws s3 sync airflow/ "s3://$BUCKET/scripts/airflow/" --delete \
-            --exclude "logs/*" --exclude ".env" --exclude "*__pycache__*"
+            --exclude "logs/*" --exclude ".env" --exclude "*__pycache__*" \
+            --exclude "dags/ecom_daily_pipeline.py"
 
       - name: Summary
         run: |
           echo "### Deployed ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
-          aws s3 ls "s3://$BUCKET/scripts/" --recursive | awk '{print "- " $4}' >> "$GITHUB_STEP_SUMMARY"
+          aws s3 ls "s3://$BUCKET/scripts/airflow/" --recursive | awk '{print "- " $4}' >> "$GITHUB_STEP_SUMMARY"

@@ -1,7 +1,8 @@
 #!/bin/bash
 # EC2 user data for Amazon Linux 2023: bootstraps the Airflow server.
 # Paste into "Advanced details -> User data" when launching the instance,
-# after setting BUCKET below. It runs once, as root, on first boot.
+# after setting BUCKET below (v2: the landing bucket, terraform output landing_bucket;
+# ALERTS_TOPIC_ARN is optional). It runs once, as root, on first boot.
 # Log: /var/log/cloud-init-output.log   (look for "BOOTSTRAP FINISHED")
 #
 # What it does:
@@ -14,6 +15,7 @@ set -euxo pipefail
 
 BUCKET="YOUR_BUCKET_NAME"
 REGION="ap-southeast-2"
+ALERTS_TOPIC_ARN=""            # optional (v2): terraform output alerts_topic_arn
 AIRFLOW_HOME_DIR=/home/ec2-user/airflow
 
 # 1. Docker + Compose
@@ -41,11 +43,12 @@ AIRFLOW_UID=1000
 AIRFLOW_ADMIN_USER=admin
 AIRFLOW_ADMIN_PASSWORD=${ADMIN_PASSWORD}
 FERNET_KEY=${FERNET_KEY}
+ALERTS_TOPIC_ARN=${ALERTS_TOPIC_ARN}
 EOF
 chown -R ec2-user:ec2-user "$AIRFLOW_HOME_DIR"
 chmod 600 "$AIRFLOW_HOME_DIR/.env"
 
-# 4. Start Airflow (first start takes 3-5 minutes: image pull + database setup)
+# 4. Start Airflow (first start takes 5-8 minutes: image pull, Databricks provider install, database setup)
 cd "$AIRFLOW_HOME_DIR"
 docker compose up -d
 

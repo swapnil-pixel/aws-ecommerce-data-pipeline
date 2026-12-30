@@ -38,3 +38,21 @@ variable "airflow_role_name" {
   type        = string
   default     = ""
 }
+
+variable "create_airflow_role" {
+  description = "true = Terraform creates the Airflow EC2 role named airflow_role_name (new setup). false = the role already exists."
+  type        = bool
+  default     = false
+}
+
+variable "github_repo" {
+  description = "Your GitHub repository as owner/name, e.g. ravi-kumar/aws-ecommerce-data-pipeline. Empty = no GitHub deploy role."
+  type        = string
+  default     = ""
+}
+
+variable "github_oidc_provider_exists" {
+  description = "true if this AWS account already trusts GitHub Actions (an OIDC provider for token.actions.githubusercontent.com exists)."
+  type        = bool
+  default     = false
+}
