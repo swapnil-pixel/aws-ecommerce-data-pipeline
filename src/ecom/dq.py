@@ -38,9 +38,11 @@ def count_duplicate_keys(ctx: Ctx, table: str, keys: list) -> int:
 
 
 def gold_checks(ctx: Ctx) -> list:
+    """The BLOCK and WARN checks on the gold tables. Returns a list of check results."""
     results = []
 
     # 1. keys are unique
+    # table -> the column(s) that must be unique
     key_columns = [("dim_customer", ["customer_sk"]), ("dim_product", ["product_id"]),
                    ("fact_order_item", ["order_id", "line_no"]), ("fact_payment", ["payment_id"]),
                    ("fact_shipment", ["shipment_id"]), ("fact_return", ["return_id"]),
@@ -51,30 +53,38 @@ def gold_checks(ctx: Ctx) -> list:
 
     # 2. SCD2 history is consistent
     dim = ctx.spark.table(ctx.t("gold", "dim_customer"))
+    # customers with more than one current row
     two_current = dim.where("is_current").groupBy("customer_id").count().where("count > 1").count()
     results.append(check("gold", "dim_customer", "one current row per customer", two_current))
     # each version must end exactly where the next one starts (no gap, no overlap)
     by_customer = Window.partitionBy("customer_id").orderBy("effective_from")
+    # lead() = the next version's start; it must equal this version's end
     with_next = dim.withColumn("next_from", F.lead("effective_from").over(by_customer))
     broken = with_next.where(F.col("next_from").isNotNull() & (F.col("effective_to") != F.col("next_from"))).count()
     results.append(check("gold", "dim_customer", "SCD2 versions do not overlap or leave gaps", broken))
 
     # 3. today's order lines are complete
+    # today's order lines in gold
     items = read_day(ctx, "gold", "fact_order_item")
     n_items = items.count()
+    # the point-in-time join found no customer version
     no_customer = items.where(F.col("customer_sk").isNull()).count()
     results.append(check("gold", "fact_order_item", "order lines have a customer version", no_customer,
                          rows_checked=n_items))
     products = ctx.spark.table(ctx.t("gold", "dim_product"))
+    # product not in dim_product (left_anti keeps rows with no match)
     unknown_product = items.join(products, "product_id", "left_anti").count()
     results.append(check("gold", "fact_order_item", "order lines have a known product", unknown_product, "WARN",
                          rows_checked=n_items))
     dates = ctx.spark.table(ctx.t("gold", "dim_date")).select("date_key")
+    # date_key not in dim_date
     unknown_date = items.join(dates, "date_key", "left_anti").count()
     results.append(check("gold", "fact_order_item", "order lines have a date in dim_date", unknown_date,
                          rows_checked=n_items))
+    # no FX rate found
     no_rate = items.where(F.col("fx_rate").isNull()).count()
     results.append(check("gold", "fact_order_item", "every order line has an FX rate", no_rate, rows_checked=n_items))
+    # coupon bigger than the line amount
     negative = items.where(F.col("net_amount_inr") < 0).count()
     results.append(check("gold", "fact_order_item", "no negative net amounts", negative, rows_checked=n_items))
     return results
@@ -86,6 +96,7 @@ def reconciliations(ctx: Ctx, checks: list) -> list:
     fact = ctx.spark.table(ctx.t("gold", "fact_order_item"))
 
     # R4: every silver order line of the day is in gold
+    # R4: count today's silver order lines, and how many of them exist in gold
     n_silver = silver.count()
     found = silver.join(fact.select("order_id", "line_no"), ["order_id", "line_no"]).count()
 
@@ -96,6 +107,7 @@ def reconciliations(ctx: Ctx, checks: list) -> list:
     gold_amount = float(same_version.agg(F.sum("f.line_amount")).first()[0] or 0)
 
     results = [
+        # the reconciliation rows (saved to ops.reconciliation)
         recon("R4", "order lines of the day present in fact_order_item", n_silver, found),
         recon("R5", "order line amounts (local currency): silver = gold", silver_amount, gold_amount, 0.01),
     ]
@@ -105,6 +117,7 @@ def reconciliations(ctx: Ctx, checks: list) -> list:
     checks.append(check("gold", "fact_order_item", "R5 money silver = gold", 0 if r5_ok else 1))
 
     # R7: the mart's net sales = the facts' net sales, for every date the mart rebuilt
+    # the dates task 5 rebuilt
     dates = load_state(ctx, "mart_sales_dates") or []
     if dates:
         mart = ctx.spark.table(ctx.t("gold", "mart_daily_sales")).where(in_dates("order_date", dates))
@@ -118,12 +131,14 @@ def reconciliations(ctx: Ctx, checks: list) -> list:
 
 
 def warnings(ctx: Ctx) -> list:
+    """Checks that only warn: unusual order volume, payment amount different from the order."""
     results = []
     # new orders today vs the average of the previous 7 days
     placed = ctx.spark.table(ctx.t("silver", "orders")).where(F.col("status") == "PLACED")
     per_day = {}
     for row in placed.groupBy("ingest_date").count().collect():
         per_day[row["ingest_date"].isoformat()] = row["count"]
+    # today's count, and the counts of earlier days
     today = per_day.pop(ctx.ds, 0)
     previous = []
     for day in sorted(per_day):              # oldest first, so [-7:] = the 7 most recent days
@@ -137,6 +152,7 @@ def warnings(ctx: Ctx) -> list:
                              "WARN", today, detail=f"today {today}, average {average:.0f}"))
 
     # money captured for an order = the order amount
+    # money captured per order today vs the order amount (more than 1 apart = mismatch)
     paid = read_day(ctx, "silver", "payments").where(F.col("status") == "CAPTURED")
     paid = paid.groupBy("order_id").agg(F.sum("amount").alias("paid"))
     amounts = ctx.spark.table(ctx.t("silver", "orders")).select("order_id", "order_amount")
@@ -146,13 +162,16 @@ def warnings(ctx: Ctx) -> list:
 
 
 def run(ctx: Ctx) -> None:
+    """Task 6: run all checks, save them, restore gold if a BLOCK check failed, log the run."""
     start(ctx)
+    # 1. run every check and reconciliation, and save the results
     checks = gold_checks(ctx)
     recons = reconciliations(ctx, checks)
     checks = checks + warnings(ctx)
     record_recon(ctx, recons)
     record_checks(ctx, checks)
 
+    # 2. any BLOCK check failed? then put gold back to how it was before this run
     failed = failed_blocks(checks)
     status = "SUCCESS"
     message = ""
@@ -165,6 +184,7 @@ def run(ctx: Ctx) -> None:
         message = "; ".join(reasons)
         restored = restore_gold(ctx)
 
+    # 3. one summary row for this run in ops.pipeline_runs
     failed_warnings = []
     for c in checks:
         if c["severity"] == "WARN" and not c["passed"]:
@@ -178,6 +198,7 @@ def run(ctx: Ctx) -> None:
     append(ctx, run_row, ctx.t("ops", "pipeline_runs"))
 
     for c in checks:
+        # 4. print every check in the job log, e.g. [PASS] BLOCK dim_customer: unique key customer_sk
         result = "PASS" if c["passed"] else "FAIL"
         extra = "" if c["passed"] else f" ({c['rows_failed']} rows)"
         print(f"[{result}] {c['severity']:<5} {c['table']}: {c['check']}{extra}")

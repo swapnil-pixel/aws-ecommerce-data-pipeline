@@ -40,6 +40,8 @@ def distinct_dates(df, column: str) -> list:
 
 
 def daily_sales(ctx: Ctx, touched: list) -> list:
+    """mart_daily_sales: sales per order_date x category x channel, rebuilt for every date
+    today's delivery touched. Returns those dates."""
     items = ctx.spark.table(ctx.t("gold", "fact_order_item"))
     returns = ctx.spark.table(ctx.t("gold", "fact_return"))
     products = ctx.spark.table(ctx.t("gold", "dim_product")).select("product_id", "category")
@@ -49,8 +51,10 @@ def daily_sales(ctx: Ctx, touched: list) -> list:
     return_dates = distinct_dates(today_returns.join(items, ["order_id", "line_no"]), "order_date")
     dates = sorted(set(touched) | set(return_dates))
 
+    # the order lines of those dates, not cancelled, with their product category
     sold = items.where(in_dates("order_date", dates)).where(F.col("status") != "CANCELLED")
     sold = sold.join(products, "product_id", "left").fillna({"category": "Unknown"})
+    # add up per date, category and channel
     totals = sold.groupBy("order_date", "category", "channel").agg(
         F.countDistinct("order_id").alias("orders"),
         F.sum("quantity").alias("units"),
@@ -66,11 +70,13 @@ def daily_sales(ctx: Ctx, touched: list) -> list:
     refunds = refunds.groupBy("order_date", F.coalesce("category", F.lit("Unknown")).alias("category"), "channel") \
                      .agg(F.sum("refund_inr").alias("returns_inr"))
 
+    # put sales and refunds side by side; no refund = 0
     mart = totals.join(refunds, ["order_date", "category", "channel"], "left")
     mart = mart.withColumn("returns_inr", F.coalesce("returns_inr", F.lit(0)).cast(MONEY))
     mart = mart.withColumn("net_after_returns_inr", (F.col("net_inr") - F.col("returns_inr")).cast(MONEY))
     mart = mart.withColumn("avg_order_value_inr", F.try_divide(F.col("net_inr"), F.col("orders")).cast(MONEY))
     mart = mart.withColumn("date_key", F.date_format("order_date", "yyyyMMdd").cast("int"))
+    # replace exactly those dates in the mart
     replace_where(ctx, mart, ctx.t("gold", "mart_daily_sales"), in_dates("order_date", dates), ["order_date"])
     return dates
 
@@ -78,11 +84,13 @@ def daily_sales(ctx: Ctx, touched: list) -> list:
 def customer_360(ctx: Ctx) -> None:
     """One row per customer who has ordered. RFM = Recency, Frequency, Monetary, each scored
     1 (low) to 5 (high) by NTILE(5): customers are sorted and cut into 5 equal groups."""
+    # all order lines (not cancelled) and all refunds, per customer
     items = ctx.spark.table(ctx.t("gold", "fact_order_item")).where(F.col("status") != "CANCELLED")
     refunds = ctx.spark.table(ctx.t("gold", "fact_return"))
     refunds = refunds.join(items.select("order_id", "line_no", "customer_id"), ["order_id", "line_no"])
     refunds = refunds.groupBy("customer_id").agg(F.sum("refund_inr").alias("refunds_inr"))
 
+    # one row per customer: first and last order, number of orders, money spent
     per_customer = items.groupBy("customer_id").agg(
         F.min("order_date").alias("first_order_date"),
         F.max("order_date").alias("last_order_date"),
@@ -94,10 +102,12 @@ def customer_360(ctx: Ctx) -> None:
     per_customer = per_customer.withColumn(
         "recency_days", F.datediff(F.lit(ctx.ds).cast("date"), "last_order_date"))
 
+    # NTILE(5) over the sorted customers gives 1 (lowest fifth) to 5 (highest fifth)
     rfm = per_customer.withColumn("r_score", F.ntile(5).over(Window.orderBy(F.col("recency_days").desc())))
     rfm = rfm.withColumn("f_score", F.ntile(5).over(Window.orderBy("orders")))
     rfm = rfm.withColumn("m_score", F.ntile(5).over(Window.orderBy("net_spend_inr")))
     days_since_first = F.datediff(F.lit(ctx.ds).cast("date"), "first_order_date")
+    # a simple segment from the scores (the first rule that fits wins)
     rfm = rfm.withColumn("segment",
                          F.when((F.col("r_score") >= 4) & (F.col("f_score") >= 4), "Champions")
                           .when(days_since_first <= 7, "New")
@@ -106,6 +116,7 @@ def customer_360(ctx: Ctx) -> None:
                           .otherwise("Regular"))
     rfm = rfm.withColumn("cohort_month", F.date_format("first_order_date", "yyyy-MM"))
 
+    # city and tier from the customer's CURRENT version (no names, emails or phones)
     current = ctx.spark.table(ctx.t("gold", "dim_customer")).where("is_current").select(
         "customer_id", "city", "state", "loyalty_tier", "is_deleted", "is_inferred")
     mart = rfm.join(current, "customer_id", "left").drop("spend_inr", "refunds_inr")
@@ -114,8 +125,10 @@ def customer_360(ctx: Ctx) -> None:
 
 
 def funnel(ctx: Ctx) -> None:
+    """mart_funnel_daily: per day and device, how many visits reached cart, checkout, purchase."""
     sessions = ctx.spark.table(ctx.t("gold", "fact_web_session"))
     dates = distinct_dates(sessions.where(F.col("ingest_date") == F.lit(ctx.ds).cast("date")), "session_date")
+    # the session dates in today's delivery; bots are left out
     humans = sessions.where(in_dates("session_date", dates)).where(~F.col("is_bot"))
     mart = humans.groupBy("session_date", "device").agg(
         F.count("*").alias("sessions"),
@@ -131,7 +144,9 @@ def funnel(ctx: Ctx) -> None:
 
 
 def delivery_sla(ctx: Ctx) -> None:
+    """mart_delivery_sla: per delivery day, warehouse and carrier, the share delivered on time."""
     ship = ctx.spark.table(ctx.t("gold", "fact_shipment"))
+    # shipments updated today that have a delivery date: rebuild those delivery dates
     delivered_today = ship.where(F.col("last_ingest_date") == F.lit(ctx.ds).cast("date"))
     delivered_today = delivered_today.where(F.col("delivered_date").isNotNull())
     dates = distinct_dates(delivered_today, "delivered_date")
@@ -147,13 +162,16 @@ def inventory_health(ctx: Ctx) -> None:
     today = F.lit(ctx.ds).cast("date")
     inv = ctx.spark.table(ctx.t("gold", "fact_inventory_daily")).where(F.col("snapshot_date") == today)
     demand = ctx.spark.table(ctx.t("gold", "fact_order_item"))
+    # units sold per product over the last 7 days, divided by 7 = average per day
     demand = demand.where(F.col("order_date").between(F.date_sub(today, 6), today))
     demand = demand.where(F.col("status") != "CANCELLED")
     demand = demand.groupBy("product_id").agg((F.sum("quantity") / 7).alias("avg_daily_units"))
+    # spread that over the warehouses (or 1, so we never divide by 0)
     warehouses = ctx.spark.table(ctx.t("gold", "dim_warehouse")).count() or 1
 
     mart = inv.join(demand, "product_id", "left")
     mart = mart.withColumn("avg_daily_units_per_warehouse", F.coalesce(F.col("avg_daily_units"), F.lit(0)) / warehouses)
+    # days of cover = stock / average daily sales (negative stock counts as 0)
     cover = F.round(F.try_divide(F.greatest(F.col("stock_on_hand"), F.lit(0)), F.col("avg_daily_units_per_warehouse")), 1)
     mart = mart.withColumn("days_of_cover", F.when(F.col("avg_daily_units_per_warehouse") > 0, cover))
     mart = mart.select("snapshot_date", "product_id", "warehouse_id", "stock_on_hand", "stock_out", "below_reorder",
@@ -163,7 +181,9 @@ def inventory_health(ctx: Ctx) -> None:
 
 
 def run(ctx: Ctx) -> None:
+    """Task 5: rebuild the 5 marts for the dates today's delivery touched."""
     start(ctx)
+    # the order dates task 4 saved (or just today if there are none)
     touched = load_state(ctx, "touched_order_dates") or [ctx.ds]
     dates = daily_sales(ctx, touched)
     save_state(ctx, "mart_sales_dates", dates)          # task 6 checks these dates (R7)

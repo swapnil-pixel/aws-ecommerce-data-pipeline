@@ -9,6 +9,7 @@ sys.path.insert(0, str(ROOT / "generator"))
 
 @pytest.fixture(scope="session")
 def spark():
+    """One small local Spark session shared by all tests (2 cores, UTC, no web UI)."""
     from pyspark.sql import SparkSession
     s = (SparkSession.builder.master("local[2]").appName("tests")
          .config("spark.sql.shuffle.partitions", "4")

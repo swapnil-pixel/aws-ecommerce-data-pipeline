@@ -21,10 +21,12 @@ LANDING_BUCKET = Variable.get("ecom_v2_landing_bucket", default_var="ecom-landin
 ALERTS_TOPIC = Variable.get("ecom_v2_alerts_topic_arn", default_var="")
 JOB_NAME = Variable.get("ecom_v2_job_name", default_var="ecom_daily_pipeline_dev")
 REGION = Variable.get("aws_region", default_var="ap-southeast-2")
+# the day to process: the date typed when triggering, or yesterday (Airflow fills this in at run time)
 INGEST_DATE = "{{ params.ingest_date or macros.ds_add(ds, -1) }}"
 
 
 def alert_on_failure(context):
+    """Airflow calls this when a task fails: send an e-mail-style alert through SNS (if a topic is set)."""
     if not ALERTS_TOPIC:
         return
     import boto3

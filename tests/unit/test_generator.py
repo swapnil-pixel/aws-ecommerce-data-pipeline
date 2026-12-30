@@ -17,16 +17,19 @@ def fingerprint(df):
 
 
 def test_same_day_same_data(spark):
+    """Generating the same day twice gives exactly the same rows (repeatable data)."""
     assert fingerprint(g.orders_df(spark, D, CFG)) == fingerprint(g.orders_df(spark, D, CFG))
     assert fingerprint(g.customers_df(spark, D, CFG)) == fingerprint(g.customers_df(spark, D, CFG))
 
 
 def test_gift_wrap_appears_from_2026_12_15(spark):
+    """The schema change: gift_wrap is missing before 12-15 and present from 12-15."""
     assert "gift_wrap" not in g.orders_df(spark, date(2026, 12, 14), CFG).columns
     assert "gift_wrap" in g.orders_df(spark, D, CFG).columns
 
 
 def test_orders_contain_the_planted_problems(spark):
+    """The orders file contains the problems the pipeline must handle."""
     o = g.orders_df(spark, D, g.make_settings(20_000))
     assert o.count() > o.dropDuplicates().count()                       # duplicates
     assert o.where(F.col("order_id").contains("-L")).count() > 0         # late orders
@@ -37,18 +40,21 @@ def test_orders_contain_the_planted_problems(spark):
 
 
 def test_items_are_nested_and_priced(spark):
+    """Every order line has a product and a price; the mega seller is there (skew)."""
     items = g.orders_df(spark, D, CFG).where("status = 'PLACED'").select(F.explode("items").alias("i"))
     assert items.where("i.unit_price IS NULL OR i.product_id IS NULL").count() == 0
     assert items.where(F.col("i.product_id") == g.MEGA_SELLER).count() > 0
 
 
 def test_payment_refunds_match_returns(spark):
+    """One refund payment per return."""
     returns = g.returns_df(spark, D, CFG)
     refunds = g.payments_df(spark, D, CFG, returns).where("status = 'REFUNDED'")
     assert refunds.count() == returns.count()
 
 
 def test_customers_change_between_days(spark):
+    """Customers move city between days (SCD2), and the customer count stays stable."""
     a = g.customers_df(spark, date(2026, 12, 14), CFG).dropDuplicates(["customer_id"])
     b = g.customers_df(spark, D, CFG).dropDuplicates(["customer_id"])
     j = a.alias("a").join(b.alias("b"), "customer_id")
@@ -57,6 +63,7 @@ def test_customers_change_between_days(spark):
 
 
 def test_write_day_writes_ten_datasets_and_manifest_last(spark, tmp_path):
+    """write_day writes all 10 datasets in order, and the manifest's row count is right."""
     root = str(tmp_path)
     m = g.write_day(spark, D, g.make_settings(500), root)
     names = [e["dataset"] for e in m["datasets"]]
@@ -67,6 +74,8 @@ def test_write_day_writes_ten_datasets_and_manifest_last(spark, tmp_path):
 
 
 def test_demo_mode_is_small_and_shows_every_cdc_case(spark):
+    """Demo mode: about 100 customers, duplicates, one closed account, one new customer and
+    one product discontinued and launched each day."""
     cfg = g.make_settings(100, demo=True)
     day1 = g.customers_df(spark, date(2026, 12, 10), cfg)
     day2 = g.customers_df(spark, date(2026, 12, 11), cfg)

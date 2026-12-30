@@ -28,6 +28,7 @@ SCHEMAS = ["bronze", "silver", "gold", "ops"]
 
 
 def run(cmd: list) -> str:
+    """Run a command line tool (databricks / aws), print it, stop if it fails, return its output."""
     print("  $ " + " ".join(cmd))
     out = subprocess.run(cmd, capture_output=True, text=True)
     if out.returncode:
@@ -36,6 +37,7 @@ def run(cmd: list) -> str:
 
 
 def main() -> None:
+    """List what will be deleted, ask for confirmation, then delete it in 3 steps."""
     p = argparse.ArgumentParser()
     p.add_argument("--catalog", required=True)
     p.add_argument("--bucket", required=True)

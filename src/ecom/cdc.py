@@ -67,7 +67,9 @@ def check_day_order(ctx: Ctx) -> None:
     loads = ctx.t("ops", "dim_loads")
     if not ctx.exists(loads):
         return
+    # the newest day already loaded into the dimensions
     last = ctx.spark.table(loads).agg(F.max("ingest_date")).first()[0]
+    # today is older than that: refuse, record why, and stop
     if last is not None and ctx.d < last:
         record_checks(ctx, [check("gold", "dim_customer", "days processed in order", 0, passed=False,
                                   detail=f"last loaded {last}")])
@@ -79,7 +81,9 @@ def delete_guard(ctx: Ctx, dimension: str, active: int, snapshot_rows: int, dele
     """A half-delivered file looks like mass deletion. Stop before applying it."""
     if active == 0:          # first load: nothing to protect
         return
+    # job parameter allow_mass_delete=true lets you approve a real mass delete
     allowed = str(ctx.options.get("allow_mass_delete", "false")).lower() == "true"
+    # collect every rule that is broken, as readable text
     problems = []
     if snapshot_rows == 0:
         problems.append("snapshot is empty")
@@ -97,9 +101,11 @@ def delete_guard(ctx: Ctx, dimension: str, active: int, snapshot_rows: int, dele
 def save_changes(ctx: Ctx, dimension: str, changes: DataFrame, key: str) -> DataFrame:
     """Save today's I/U/D/F decisions to ops.stage_<dimension>_changes (replaced every run)
     and add them to the history in ops.cdc_changes. Returns the saved rows."""
+    # 1. replace the staging table with today's decisions, and read them back from it
     stage = ctx.t("ops", f"stage_{dimension}_changes")
     overwrite(ctx, changes, stage)
     saved = ctx.spark.table(stage)
+    # 2. add them to the permanent CDC log (one row per changed key)
     log = saved.select(F.lit(ctx.run_id).alias("run_id"), F.lit(ctx.ds).cast("date").alias("ingest_date"),
                        F.lit("dim_" + dimension).alias("dimension"), F.col("op"), F.col(key).alias("business_key"),
                        F.col("old_hash"), F.col("new_hash"), F.current_timestamp().alias("logged_at"))
@@ -110,6 +116,7 @@ def save_changes(ctx: Ctx, dimension: str, changes: DataFrame, key: str) -> Data
 def count_ops(changes: DataFrame, dimension: str) -> dict:
     """How many I, U, D, F today, e.g. {"I": 1, "U": 4, "D": 1}."""
     counts = {}
+    # one row per code, e.g. (U, 4)
     for row in changes.groupBy("op").count().collect():
         counts[row["op"]] = row["count"]
     if counts:
@@ -126,7 +133,10 @@ def count_ops(changes: DataFrame, dimension: str) -> dict:
 # dim_product: SCD Type 1 (keep only the latest values)
 # --------------------------------------------------------------------------
 def load_products(ctx: Ctx, checks: list) -> dict:
+    """dim_product, SCD Type 1: compare today's product file with gold, save the decisions,
+    check the deletes, then apply I/U/D in one MERGE. Returns the counts, e.g. {"U": 3}."""
     table = ctx.t("gold", "dim_product")
+    # today's full product list (with its record_hash)
     snap = read_day(ctx, "silver", "products_snapshot").drop("ingest_date", "updated_at")
 
     if not ctx.exists(table):                          # first day: every product is new
@@ -138,8 +148,10 @@ def load_products(ctx: Ctx, checks: list) -> dict:
         return {"I": first.count()}
 
     # 1. compare today's snapshot with gold
+    # gold's products with their stored hash; FULL OUTER JOIN keeps products on only one side
     current = ctx.spark.table(table).select("product_id", F.col("record_hash").alias("old_hash"), "is_deleted")
     compared = snap.withColumnRenamed("record_hash", "new_hash").join(current, "product_id", "full_outer")
+    # decide I / U / D for each product (NULL = nothing to do)
     op = (F.when(F.col("old_hash").isNull(), "I")                                       # new product
            .when(F.col("new_hash").isNull() & ~F.col("is_deleted"), "D")                # gone from the file
            .when(F.col("new_hash").isNotNull()
@@ -147,7 +159,9 @@ def load_products(ctx: Ctx, checks: list) -> dict:
     changes = compared.withColumn("op", op).where(F.col("op").isNotNull())
 
     # 2. save the decisions, count them, check the deletes
+    # products active before today (for the delete guard)
     active = current.where(~F.col("is_deleted")).count()
+    # save the decisions to ops.stage_product_changes and ops.cdc_changes
     changes = save_changes(ctx, "product", changes, "product_id")
     counts = count_ops(changes, "dim_product")
     delete_guard(ctx, "dim_product", active, snap.count(), counts.get("D", 0), checks)
@@ -181,6 +195,7 @@ def load_products(ctx: Ctx, checks: list) -> dict:
 # --------------------------------------------------------------------------
 def first_customer_load(ctx: Ctx, snap: DataFrame, table: str) -> dict:
     """First day: every customer gets version 1, valid from FAR_PAST to FAR_FUTURE."""
+    # the columns dim_customer has but the snapshot does not are added one by one
     first = snap.withColumn("effective_from", F.to_timestamp(F.lit(FAR_PAST)))
     first = first.withColumn("effective_to", F.to_timestamp(F.lit(FAR_FUTURE)))
     first = first.withColumn("is_current", F.lit(True))
@@ -196,19 +211,25 @@ def first_customer_load(ctx: Ctx, snap: DataFrame, table: str) -> dict:
 
 
 def load_customers(ctx: Ctx, checks: list) -> dict:
+    """dim_customer, SCD Type 2 (+ Type 1 columns): compare, save, check, then apply in 4 steps.
+    Returns the counts, e.g. {"I": 1, "U": 4, "D": 1}."""
     table = ctx.t("gold", "dim_customer")
+    # today's full customer list, with record_hash (Type 2 columns) and type1_hash
     snap = read_day(ctx, "silver", "customers_snapshot").drop("ingest_date", "updated_at")
     if not ctx.exists(table):
         return first_customer_load(ctx, snap, table)
+    # a new version starts (and the old one ends) at midnight of the delivery day
     today_midnight = F.to_timestamp(F.lit(f"{ctx.ds} 00:00:00"))
 
     # 1. compare today's snapshot with the CURRENT version of each customer in gold
     dim = ctx.spark.table(table)
     current = dim.where("is_current").select(
         "customer_id", F.col("record_hash").alias("old_hash"), "is_inferred", F.col("is_deleted").alias("was_deleted"))
+    # the highest version number per customer: the next version is this + 1
     last_version = dim.groupBy("customer_id").agg(F.max("version").alias("max_version"))
     compared = snap.withColumnRenamed("record_hash", "new_hash").join(current, "customer_id", "full_outer")
     compared = compared.join(last_version, "customer_id", "left")
+    # customers only in the snapshot have no gold row: treat is_inferred NULL as false
     is_inferred = F.coalesce(F.col("is_inferred"), F.lit(False))
     op = (F.when(is_inferred & F.col("new_hash").isNotNull(), "F")                  # placeholder gets real values
            .when(is_inferred, F.lit(None))                                          # placeholder still waiting
@@ -219,12 +240,14 @@ def load_customers(ctx: Ctx, checks: list) -> dict:
     changes = compared.withColumn("op", op).where(F.col("op").isNotNull())
 
     # 2. save the decisions, count them, check the deletes
+    # real, active customers before today (for the delete guard)
     active = current.where(~F.col("is_inferred") & ~F.col("was_deleted")).count()
     changes = save_changes(ctx, "customer", changes, "customer_id")
     counts = count_ops(changes, "dim_customer")
     delete_guard(ctx, "dim_customer", active, snap.count(), counts.get("D", 0), checks)
     if failed_blocks(checks):
         return counts
+    # steps 3 and 4 read the decisions from the staging table, not from gold (which they change)
     stage = ctx.t("ops", "stage_customer_changes")
 
     # 3. change the current rows: U = close the version, D = soft delete, F = fill the placeholder
@@ -244,6 +267,7 @@ def load_customers(ctx: Ctx, checks: list) -> dict:
     """)
 
     # 4. insert the new current version for I (version 1) and U (previous version + 1)
+    # I and U rows from the staging table; the lines below fill in the SCD2 columns
     new_rows = ctx.spark.table(stage).where(F.col("op").isin("I", "U"))
     new_rows = new_rows.withColumn("effective_from", F.when(F.col("max_version").isNull(),
                                                             F.to_timestamp(F.lit(FAR_PAST)))
@@ -257,9 +281,11 @@ def load_customers(ctx: Ctx, checks: list) -> dict:
     new_rows = new_rows.withColumn("loaded_at", F.current_timestamp())
     new_rows = new_rows.withColumn("record_hash", F.col("new_hash"))
     new_rows = new_rows.withColumn("customer_sk", customer_sk("customer_id", "effective_from"))
+    # same column order as the table, then add the rows
     append(ctx, new_rows.select(*DIM_CUSTOMER_COLUMNS), table)
 
     # 5. Type 1 columns (name, email, phone, opt-in): overwrite on EVERY version of the customer
+    # give today's Type 1 values a name SQL can use
     snap.select("customer_id", *TYPE1_COLUMNS, "type1_hash").createOrReplaceTempView("customer_type1_today")
     ctx.sql(f"""
         MERGE INTO {table} AS t
@@ -276,12 +302,15 @@ def load_customers(ctx: Ctx, checks: list) -> dict:
 # Small dimensions
 # --------------------------------------------------------------------------
 def load_small_dimensions(ctx: Ctx) -> None:
+    """dim_coupon and dim_warehouse: replaced with today's lists. dim_date: made once, never changed."""
     overwrite(ctx, read_day(ctx, "silver", "coupons").drop("ingest_date"), ctx.t("gold", "dim_coupon"))
+    # the warehouses are taken from today's inventory file (one row each)
     warehouses = read_day(ctx, "silver", "inventory").select("warehouse_id", "warehouse_city", "region").distinct()
     overwrite(ctx, warehouses, ctx.t("gold", "dim_warehouse"))
     if ctx.exists(ctx.t("gold", "dim_date")):
         return
     rows = []
+    # one row per day: key 20261210, the date, year, month, weekday, weekend flag, holiday name
     for i in range(730):                      # 2026-01-01 to 2027-12-31
         d = date(2026, 1, 1) + timedelta(days=i)
         rows.append((int(d.strftime("%Y%m%d")), d, d.year, d.month, d.strftime("%B"), d.day, d.strftime("%A"),
@@ -294,6 +323,7 @@ def load_small_dimensions(ctx: Ctx) -> None:
 def restore_gold(ctx: Ctx) -> list:
     """Put every gold table back to the version saved at the start of this run.
     A table created during this run is dropped. Returns what was done."""
+    # the versions task 3 saved at the start of this run: {"dim_customer": 7, ...}
     before = load_state(ctx, "gold_versions_before") or {}
     actions = []
     for name in GOLD_TABLES:
@@ -301,21 +331,26 @@ def restore_gold(ctx: Ctx) -> list:
         if not ctx.exists(table):
             continue
         version = before.get(name)
+        # the table did not exist before this run: remove it
         if version is None:
             ctx.sql(f"DROP TABLE {table}")
             actions.append(f"dropped {name}")
+        # the table changed during this run: go back to the saved version (Delta time travel)
         elif ctx.version(table) != version:
             ctx.sql(f"RESTORE TABLE {table} TO VERSION AS OF {version}")
             actions.append(f"restored {name} to v{version}")
     loads = ctx.t("ops", "dim_loads")
     if ctx.exists(loads):
+        # forget that this run loaded the dimensions
         ctx.sql(f"DELETE FROM {loads} WHERE run_id = '{ctx.run_id}'")
     return actions
 
 
 def run(ctx: Ctx) -> None:
+    """Task 3: save gold versions -> products -> customers -> small dims -> R6 -> restore if a BLOCK check failed."""
     start(ctx)
     check_day_order(ctx)
+    # remember every gold table's version now, before anything changes
     versions = {}
     for name in GOLD_TABLES:
         versions[name] = ctx.version(ctx.t("gold", name))
@@ -323,11 +358,13 @@ def run(ctx: Ctx) -> None:
 
     checks = []
     products = load_products(ctx, checks)
+    # customers only if the products step passed its checks
     customers = {}
     if not failed_blocks(checks):
         customers = load_customers(ctx, checks)
     if not failed_blocks(checks):
         load_small_dimensions(ctx)
+        # write down that this day's dimensions are loaded (used by check_day_order next time)
         loaded = ctx.spark.createDataFrame([("dim_customer", ctx.d, ctx.run_id, datetime.utcnow())],
                                            "dimension string, ingest_date date, run_id string, loaded_at timestamp")
         append(ctx, loaded, ctx.t("ops", "dim_loads"))
@@ -342,6 +379,7 @@ def run(ctx: Ctx) -> None:
                         rows_checked=snapshot_rows, passed=snapshot_rows == active_now))
     record_checks(ctx, checks)
 
+    # a BLOCK check failed: undo this run's changes to gold, then stop with a clear message
     failed = failed_blocks(checks)
     if failed:
         restored = restore_gold(ctx)

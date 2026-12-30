@@ -29,12 +29,16 @@ with DAG(
 
     @task
     def list_dates(params=None) -> list:
+        """Turn the start and end date into a list, one item per day, oldest first:
+        [{"ingest_date": "2026-12-10"}, {"ingest_date": "2026-12-11"}, ...]"""
         first = date.fromisoformat(params["start_date"])
         last = date.fromisoformat(params["end_date"])
         if last < first:
             raise ValueError("end_date is before start_date")
         return [{"ingest_date": (first + timedelta(days=i)).isoformat()} for i in range((last - first).days + 1)]
 
+    # one Databricks run per date from list_dates (dynamic task mapping),
+    # max_active_tis_per_dagrun=1 = one at a time
     DatabricksRunNowOperator.partial(
         task_id="run_day",
         databricks_conn_id="databricks_default",

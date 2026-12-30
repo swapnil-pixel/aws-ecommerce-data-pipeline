@@ -63,7 +63,10 @@ GIFT_WRAP_FROM = date(2026, 12, 15)       # schema change: new field in orders
 ROWS_PER_FILE = 1_000_000                 # gzip files cannot be split: keep them modest
 MEGA_SELLER = "P00042"                    # gets 8% of all order lines (skew)
 
+# Lists below: a value repeated N times is N times as likely to be picked.
+# e.g. 85 x INR out of 100 = 85% of orders are in INR
 CURRENCIES = ["INR"] * 85 + ["USD"] * 5 + ["EUR"] * 3 + ["GBP"] * 2 + ["AED"] * 3 + ["SGD"] * 2
+# INR per 1 unit of each currency (the daily rate moves +/- 1% around this)
 FX_BASE = {"INR": 1.0, "USD": 84.2, "EUR": 89.6, "GBP": 106.3, "AED": 22.9, "SGD": 62.4}
 CHANNELS = ["app"] * 55 + ["web"] * 40 + ["marketplace"] * 5
 DEVICES = ["android"] * 50 + ["ios"] * 25 + ["desktop"] * 15 + ["mobile_web"] * 10
@@ -71,6 +74,7 @@ PAYMENT_METHODS = ["UPI"] * 45 + ["CARD"] * 25 + ["NET_BANKING"] * 8 + ["WALLET"
 CARRIERS = ["Delhivery", "BlueDart", "Ekart", "XpressBees", "DTDC"]
 RETURN_REASONS = ["DAMAGED", "WRONG_ITEM", "NOT_AS_DESCRIBED", "CHANGED_MIND", "SIZE_ISSUE"]
 HOUR_WEIGHTS = [1, 1, 1, 1, 1, 1, 2, 3, 4, 5, 6, 6, 6, 6, 6, 6, 7, 8, 9, 10, 9, 7, 4, 2]
+# days from order to delivery
 DELIVERY_DAYS = [2, 2, 3, 3, 3, 4, 4, 5, 6]   # promised: 4 days -> about 78% on time
 PROMISED_DAYS = 4
 
@@ -88,6 +92,7 @@ LAST_NAMES = ["Sharma", "Patil", "Iyer", "Reddy", "Gupta", "Kulkarni", "Nair", "
               "Desai", "Rao", "Singh", "Das", "Shah", "Khan", "Muvva", "Bose", "Menon"]
 
 # category -> sub-category -> (product nouns, price range in INR); brands per category
+# Every product is made from: category -> sub-category -> (nouns, price range)
 CATALOGUE = {
     "Electronics": {"Audio": (["Earbuds", "Headphones", "Speaker"], (999, 24990)),
                     "Computers": (["Keyboard", "Mouse", "Monitor", "USB Hub"], (599, 32990)),
@@ -139,6 +144,7 @@ COUPONS = [  # code, discount %, minimum order value INR, valid from, valid to
     ("XMAS20", 20, 1999, "2026-12-20", "2026-12-26"), ("NEWYEAR25", 25, 2499, "2026-12-30", "2027-01-02"),
     ("APP5", 5, 0, "2026-11-01", "2027-06-30"), ("FREESHIP", 5, 499, "2026-11-01", "2027-06-30"),
 ]
+# the FLASH01..FLASH42 coupons: short campaigns spread over the first 90 days
 for _i in range(1, 43):  # 42 more short campaigns: 50 coupons in all
     _start = EPOCH + timedelta(days=(_i * 5) % 90)
     COUPONS.append((f"FLASH{_i:02d}", 5 + (_i * 7) % 26, (_i * 250) % 3000,
@@ -195,6 +201,7 @@ def day_index(d: date) -> int:
 
 def orders_on(d: date, cfg: dict) -> int:
     """How many new orders on day d: the setting, plus or minus 5%."""
+    # same date + same setting -> same seed -> same number every time
     n = cfg["orders_per_day"]
     return rnd("orders", d, n).randint(int(n * 0.95), int(n * 1.05))
 
@@ -206,6 +213,7 @@ def customers_on(d: date, cfg: dict) -> int:
 
 
 def sessions_on(d: date, cfg: dict) -> int:
+    """How many website/app visits on day d: 3.5 per order."""
     return int(orders_on(d, cfg) * 3.5)
 
 
@@ -215,12 +223,14 @@ def sessions_on(d: date, cfg: dict) -> int:
 def u(*parts) -> Column:
     """A number between 0 and 1 made from a hash of the given values or columns.
     Same parts in, same number out, on any machine."""
+    # turn plain Python values into Spark literal columns, so they can be hashed together
     cols = []
     for p in parts:
         if isinstance(p, Column):
             cols.append(p)
         else:
             cols.append(F.lit(p))
+    # hash -> a whole number -> keep the last 6 digits (pmod) -> divide: 0.000000 .. 0.999999
     return F.pmod(F.xxhash64(*cols), F.lit(1_000_000)) / F.lit(1_000_000.0)
 
 
@@ -234,6 +244,7 @@ def lit_array(values: list) -> Column:
 
 def pick(values: list, *parts) -> Column:
     """Pick one of `values` using a hash of `parts`. A value listed 3 times is 3 times as likely."""
+    # 0..1 -> a position 1..len(values) (Spark arrays start at 1)
     position = F.floor(u(*parts) * len(values)).cast("int") + 1
     return F.element_at(lit_array(values), position)
 
@@ -250,6 +261,7 @@ def iso(col: Column) -> Column:
 
 
 def day_start(d: date) -> Column:
+    """Midnight (00:00:00 UTC) of day d, as a timestamp column."""
     return F.to_timestamp(F.lit(f"{d.isoformat()} 00:00:00"))
 
 
@@ -282,15 +294,18 @@ def time_of_day(*parts) -> Column:
 # --------------------------------------------------------------------------
 def product_rows(d: date, cfg: dict) -> list:
     """The catalogue on day d: launched and not yet discontinued. One tuple per product."""
+    # flatten the catalogue into a list of (category, sub-category, nouns, price range)
     subcats = []
     for cat, subs in CATALOGUE.items():
         for sub, (nouns, prices) in subs.items():
             subcats.append((cat, sub, nouns, prices))
 
+    # days since opening, e.g. 39 for 2026-12-10
     today = day_index(d)
     rows = []
     for n in range(1, cfg["products_max"] + 1):
         pid = f"P{n:05d}"
+        # this product's own repeatable random generator: same product -> same name, price...
         r = rnd("product", n)
 
         # launch day: the first products exist from day 0, the rest arrive a few a day
@@ -308,11 +323,13 @@ def product_rows(d: date, cfg: dict) -> list:
         elif roll < 0.02 and pid != MEGA_SELLER:
             discontinued_day = r.randint(10, 120)
 
+        # skip products not launched yet, or already discontinued
         if today < launch_day:
             continue
         if discontinued_day is not None and today >= discontinued_day:
             continue
 
+        # pick the product's category, brand and base price
         cat, sub, nouns, (lo, hi) = subcats[r.randrange(len(subcats))]
         brand = r.choice(BRANDS[cat])
         base = round(r.uniform(lo, hi), -1) - 1
@@ -379,6 +396,8 @@ def version_number(n: Column, salt: str, every_min: int, every_span: int) -> Col
 
 
 def customers_df(spark: SparkSession, d: date, cfg: dict) -> DataFrame:
+    """The customers file of day d: every customer who has signed up and not closed the account,
+    with today's city, tier and phone. Plus a few duplicate rows."""
     n = F.col("id")
     base = cfg["base_customers"]
     per_day = cfg["new_customers_per_day"]
@@ -404,6 +423,7 @@ def customers_df(spark: SparkSession, d: date, cfg: dict) -> DataFrame:
     city_position = F.floor(u(n, F.col("city_v"), "city") * len(CITIES)).cast("int") + 1
 
     phone_min, phone_span = cfg["phone_change_days"]
+    # one row per customer number 1..N (column `id`), then add the columns one by one
     df = spark.range(1, customers_on(d, cfg) + 1)
     df = df.withColumn("signup_date", signup)
     df = df.withColumn("days", F.datediff(F.lit(d), F.greatest(F.col("signup_date"), F.lit(EPOCH))))
@@ -416,12 +436,14 @@ def customers_df(spark: SparkSession, d: date, cfg: dict) -> DataFrame:
     df = df.withColumn("last_name", pick(LAST_NAMES, n, "last"))
     df = df.withColumn("email", F.concat(F.lower("first_name"), F.lit("."), F.lower("last_name"),
                                          n.cast("string"), F.lit("@example.com")))
+    # a few emails arrive with spaces and capitals (silver cleans them)
     messy = u(n, d.isoformat(), "messy") < cfg["messy_email_share"]
     df = df.withColumn("email", F.when(messy, F.concat(F.lit("  "), F.upper("email"), F.lit(" ")))
                                  .otherwise(F.col("email")))
     phone_number = F.floor(u(n, F.col("phone_v"), "phone") * 900_000_000) + 100_000_000
     updated_day = F.date_sub(F.lit(d), F.pmod(F.col("days"), F.lit(7)).cast("int"))
     df = df.select(
+        # the columns of the CSV file, in order (all as the shop sends them)
         lpad_num("C", n, 7).alias("customer_id"),
         "first_name",
         "last_name",
@@ -434,6 +456,7 @@ def customers_df(spark: SparkSession, d: date, cfg: dict) -> DataFrame:
         F.col("signup_date").cast("string").alias("signup_date"),
         F.when(u(n, "optin") < 0.6, "true").otherwise("false").alias("marketing_opt_in"),
         F.concat(updated_day.cast("string"), F.lit("T08:00:00Z")).alias("updated_at"))
+    # a few customers appear twice in the file (silver removes the copy)
     duplicates = df.where(u(F.col("customer_id"), d.isoformat(), "dup") < cfg["customer_duplicate_share"])
     return df.unionByName(duplicates)
 
@@ -464,6 +487,7 @@ def order_core(spark: SparkSession, d: date, cfg: dict) -> DataFrame:
     lines_per_order = [1] * 30 + [2] * 25 + [3] * 20 + [4] * 15 + [5] * 10    # 2.5 lines on average
     pay = u(ds, seq, "pay-pattern")
 
+    # one row per order number 1..N; every column below is picked with a hash of (date, order number, field)
     df = spark.range(1, orders_on(d, cfg) + 1).select(
         seq.alias("seq"),
         F.lit(ds).alias("order_day"),
@@ -484,6 +508,7 @@ def order_core(spark: SparkSession, d: date, cfg: dict) -> DataFrame:
         pick(CARRIERS, ds, seq, "carrier").alias("carrier"),
         pick(PAYMENT_METHODS, ds, seq, "method").alias("payment_method"),
         (u(ds, seq, "gift") < 0.05).alias("gift_wrap"))
+    # an order ships unless it was cancelled at once, its payment failed, or it is cancelled later
     df = df.withColumn("cancelled_at_placement", F.col("cancelled_now") | F.col("payment_failed"))
     df = df.withColumn("ships", ~F.col("cancelled_at_placement") & ~F.col("cancelled_later"))
     return df
@@ -513,9 +538,11 @@ def with_items(df: DataFrame, d: date, cfg: dict) -> DataFrame:
                         unit_price.alias("unit_price"), discount.alias("discount"))
 
     def add_line_amount(total: Column, item: Column) -> Column:
+        """Used by F.aggregate to add up an order: total so far + this line's money."""
         return total + item["quantity"] * item["unit_price"] - item["discount"]
 
     # for each number 1..n_lines, make_item builds that line
+    # sequence(1, n_lines) = [1, 2, 3]; transform calls make_item for each -> an array of order lines
     df = df.withColumn("items", F.transform(F.sequence(F.lit(1), F.col("n_lines")), make_item))
     df = df.withColumn("order_total", F.round(F.aggregate("items", F.lit(0.0).cast("double"), add_line_amount), 2))
     return df
@@ -532,6 +559,7 @@ def order_record(df: DataFrame, status: Column, updated_at: Column, file_day: da
 
 
 def set_quantity_negative(item: Column) -> Column:
+    """Used to break an order line on purpose: quantity -2 (silver must quarantine it)."""
     return item.withField("quantity", F.lit(-2))
 
 
@@ -590,6 +618,7 @@ def payments_df(spark: SparkSession, d: date, cfg: dict, returns: DataFrame) -> 
     """One row per payment attempt of today's orders, plus one refund per return."""
     ds = d.isoformat()
     orders = with_items(order_core(spark, d, cfg), d, cfg).where(~F.col("cancelled_now"))
+    # one row per payment attempt (1, 2 or 3); only the last attempt can succeed
     attempts = orders.withColumn("attempt_no", F.explode(F.sequence(F.lit(1), F.col("attempts"))))
     attempts = attempts.withColumn("ok", (F.col("attempt_no") == F.col("attempts")) & ~F.col("payment_failed"))
     mismatch = u(ds, F.col("order_id"), "mismatch") < cfg["payment_mismatch_share"]
@@ -606,6 +635,7 @@ def payments_df(spark: SparkSession, d: date, cfg: dict, returns: DataFrame) -> 
         F.when(F.col("ok"), F.lit(None).cast("string"))
          .otherwise(pick(failure_reasons, ds, F.col("order_id"), F.col("attempt_no"), "why")).alias("failure_reason"),
         iso(F.col("order_ts") + secs(F.col("attempt_no") * 40)).alias("event_ts"))
+    # every return also creates a refund payment
     refunds = returns.select(
         F.concat(F.lit("RFD-"), F.col("return_id")).alias("payment_id"),
         "order_id",
@@ -638,6 +668,7 @@ def shipments_df(spark: SparkSession, d: date, cfg: dict) -> DataFrame:
     """Today's events: yesterday's orders are packed and shipped, older orders are delivered."""
     y = d - timedelta(days=1)
     ys = y.isoformat()
+    # yesterday's orders are packed and shipped today
     shipped = order_core(spark, y, cfg).where(F.col("ships"))
     packed_at = day_start(d) + secs(F.lit(2 * 3600) + F.floor(u(ys, F.col("seq"), "pack") * 4 * 3600))
     shipped_at = day_start(d) + secs(F.lit(6 * 3600) + F.floor(u(ys, F.col("seq"), "ship-time") * 14 * 3600))
@@ -655,6 +686,7 @@ def returns_df(spark: SparkSession, d: date, cfg: dict) -> DataFrame:
     """About 2.5% of the lines of orders placed 8 days ago (all delivered by now) come back."""
     ds = d.isoformat()
     o = d - timedelta(days=8)
+    # the lines of orders placed 8 days ago; about 2.5% of them come back
     lines = with_items(order_core(spark, o, cfg), o, cfg).where(F.col("ships"))
     lines = lines.select("order_id", "currency", "order_ts", F.explode("items").alias("it"))
     lines = lines.where(u(ds, F.col("order_id"), F.col("it.line_no"), "return") < 0.025)
@@ -678,6 +710,7 @@ def returns_df(spark: SparkSession, d: date, cfg: dict) -> DataFrame:
 # Clickstream (no session id: the pipeline builds sessions from 30 minutes of inactivity)
 # --------------------------------------------------------------------------
 def clickstream_df(spark: SparkSession, d: date, cfg: dict) -> DataFrame:
+    """The clicks file of day d: page views, add to cart, checkout, purchase. No session id."""
     ds = d.isoformat()
     s = F.col("id")
     visitors = orders_on(d, cfg) * 2
@@ -711,6 +744,7 @@ def clickstream_df(spark: SparkSession, d: date, cfg: dict) -> DataFrame:
              .otherwise(F.lit("/order-confirmation")))
     customer = lpad_num("C", F.floor(u(F.col("v"), "who") * customers_on(d, cfg)) + 1, 7)
     order = lpad_num(f"ORD-{d:%Y%m%d}-", F.floor(u(ds, s, "order") * orders_on(d, cfg)) + 1, 8)
+    # the columns of the clicks file
     events = ev.select(
         F.concat(F.lit(f"E{d:%Y%m%d}-"), F.lpad(s.cast("string"), 9, "0"), F.lit("-"),
                  F.lpad(F.col("pos").cast("string"), 2, "0")).alias("event_id"),
@@ -731,17 +765,20 @@ def clickstream_df(spark: SparkSession, d: date, cfg: dict) -> DataFrame:
 # Small snapshots
 # --------------------------------------------------------------------------
 def products_df(spark: SparkSession, d: date, cfg: dict) -> DataFrame:
+    """The products file of day d (built in Python by product_rows)."""
     return spark.createDataFrame(product_rows(d, cfg), "product_id string, product_name string, category string, "
                                  "sub_category string, brand string, unit_price string, cost_price string, "
                                  "is_active string, launched_date string, updated_at string")
 
 
 def coupons_df(spark: SparkSession, d: date) -> DataFrame:
+    """The coupons file: the same 50 coupons every day."""
     return spark.createDataFrame(COUPONS, "coupon_code string, discount_pct int, min_order_value_inr int, "
                                           "valid_from string, valid_to string")
 
 
 def fx_rates_df(spark: SparkSession, d: date) -> DataFrame:
+    """The currency rates file of day d."""
     return spark.createDataFrame(fx_rows(d), "rate_date string, currency string, inr_per_unit double")
 
 
@@ -808,6 +845,7 @@ def write_day(spark: SparkSession, d: date, cfg: dict, root: str) -> dict:
     returns = returns_df(spark, d, cfg)
     if not ON_DATABRICKS:
         returns = returns.persist()     # used twice (returns file + refunds); serverless has no cache
+    # the 10 datasets of the day: (name, data, file format)
     datasets = [
         ("orders", orders_df(spark, d, cfg), "json"),
         ("payments", payments_df(spark, d, cfg, returns), "json"),
@@ -825,6 +863,7 @@ def write_day(spark: SparkSession, d: date, cfg: dict, root: str) -> dict:
         if not ON_DATABRICKS:
             df = df.persist()           # counted, written and totalled: compute it once
         rows = df.count()
+        # how many files: at most ROWS_PER_FILE rows in each
         files = max(1, math.ceil(rows / ROWS_PER_FILE))
         writer = df.repartition(files).write.mode("overwrite").option("compression", "gzip")
         path = f"{root}/landing/{name}/{part}"
@@ -833,6 +872,7 @@ def write_day(spark: SparkSession, d: date, cfg: dict, root: str) -> dict:
         else:   # keep the messy spaces: do not trim
             writer.option("header", "true").option("ignoreLeadingWhiteSpace", "false") \
                   .option("ignoreTrailingWhiteSpace", "false").csv(path)
+        # this dataset's line in the manifest: where, how many rows, money totals
         entry = {"dataset": name, "prefix": f"landing/{name}/{part}/", "format": f"{fmt}.gz",
                  "files": files, "rows": rows}
         entry.update(control_totals(name, df))
@@ -842,6 +882,7 @@ def write_day(spark: SparkSession, d: date, cfg: dict, root: str) -> dict:
         print(f"{d} {name:<12} {rows:>12,} rows  {files} file(s)")
     if not ON_DATABRICKS:
         returns.unpersist()
+    # the manifest is written LAST: when it exists, the day's delivery is complete
     manifest = {"ingest_date": d.isoformat(), "generator": "bulk_generate_spark v2",
                 "mode": "demo" if cfg["demo"] else "normal", "orders_per_day": cfg["orders_per_day"],
                 "created_at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "datasets": entries}
@@ -850,10 +891,12 @@ def write_day(spark: SparkSession, d: date, cfg: dict, root: str) -> dict:
 
 
 def parse_date(value: str) -> date:
+    """Text 2026-12-10 -> a date (for the command-line arguments)."""
     return datetime.strptime(value, "%Y-%m-%d").date()
 
 
 def main(argv=None) -> None:
+    """Read the arguments, start Spark, and write every day from --start-date to --end-date."""
     p = argparse.ArgumentParser(description="E-commerce source simulator v2 (PySpark)")
     p.add_argument("--start-date", required=True, type=parse_date)
     p.add_argument("--end-date", type=parse_date, help="defaults to --start-date")
@@ -875,6 +918,7 @@ def main(argv=None) -> None:
                  .config("spark.hadoop.mapreduce.fileoutputcommitter.marksuccessfuljobs", "false")
                  .getOrCreate())
     spark.conf.set("spark.sql.session.timeZone", "UTC")
+    # normal or demo settings, then one day at a time
     cfg = make_settings(a.orders_per_day, demo=str(a.demo).lower() in ("true", "1", "yes"))
     d = a.start_date
     end = a.end_date or a.start_date
