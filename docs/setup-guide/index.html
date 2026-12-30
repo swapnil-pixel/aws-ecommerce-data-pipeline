@@ -336,8 +336,15 @@ notepad terraform.tfvars</pre></div>
   <p>Leave everything else as it is:</p>
   <ul>
     <li><code>create_airflow_role = true</code> lets Terraform create the role for the Airflow EC2.</li>
-    <li><code>github_oidc_provider_exists = false</code> is right for an account that never connected GitHub before.</li>
   </ul>
+  <div class="lbl">One check before you save: has this AWS account connected to GitHub before?</div>
+  <p>The line <code>github_oidc_provider_exists</code> depends on the answer. An AWS account can trust GitHub only once (one "OIDC provider"). If yours already does, Terraform must reuse it instead of creating a second one, or <code>terraform apply</code> fails with <code>EntityAlreadyExists</code>. Run this in Git Bash:</p>
+  <div class="cmd"><pre>aws iam list-open-id-connect-providers</pre></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>You see</th><th>Meaning</th><th>Set in terraform.tfvars</th></tr></thead><tbody>
+    <tr><td><code>"OpenIDConnectProviderList": []</code></td><td>The account has never trusted GitHub. Terraform creates the trust.</td><td><code>github_oidc_provider_exists = false</code> (already in the file)</td></tr>
+    <tr><td>An ARN ending in <code>token.actions.githubusercontent.com</code></td><td>The account already trusts GitHub, for example from an earlier project.</td><td><code>github_oidc_provider_exists = true</code></td></tr>
+  </tbody></table></div>
+  <p>You can also check in the console: IAM → <b>Identity providers</b>. An entry <code>token.actions.githubusercontent.com</code> means <code>true</code>; an empty list means <code>false</code>.</p>
 </div>
 
 <div class="step" id="s5-2">
@@ -449,22 +456,57 @@ Deployment complete!</pre></details>
 <p class="intro">From now on, every <code>git push</code> makes GitHub check the code and upload the <code>airflow/</code> folder to <code>s3://&lt;bucket&gt;/scripts/airflow/</code>. The Airflow server copies new DAGs from there every 30 seconds. That is how a DAG goes from GitHub into Airflow with no manual copying.</p>
 
 <div class="step" id="s7-1">
-  <div class="shead"><span class="n">Step 7.1</span><span class="where">GitHub</span><h3>Add two repository variables</h3></div>
-  <div class="why">The workflow <code>.github/workflows/deploy.yml</code> reads them: which AWS role to log in with, and which bucket to upload to. They are not secrets; there is no password in them.</div>
-  <ol>
-    <li>Open your fork on GitHub and click <b>Settings</b>.</li>
-    <li>Left menu: <b>Secrets and variables</b> → <b>Actions</b>.</li>
-    <li>Click the <b>Variables</b> tab, then <b>New repository variable</b>.</li>
-    <li>Add the first variable from the table, click <b>Add variable</b>, then repeat for the second.</li>
-  </ol>
-  <div class="scroll"><table class="stack"><thead><tr><th>Name</th><th>Value</th></tr></thead><tbody>
-    <tr><td><code>V2_AWS_DEPLOY_ROLE_ARN</code></td><td>Your <code>github_deploy_role_arn</code> output, e.g. <code>arn:aws:iam::123456789012:role/ecom-github-deploy-dev</code></td></tr>
-    <tr><td><code>V2_ECOM_BUCKET</code></td><td>Your <code>landing_bucket</code> output, e.g. <code>ecom-landing-dev-58317</code> (only the name, no <code>s3://</code>)</td></tr>
+  <div class="shead"><span class="n">Step 7.1</span><span class="where">AWS console + Git Bash</span><h3>Check the IAM role GitHub will use, and copy the two values</h3></div>
+  <div class="why">GitHub needs permission to upload into your bucket. You do <b>not</b> create this IAM role by hand: Terraform already made it in Part 5 (file <code>infra/terraform/github.tf</code>). Here you look at it once, so you know what it allows, and copy its ARN.</div>
+  <div class="lbl">What Terraform made for GitHub in Part 5</div>
+  <div class="scroll"><table class="stack"><thead><tr><th>AWS item</th><th>Name</th><th>What it does</th></tr></thead><tbody>
+    <tr><td>Identity provider (OIDC)</td><td><code>token.actions.githubusercontent.com</code></td><td>Tells AWS to trust login tokens that GitHub signs. Made only when <code>github_oidc_provider_exists = false</code>.</td></tr>
+    <tr><td>IAM role</td><td><code>ecom-github-deploy-dev</code></td><td>The role a GitHub Actions run gets for a few minutes. Its trust policy allows only runs from <code>repo:YOUR_GITHUB_USER/aws-ecommerce-data-pipeline</code>, the value of <code>github_repo</code>.</td></tr>
+    <tr><td>Inline policy on the role</td><td><code>ecom-deploy-airflow-code</code></td><td>Allows only list, read, write and delete under <code>s3://&lt;bucket&gt;/scripts/</code>. GitHub cannot touch your data, tables or anything else.</td></tr>
   </tbody></table></div>
+  <div class="lbl">Option A: get the values from Terraform (fastest)</div>
+  <div class="cmd"><pre>cd ~/aws-ecommerce-data-pipeline/infra/terraform
+terraform output -raw github_deploy_role_arn; echo
+terraform output -raw landing_bucket; echo</pre></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
+    <tr><td><code>terraform output -raw github_deploy_role_arn</code></td><td>Prints the role's ARN without quotes, ready to paste.</td></tr>
+    <tr><td><code>terraform output -raw landing_bucket</code></td><td>Prints the bucket name.</td></tr>
+    <tr><td><code>; echo</code></td><td>Adds a line break, so the next line starts clean.</td></tr>
+  </tbody></table></div>
+  <details class="out" open><summary>What you should see</summary><pre>arn:aws:iam::123456789012:role/ecom-github-deploy-dev
+ecom-landing-dev-58317</pre></details>
+  <div class="box warn"><p>The first line is <b>empty</b>? Then <code>github_repo</code> in <code>terraform.tfvars</code> was left empty and Terraform skipped the GitHub part. Set it (Step 5.1), run the <code>eval</code> line (Step 5.2) and <code>terraform apply</code> again.</p></div>
+  <div class="lbl">Option B: find the same values in the AWS console</div>
+  <ol>
+    <li>AWS console → <b>IAM</b> → <b>Roles</b>. Type <code>ecom-github-deploy</code> in the search box.</li>
+    <li>Click <b>ecom-github-deploy-dev</b>.</li>
+    <li>At the top, under <b>Summary</b>, find <b>ARN</b> and click the copy icon next to it. It looks like <code>arn:aws:iam::123456789012:role/ecom-github-deploy-dev</code>.</li>
+    <li>Click the <b>Trust relationships</b> tab. Check that it shows <code>repo:YOUR_GITHUB_USER/aws-ecommerce-data-pipeline:*</code> with <b>your</b> username, spelled exactly as on GitHub. A wrong name here is the most common reason the deploy fails.</li>
+    <li>Click the <b>Permissions</b> tab: one policy, <code>ecom-deploy-airflow-code</code>.</li>
+    <li>For the bucket name: AWS console → <b>S3</b> → copy the name <code>ecom-landing-dev-&lt;number&gt;</code>.</li>
+  </ol>
+  <p>Paste both values into Notepad. You need them in the next step.</p>
 </div>
 
 <div class="step" id="s7-2">
-  <div class="shead"><span class="n">Step 7.2</span><span class="where">GitHub + Git Bash</span><h3>Run the deploy once</h3></div>
+  <div class="shead"><span class="n">Step 7.2</span><span class="where">GitHub</span><h3>Add two repository variables</h3></div>
+  <div class="why">The workflow <code>.github/workflows/deploy.yml</code> reads them: which AWS role to log in with, and which bucket to upload to. They are <b>Variables, not Secrets</b>; there is no password in them. GitHub logs in with the role, so no AWS access key is ever stored in GitHub.</div>
+  <ol>
+    <li>Open <b>your fork</b> on GitHub (not the teacher's repository) and click <b>Settings</b>.</li>
+    <li>Left menu: <b>Secrets and variables</b> → <b>Actions</b>.</li>
+    <li>Click the <b>Variables</b> tab, then <b>New repository variable</b>.</li>
+    <li>Name: <code>V2_AWS_DEPLOY_ROLE_ARN</code>. Value: the role ARN from Step 7.1. Click <b>Add variable</b>.</li>
+    <li>Click <b>New repository variable</b> again. Name: <code>V2_ECOM_BUCKET</code>. Value: the bucket name from Step 7.1. Click <b>Add variable</b>.</li>
+  </ol>
+  <div class="scroll"><table class="stack"><thead><tr><th>Name (type it exactly)</th><th>Value</th><th>Comes from</th></tr></thead><tbody>
+    <tr><td><code>V2_AWS_DEPLOY_ROLE_ARN</code></td><td>e.g. <code>arn:aws:iam::123456789012:role/ecom-github-deploy-dev</code></td><td><code>terraform output -raw github_deploy_role_arn</code>, or IAM → Roles → <code>ecom-github-deploy-dev</code> → ARN</td></tr>
+    <tr><td><code>V2_ECOM_BUCKET</code></td><td>e.g. <code>ecom-landing-dev-58317</code>. Only the name: no <code>s3://</code>, no slash</td><td><code>terraform output -raw landing_bucket</code>, or the S3 console</td></tr>
+  </tbody></table></div>
+  <p>You should now see both names under <b>Repository variables</b>. If the fork also has other variables (for example from an older version of the project), leave them; this workflow reads only the two names starting with <code>V2_</code>.</p>
+</div>
+
+<div class="step" id="s7-3">
+  <div class="shead"><span class="n">Step 7.3</span><span class="where">GitHub + Git Bash</span><h3>Run the deploy once</h3></div>
   <div class="why">The bucket is still empty. This first run puts the Airflow files there, before the EC2 server starts and looks for them.</div>
   <ol>
     <li>In your fork, open the <b>Actions</b> tab.</li>
@@ -840,10 +882,11 @@ python tools/reset_dev.py --catalog ecom_dev --bucket ecom-landing-dev-58317</pr
   <tr><td>Terraform: <code>ExpiredToken</code></td><td>The AWS login expired.</td><td><code>aws login --region ap-southeast-2</code>, then the <code>eval</code> line, then try again.</td></tr>
   <tr><td>Terraform: bucket <code>already exists</code></td><td>Someone in the world has that name.</td><td>Change <code>bucket_suffix</code> and run <code>terraform apply</code> again.</td></tr>
   <tr><td>Terraform: external location 403 or "not configured correctly"</td><td>IAM not ready yet, or an Organization policy blocks Databricks.</td><td>Wait 1 to 2 minutes and apply again. In a company or college account, ask its admin, or use a personal account.</td></tr>
-  <tr><td>GitHub Actions: deploy job skipped</td><td>The two repository variables are missing or misspelled.</td><td>Check <code>V2_AWS_DEPLOY_ROLE_ARN</code> and <code>V2_ECOM_BUCKET</code> (Step 7.1).</td></tr>
-  <tr><td>GitHub Actions: <code>Not authorized to perform sts:AssumeRoleWithWebIdentity</code></td><td><code>github_repo</code> in terraform.tfvars does not match your fork exactly.</td><td>Fix it (<code>user/repo</code>, case matters), <code>terraform apply</code>, run the workflow again.</td></tr>
+  <tr><td>Terraform: <code>EntityAlreadyExists</code> … <code>token.actions.githubusercontent.com</code></td><td>The AWS account already trusts GitHub.</td><td>Set <code>github_oidc_provider_exists = true</code> in terraform.tfvars and run <code>terraform apply</code> again (Step 5.1).</td></tr>
+  <tr><td>GitHub Actions: deploy job skipped</td><td>The two repository variables are missing or misspelled.</td><td>Check <code>V2_AWS_DEPLOY_ROLE_ARN</code> and <code>V2_ECOM_BUCKET</code> (Step 7.2).</td></tr>
+  <tr><td>GitHub Actions: <code>Not authorized to perform sts:AssumeRoleWithWebIdentity</code></td><td><code>github_repo</code> in terraform.tfvars does not match your fork exactly.</td><td>Fix it (<code>user/repo</code>, case matters), <code>terraform apply</code>, run the workflow again. Check in IAM → Roles → <code>ecom-github-deploy-dev</code> → <b>Trust relationships</b> (Step 7.1).</td></tr>
   <tr><td>Airflow page does not open</td><td>Instance stopped, new public IP, or your own IP changed.</td><td>Start it, use the new IP, set port 8080 to <b>My IP</b> again.</td></tr>
-  <tr><td>DAG list is empty</td><td>The EC2 started before Part 7 uploaded the files.</td><td>Run the workflow (Step 7.2) and wait 1 minute.</td></tr>
+  <tr><td>DAG list is empty</td><td>The EC2 started before Part 7 uploaded the files.</td><td>Run the workflow (Step 7.3) and wait 1 minute.</td></tr>
   <tr><td>No "Databricks" connection type</td><td>The plugin installs when the containers start.</td><td>Wait 2 to 3 minutes after a start, then reload.</td></tr>
   <tr><td><code>run_day</code> fails: "older than the last loaded day"</td><td>Those days were already loaded.</td><td>Reset (Step 12.2), then trigger again.</td></tr>
   <tr><td><code>generate_data</code> or <code>run_day</code> fails at once with 401 or 403</td><td>Wrong or expired token, or wrong host.</td><td>Do Part 9 again: Host = workspace URL, Password = a new token.</td></tr>
