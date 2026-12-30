@@ -11,6 +11,8 @@ resources:
           default: "2026-12-12"
         - name: orders_per_day
           default: ${var.orders_per_day}
+        - name: demo
+          default: "false"          # "true" = about 100 customers, every CDC case shows up
       environments:
         - environment_key: default
           spec:
@@ -27,6 +29,8 @@ resources:
               - "{{job.parameters.end_date}}"
               - --orders-per-day
               - "{{job.parameters.orders_per_day}}"
+              - --demo
+              - "{{job.parameters.demo}}"
               - --output-root
               - ${var.landing_root}
 

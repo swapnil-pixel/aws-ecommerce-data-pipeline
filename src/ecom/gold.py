@@ -1,189 +1,251 @@
 """
-Task 4: build_gold_facts. Join one day's silver events to the dimensions and MERGE them
+Task 4: build_gold_facts. Join one day's silver events to the dimensions and write them
 into the fact tables.
 
-    late-arriving customers   an order for a customer who is not in dim_customer yet gets
-                              an inferred placeholder row (filled in place when they arrive)
-    point-in-time join        each order line takes the customer_sk of the version valid
-                              at order time (SCD2)
-    FX as-of join             rate of the order date; carried forward over missing days
-    coupon range join         coupon valid if order_date is between valid_from and valid_to
-                              and the order reaches the minimum value
-    upsert                    a row is replaced only by a newer version (updated_at)
-    shipments                 status times from different days are combined in one row
-    sessionization            clicks become sessions after 30 minutes of inactivity
+    late-arriving customer   an order for a customer who is not in dim_customer yet gets
+                             a placeholder row (is_inferred = true); task 3 fills it in when
+                             the customer arrives in a later file
+    point-in-time join       each order line takes the customer_sk of the customer VERSION
+                             that was valid at order time (SCD2)
+    FX "as of" join          each amount is converted with the rate of its own date; a day
+                             with no rate uses the latest earlier rate
+    coupon range join        a coupon counts only if the order date is between valid_from and
+                             valid_to and the order reaches the minimum value
+    upsert                   MERGE by key; an existing row is replaced only by a NEWER version
+    shipments                status times that arrive on different days are combined in one row
+    sessionization           clicks of one visitor become one session until a 30-minute gap
 """
 
 from pyspark.sql import DataFrame, Window
 from pyspark.sql import functions as F
 
-from common import Ctx, merge, replace_where, save_state, start
-from cdc import DIM_CUSTOMER_COLS, FAR_FUTURE, FAR_PAST, customer_sk
+from common import Ctx, ctx_from_args, merge, read_day, replace_where, save_state, start
+from cdc import DIM_CUSTOMER_COLUMNS, FAR_FUTURE, FAR_PAST, customer_sk
 
 MONEY = "decimal(16,2)"
 SESSION_GAP_SECONDS = 30 * 60
 
 
-def silver_day(ctx: Ctx, name: str) -> DataFrame:
-    return ctx.spark.table(ctx.t("silver", name)).where(F.col("ingest_date") == F.lit(ctx.ds).cast("date"))
+def date_key(column) -> F.Column:
+    """2026-12-10 -> 20261210 (the key of dim_date)."""
+    return F.date_format(column, "yyyyMMdd").cast("int")
 
 
-def date_key(col) -> F.Column:
-    return F.date_format(col, "yyyyMMdd").cast("int")
-
-
-def upsert(ctx: Ctx, df: DataFrame, table: str, keys: list, newer: str = None, cluster_by=None) -> None:
-    """MERGE by keys; replace an existing row only if the incoming one is newer."""
-    on = " AND ".join(f"t.{k} = s.{k}" for k in keys)
-    sets = ", ".join(f"t.{c} = s.{c}" for c in df.columns)
-    cols = ", ".join(df.columns)
-    vals = ", ".join(f"s.{c}" for c in df.columns)
-    cond = f" AND s.{newer} > t.{newer}" if newer else ""
-    merge(ctx, df, table, on, f"WHEN MATCHED{cond} THEN UPDATE SET {sets}",
-          f"WHEN NOT MATCHED THEN INSERT ({cols}) VALUES ({vals})", cluster_by)
+def upsert(ctx: Ctx, df: DataFrame, table: str, keys: list, newer: str = None, cluster_by: list = None) -> None:
+    """MERGE df into table on `keys`: insert new rows; replace an existing row only if the
+    incoming row is newer (its `newer` column is greater)."""
+    on_parts = []
+    for k in keys:
+        on_parts.append(f"t.{k} = s.{k}")
+    set_parts = []
+    for c in df.columns:
+        set_parts.append(f"t.{c} = s.{c}")
+    value_parts = []
+    for c in df.columns:
+        value_parts.append(f"s.{c}")
+    when_matched = "WHEN MATCHED"
+    if newer:
+        when_matched = f"WHEN MATCHED AND s.{newer} > t.{newer}"
+    merge(ctx, df, table, " AND ".join(on_parts),
+          f"{when_matched} THEN UPDATE SET {', '.join(set_parts)}",
+          f"WHEN NOT MATCHED THEN INSERT ({', '.join(df.columns)}) VALUES ({', '.join(value_parts)})",
+          cluster_by)
 
 
 def fx_calendar(ctx: Ctx, dates: DataFrame) -> DataFrame:
-    """One rate per currency per day covering every date in `dates` (one column): the latest
-    known rate on or before that day (carried forward); days before the first rate take the first rate."""
-    fx = ctx.spark.table(ctx.t("silver", "fx_rates")).select("rate_date", "currency", "inr_per_unit") \
-            .where(F.col("rate_date") <= F.lit(ctx.ds).cast("date"))
-    first_rate = fx.agg(F.min("rate_date")).first()[0]
-    lo, hi = dates.agg(F.min(dates.columns[0]), F.max(dates.columns[0])).first()
-    start_day = min(d for d in (first_rate, lo) if d is not None)
-    end_day = max(d for d in (ctx.d, hi) if d is not None)
+    """One rate per currency per DAY (columns fx_date, currency, fx_rate), for every day
+    from the earliest to the latest date we need. A day with no rate takes the latest
+    earlier rate (carried forward); days before the first known rate take the first rate."""
+    fx = ctx.spark.table(ctx.t("silver", "fx_rates")).select("rate_date", "currency", "inr_per_unit")
+    fx = fx.where(F.col("rate_date") <= F.lit(ctx.ds).cast("date"))
+
+    # the range of days: from the earliest needed date (or first rate) to the latest (or today)
+    first_rate_day = fx.agg(F.min("rate_date")).first()[0]
+    date_column = dates.columns[0]
+    lowest, highest = dates.agg(F.min(date_column), F.max(date_column)).first()
+    start_day = first_rate_day
+    if lowest is not None and (start_day is None or lowest < start_day):
+        start_day = lowest
+    end_day = ctx.d
+    if highest is not None and highest > end_day:
+        end_day = highest
+
+    # every (day, currency) pair, with the rate where one exists that day (else NULL)
     days = ctx.spark.sql(f"SELECT explode(sequence(DATE'{start_day}', DATE'{end_day}')) AS day")
-    grid = (days.crossJoin(fx.select("currency").distinct())
-                .join(fx.withColumnRenamed("rate_date", "day"), ["day", "currency"], "left"))
-    w_back = Window.partitionBy("currency").orderBy("day").rowsBetween(Window.unboundedPreceding, 0)
-    w_fwd = Window.partitionBy("currency").orderBy("day").rowsBetween(0, Window.unboundedFollowing)
-    return (grid.withColumn("rate", F.coalesce(F.last("inr_per_unit", ignorenulls=True).over(w_back),
-                                               F.first("inr_per_unit", ignorenulls=True).over(w_fwd)))
-                .select(F.col("day").alias("fx_date"), "currency", F.col("rate").alias("fx_rate")))
+    grid = days.crossJoin(fx.select("currency").distinct())
+    grid = grid.join(fx.withColumnRenamed("rate_date", "day"), ["day", "currency"], "left")
+
+    # fill the NULLs: last known rate up to this day; if none yet, the first rate after it
+    up_to_today = Window.partitionBy("currency").orderBy("day").rowsBetween(Window.unboundedPreceding, 0)
+    from_today = Window.partitionBy("currency").orderBy("day").rowsBetween(0, Window.unboundedFollowing)
+    last_known = F.last("inr_per_unit", ignorenulls=True).over(up_to_today)
+    next_known = F.first("inr_per_unit", ignorenulls=True).over(from_today)
+    grid = grid.withColumn("rate", F.coalesce(last_known, next_known))
+    return grid.select(F.col("day").alias("fx_date"), "currency", F.col("rate").alias("fx_rate"))
 
 
 def add_inferred_customers(ctx: Ctx, lines: DataFrame) -> int:
+    """Customers on today's orders who are not in dim_customer yet get a placeholder row."""
     dim_table = ctx.t("gold", "dim_customer")
     known = ctx.spark.table(dim_table).select("customer_id").distinct()
     missing = lines.select("customer_id").distinct().join(known, "customer_id", "left_anti")
     n = missing.count()
     if n:
-        rows = (missing.withColumn("effective_from", F.to_timestamp(F.lit(FAR_PAST)))
-                .withColumn("customer_sk", customer_sk("customer_id", "effective_from"))
-                .select("customer_sk", "customer_id",
-                        *[F.lit(None).cast("string").alias(c) for c in ("first_name", "last_name", "email", "phone")],
-                        F.lit(None).cast("boolean").alias("marketing_opt_in"),
-                        F.lit("Unknown").alias("city"), F.lit("Unknown").alias("state"), F.lit("Unknown").alias("country"),
-                        F.lit("Unknown").alias("loyalty_tier"), F.lit(None).cast("date").alias("signup_date"),
-                        "effective_from", F.to_timestamp(F.lit(FAR_FUTURE)).alias("effective_to"),
-                        F.lit(True).alias("is_current"), F.lit(False).alias("is_deleted"),
-                        F.lit(None).cast("timestamp").alias("deleted_at"), F.lit(None).cast("string").alias("record_hash"),
-                        F.lit(None).cast("string").alias("type1_hash"), F.lit(1).alias("version"),
-                        F.lit(True).alias("is_inferred"), F.current_timestamp().alias("loaded_at"))
-                .select(*DIM_CUSTOMER_COLS))
-        rows.write.format("delta").mode("append").saveAsTable(dim_table)
+        rows = missing.withColumn("effective_from", F.to_timestamp(F.lit(FAR_PAST)))
+        rows = rows.withColumn("customer_sk", customer_sk("customer_id", "effective_from"))
+        rows = rows.select(
+            "customer_sk",
+            "customer_id",
+            F.lit(None).cast("string").alias("first_name"),
+            F.lit(None).cast("string").alias("last_name"),
+            F.lit(None).cast("string").alias("email"),
+            F.lit(None).cast("string").alias("phone"),
+            F.lit(None).cast("boolean").alias("marketing_opt_in"),
+            F.lit("Unknown").alias("city"),
+            F.lit("Unknown").alias("state"),
+            F.lit("Unknown").alias("country"),
+            F.lit("Unknown").alias("loyalty_tier"),
+            F.lit(None).cast("date").alias("signup_date"),
+            "effective_from",
+            F.to_timestamp(F.lit(FAR_FUTURE)).alias("effective_to"),
+            F.lit(True).alias("is_current"),
+            F.lit(False).alias("is_deleted"),
+            F.lit(None).cast("timestamp").alias("deleted_at"),
+            F.lit(None).cast("string").alias("record_hash"),
+            F.lit(None).cast("string").alias("type1_hash"),
+            F.lit(1).alias("version"),
+            F.lit(True).alias("is_inferred"),
+            F.current_timestamp().alias("loaded_at"))
+        rows.select(*DIM_CUSTOMER_COLUMNS).write.format("delta").mode("append").saveAsTable(dim_table)
     print(f"inferred customers added: {n}")
     return n
 
 
 def build_order_items(ctx: Ctx) -> list:
-    lines = silver_day(ctx, "order_items")
+    """fact_order_item: one row per order line, in INR, with the customer version, cost,
+    coupon and margin. Returns the order dates this delivery touched."""
+    lines = read_day(ctx, "silver", "order_items")
     inferred = add_inferred_customers(ctx, lines)
-    cust = ctx.spark.table(ctx.t("gold", "dim_customer")).select(
+    customers = ctx.spark.table(ctx.t("gold", "dim_customer")).select(
         F.col("customer_id").alias("c_id"), "customer_sk", "effective_from", "effective_to")
-    prod = ctx.spark.table(ctx.t("gold", "dim_product")).select("product_id", "cost_price_inr")
-    coupons = ctx.spark.table(ctx.t("gold", "dim_coupon"))
-    fx = F.broadcast(fx_calendar(ctx, lines.select("order_date")))
+    products = ctx.spark.table(ctx.t("gold", "dim_product")).select("product_id", "cost_price_inr")
+    coupons = ctx.spark.table(ctx.t("gold", "dim_coupon")).select(
+        "coupon_code", "discount_pct", "min_order_value_inr", "valid_from", "valid_to")
+    fx = F.broadcast(fx_calendar(ctx, lines.select("order_date")))      # small table: send it to every worker
 
-    j = (lines.join(cust, (lines["customer_id"] == cust["c_id"]) & (lines["order_ts"] >= cust["effective_from"])
-                    & (lines["order_ts"] < cust["effective_to"]), "left")                        # point in time
-              .join(prod, "product_id", "left")
-              .join(fx, (lines["currency"] == fx["currency"]) & (lines["order_date"] == fx["fx_date"]), "left")
-              .drop(fx["currency"]))
+    # point in time: the customer version whose validity period contains the order time
+    same_customer = lines["customer_id"] == customers["c_id"]
+    valid_at_order_time = (lines["order_ts"] >= customers["effective_from"]) & (lines["order_ts"] < customers["effective_to"])
+    j = lines.join(customers, same_customer & valid_at_order_time, "left")
+    j = j.join(products, "product_id", "left")
+    j = j.join(fx, (lines["currency"] == fx["currency"]) & (lines["order_date"] == fx["fx_date"]), "left")
+    j = j.drop(fx["currency"])
     j = j.withColumn("line_amount_inr", (F.col("line_amount") * F.col("fx_rate")).cast(MONEY))
-    order_total = Window.partitionBy("order_id")
-    j = (j.join(F.broadcast(coupons.select("coupon_code", "discount_pct", "min_order_value_inr", "valid_from", "valid_to")),
-                "coupon_code", "left")
-          .withColumn("order_amount_inr", F.sum("line_amount_inr").over(order_total))
-          .withColumn("coupon_valid", F.col("coupon_code").isNotNull()
-                      & F.col("order_date").between(F.col("valid_from"), F.col("valid_to"))                # range join
-                      & (F.col("order_amount_inr") >= F.col("min_order_value_inr")))
-          .withColumn("coupon_discount_inr", F.when(F.col("coupon_valid"),
-                                                    F.col("line_amount_inr") * F.col("discount_pct") / 100).otherwise(0).cast(MONEY))
-          .withColumn("net_amount_inr", (F.col("line_amount_inr") - F.col("coupon_discount_inr")).cast(MONEY))
-          .withColumn("cost_inr", (F.col("cost_price_inr") * F.col("quantity")).cast(MONEY))
-          .withColumn("margin_inr", (F.col("net_amount_inr") - F.col("cost_inr")).cast(MONEY)))
+
+    # coupon: valid on the order date (range join) and the whole order reaches the minimum
+    j = j.join(F.broadcast(coupons), "coupon_code", "left")
+    j = j.withColumn("order_amount_inr", F.sum("line_amount_inr").over(Window.partitionBy("order_id")))
+    j = j.withColumn("coupon_valid", F.col("coupon_code").isNotNull()
+                     & F.col("order_date").between(F.col("valid_from"), F.col("valid_to"))
+                     & (F.col("order_amount_inr") >= F.col("min_order_value_inr")))
+    discount = F.when(F.col("coupon_valid"), F.col("line_amount_inr") * F.col("discount_pct") / 100).otherwise(0)
+    j = j.withColumn("coupon_discount_inr", discount.cast(MONEY))
+    j = j.withColumn("net_amount_inr", (F.col("line_amount_inr") - F.col("coupon_discount_inr")).cast(MONEY))
+    j = j.withColumn("cost_inr", (F.col("cost_price_inr") * F.col("quantity")).cast(MONEY))
+    j = j.withColumn("margin_inr", (F.col("net_amount_inr") - F.col("cost_inr")).cast(MONEY))
+
     fact = j.select(
-        "order_id", "line_no", "customer_id", "customer_sk", "product_id", date_key("order_date").alias("date_key"),
-        "order_date", "order_ts", "channel", "currency", "quantity", "unit_price", "discount", "line_amount",
+        "order_id", "line_no", "customer_id", "customer_sk", "product_id",
+        date_key("order_date").alias("date_key"), "order_date", "order_ts", "channel", "currency",
+        "quantity", "unit_price", "discount", "line_amount",
         F.col("fx_rate").cast("decimal(12,4)").alias("fx_rate"), "line_amount_inr", "coupon_code",
-        F.coalesce("coupon_valid", F.lit(False)).alias("coupon_valid"), "coupon_discount_inr", "net_amount_inr",
-        "cost_inr", "margin_inr", "status", "updated_at", F.lit(ctx.ds).cast("date").alias("ingest_date"))
+        F.coalesce("coupon_valid", F.lit(False)).alias("coupon_valid"), "coupon_discount_inr",
+        "net_amount_inr", "cost_inr", "margin_inr", "status", "updated_at",
+        F.lit(ctx.ds).cast("date").alias("ingest_date"))
     upsert(ctx, fact, ctx.t("gold", "fact_order_item"), ["order_id", "line_no"], newer="updated_at",
            cluster_by=["order_date", "product_id"])
-    touched = sorted({r[0].isoformat() for r in lines.select("order_date").distinct().collect()})
-    save_state(ctx, "touched_order_dates", touched)
+
+    touched = []
+    for row in lines.select("order_date").distinct().collect():
+        touched.append(row[0].isoformat())
+    touched = sorted(touched)
+    save_state(ctx, "touched_order_dates", touched)       # task 5 rebuilds these dates
     save_state(ctx, "inferred_customers", inferred)
     return touched
 
 
 def build_payments(ctx: Ctx) -> None:
-    pay = silver_day(ctx, "payments")
+    pay = read_day(ctx, "silver", "payments")
     fx = F.broadcast(fx_calendar(ctx, pay.select("event_date")))
-    fact = (pay.join(fx, (pay["currency"] == fx["currency"]) & (pay["event_date"] == fx["fx_date"]), "left")
-               .drop(fx["currency"])
-               .select("payment_id", "order_id", "attempt_no", "method", "amount", "currency",
-                       (F.col("amount") * F.col("fx_rate")).cast(MONEY).alias("amount_inr"), "status", "failure_reason",
-                       "event_ts", "event_date", date_key("event_date").alias("date_key"),
-                       F.lit(ctx.ds).cast("date").alias("ingest_date")))
+    j = pay.join(fx, (pay["currency"] == fx["currency"]) & (pay["event_date"] == fx["fx_date"]), "left")
+    j = j.drop(fx["currency"])
+    fact = j.select(
+        "payment_id", "order_id", "attempt_no", "method", "amount", "currency",
+        (F.col("amount") * F.col("fx_rate")).cast(MONEY).alias("amount_inr"), "status", "failure_reason",
+        "event_ts", "event_date", date_key("event_date").alias("date_key"),
+        F.lit(ctx.ds).cast("date").alias("ingest_date"))
     upsert(ctx, fact, ctx.t("gold", "fact_payment"), ["payment_id"], newer="event_ts")
 
 
 def build_shipments(ctx: Ctx) -> None:
-    s = silver_day(ctx, "shipments").drop("ingest_date")
+    """One row per shipment. A time that is already known is never overwritten with NULL:
+    coalesce(new value, old value)."""
+    s = read_day(ctx, "silver", "shipments").drop("ingest_date")
     table = ctx.t("gold", "fact_shipment")
     if not ctx.exists(table):
-        first = (s.withColumn("delivered_date", F.to_date("delivered_ts"))
-                  .withColumn("on_time", F.col("delivered_date") <= F.col("promised_delivery_date"))
-                  .withColumn("last_ingest_date", F.lit(ctx.ds).cast("date")))
+        first = s.withColumn("delivered_date", F.to_date("delivered_ts"))
+        first = first.withColumn("on_time", F.col("delivered_date") <= F.col("promised_delivery_date"))
+        first = first.withColumn("last_ingest_date", F.lit(ctx.ds).cast("date"))
         first.write.format("delta").saveAsTable(table)
         return
     merge(ctx, s, table, "t.shipment_id = s.shipment_id",
           "WHEN MATCHED THEN UPDATE SET "
-          "t.packed_ts = coalesce(s.packed_ts, t.packed_ts), t.shipped_ts = coalesce(s.shipped_ts, t.shipped_ts), "
+          "t.packed_ts = coalesce(s.packed_ts, t.packed_ts), "
+          "t.shipped_ts = coalesce(s.shipped_ts, t.shipped_ts), "
           "t.delivered_ts = coalesce(s.delivered_ts, t.delivered_ts), "
           "t.delivered_date = to_date(coalesce(s.delivered_ts, t.delivered_ts)), "
           "t.on_time = to_date(coalesce(s.delivered_ts, t.delivered_ts)) <= t.promised_delivery_date, "
           f"t.last_ingest_date = DATE'{ctx.ds}'",
-          "WHEN NOT MATCHED THEN INSERT (shipment_id, order_id, warehouse_id, carrier, promised_delivery_date, packed_ts, "
-          "shipped_ts, delivered_ts, delivered_date, on_time, last_ingest_date) VALUES (s.shipment_id, s.order_id, "
-          "s.warehouse_id, s.carrier, s.promised_delivery_date, s.packed_ts, s.shipped_ts, s.delivered_ts, "
-          f"to_date(s.delivered_ts), to_date(s.delivered_ts) <= s.promised_delivery_date, DATE'{ctx.ds}')")
+          "WHEN NOT MATCHED THEN INSERT (shipment_id, order_id, warehouse_id, carrier, promised_delivery_date, "
+          "packed_ts, shipped_ts, delivered_ts, delivered_date, on_time, last_ingest_date) "
+          "VALUES (s.shipment_id, s.order_id, s.warehouse_id, s.carrier, s.promised_delivery_date, "
+          "s.packed_ts, s.shipped_ts, s.delivered_ts, to_date(s.delivered_ts), "
+          f"to_date(s.delivered_ts) <= s.promised_delivery_date, DATE'{ctx.ds}')")
 
 
 def build_returns(ctx: Ctx) -> None:
-    r = silver_day(ctx, "returns")
+    r = read_day(ctx, "silver", "returns")
     fx = F.broadcast(fx_calendar(ctx, r.select("return_date")))
-    fact = (r.join(fx, (r["currency"] == fx["currency"]) & (r["return_date"] == fx["fx_date"]), "left")
-             .drop(fx["currency"])
-             .select("return_id", "order_id", "line_no", "product_id", "quantity_returned", "reason", "refund_amount",
-                     "currency", (F.col("refund_amount") * F.col("fx_rate")).cast(MONEY).alias("refund_inr"),
-                     "return_ts", "return_date", date_key("return_date").alias("date_key"),
-                     F.lit(ctx.ds).cast("date").alias("ingest_date")))
+    j = r.join(fx, (r["currency"] == fx["currency"]) & (r["return_date"] == fx["fx_date"]), "left")
+    j = j.drop(fx["currency"])
+    fact = j.select(
+        "return_id", "order_id", "line_no", "product_id", "quantity_returned", "reason", "refund_amount",
+        "currency", (F.col("refund_amount") * F.col("fx_rate")).cast(MONEY).alias("refund_inr"),
+        "return_ts", "return_date", date_key("return_date").alias("date_key"),
+        F.lit(ctx.ds).cast("date").alias("ingest_date"))
     upsert(ctx, fact, ctx.t("gold", "fact_return"), ["return_id"], newer="return_ts")
 
 
 def build_sessions(ctx: Ctx) -> None:
-    ev = silver_day(ctx, "web_events")
-    w = Window.partitionBy("visitor_id").orderBy("event_ts", "event_id")
-    gap = F.col("event_ts").cast("long") - F.lag("event_ts").over(w).cast("long")
-    ev = (ev.withColumn("new_session", F.when(gap.isNull() | (gap > SESSION_GAP_SECONDS), 1).otherwise(0))
-            .withColumn("session_no", F.sum("new_session").over(w.rowsBetween(Window.unboundedPreceding, 0))))
-    sessions = ev.groupBy("visitor_id", "session_no").agg(
-        F.min("event_ts").alias("session_start"), F.max("event_ts").alias("session_end"),
-        F.max("customer_id").alias("customer_id"), F.first("device", ignorenulls=True).alias("device"),
+    """Clicks -> sessions. A visitor's clicks are sorted by time; a click more than 30 minutes
+    after the previous one starts a new session."""
+    events = read_day(ctx, "silver", "web_events")
+    by_visitor = Window.partitionBy("visitor_id").orderBy("event_ts", "event_id")
+    seconds_since_previous = F.col("event_ts").cast("long") - F.lag("event_ts").over(by_visitor).cast("long")
+    starts_session = seconds_since_previous.isNull() | (seconds_since_previous > SESSION_GAP_SECONDS)
+    events = events.withColumn("new_session", F.when(starts_session, 1).otherwise(0))
+    # running total of new_session = the session number of each click (1, 1, 1, 2, 2, ...)
+    running = by_visitor.rowsBetween(Window.unboundedPreceding, 0)
+    events = events.withColumn("session_no", F.sum("new_session").over(running))
+
+    sessions = events.groupBy("visitor_id", "session_no").agg(
+        F.min("event_ts").alias("session_start"),
+        F.max("event_ts").alias("session_end"),
+        F.max("customer_id").alias("customer_id"),
+        F.first("device", ignorenulls=True).alias("device"),
         F.max(F.col("is_bot").cast("int")).cast("boolean").alias("is_bot"),
-        F.count("*").alias("events"), F.sum((F.col("event_type") == "page_view").cast("int")).alias("page_views"),
+        F.count("*").alias("events"),
+        F.sum((F.col("event_type") == "page_view").cast("int")).alias("page_views"),
         F.max((F.col("event_type") == "add_to_cart").cast("int")).cast("boolean").alias("reached_cart"),
         F.max((F.col("event_type") == "checkout_start").cast("int")).cast("boolean").alias("reached_checkout"),
         F.max((F.col("event_type") == "purchase").cast("int")).cast("boolean").alias("purchased"),
@@ -193,16 +255,19 @@ def build_sessions(ctx: Ctx) -> None:
         "visitor_id", "customer_id", "device", "is_bot", "session_start", "session_end",
         (F.col("session_end").cast("long") - F.col("session_start").cast("long")).alias("duration_sec"),
         "events", "page_views", "reached_cart", "reached_checkout", "purchased", "order_id",
-        F.to_date("session_start").alias("session_date"), date_key(F.to_date("session_start")).alias("date_key"),
+        F.to_date("session_start").alias("session_date"),
+        date_key(F.to_date("session_start")).alias("date_key"),
         F.lit(ctx.ds).cast("date").alias("ingest_date"))
     replace_where(ctx, fact, ctx.t("gold", "fact_web_session"), f"ingest_date = DATE'{ctx.ds}'", ["session_date"])
 
 
 def build_inventory(ctx: Ctx) -> None:
-    inv = silver_day(ctx, "inventory").select(
-        "snapshot_date", date_key("snapshot_date").alias("date_key"), "product_id", "warehouse_id", "stock_on_hand",
-        "reorder_level", (F.col("stock_on_hand") <= 0).alias("stock_out"),
-        (F.col("stock_on_hand") < F.col("reorder_level")).alias("below_reorder"), "is_suspect")
+    inv = read_day(ctx, "silver", "inventory").select(
+        "snapshot_date", date_key("snapshot_date").alias("date_key"), "product_id", "warehouse_id",
+        "stock_on_hand", "reorder_level",
+        (F.col("stock_on_hand") <= 0).alias("stock_out"),
+        (F.col("stock_on_hand") < F.col("reorder_level")).alias("below_reorder"),
+        "is_suspect")
     replace_where(ctx, inv, ctx.t("gold", "fact_inventory_daily"), f"snapshot_date = DATE'{ctx.ds}'")
 
 
@@ -218,4 +283,4 @@ def run(ctx: Ctx) -> None:
 
 
 if __name__ == "__main__":
-    run(Ctx.from_args())
+    run(ctx_from_args())
