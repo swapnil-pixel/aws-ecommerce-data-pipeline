@@ -37,6 +37,11 @@ def dbml() -> str:
              "Project ecom_v2 {", "  database_type: 'Databricks'",
              "  Note: 'Gold layer = star schema (dims + facts + marts). Silver = one partition per delivery day (ingest_date).'",
              "}", ""]
+    # a link column must be filled unless it is optional: say so, or dbdiagram warns that ">" needs NOT NULL
+    # (the parent side of a link is always filled too, e.g. dim_customer.customer_id)
+    required = {(src, c) for src, sc, dst, dc, kind, note in dm.REFS for c in sc
+                if (src, c) not in dm.OPTIONAL_LINKS}
+    required |= {(dst, c) for src, sc, dst, dc, kind, note in dm.REFS for c in dc}
     colors = {"dim": "#2F6F5E", "fact": "#1F4E79", "mart": "#8A5A1F", "silver": "#5B6672"}
     for name, t in ALL.items():
         kind = "dim" if name.startswith("dim_") else "fact" if name.startswith("fact_") else "mart"
@@ -46,7 +51,7 @@ def dbml() -> str:
             attrs = []
             if single and col["name"] in t["pk"]:
                 attrs.append("pk")
-            elif col["name"] in t["pk"]:
+            elif col["name"] in t["pk"] or (name, col["name"]) in required:
                 attrs.append("not null")
             roles = [r for r in col["roles"] if r != "PK"]
             note = " ".join(f"[{r}]" for r in roles) + (" " if roles and col["note"] else "") + col["note"]
@@ -78,13 +83,26 @@ def dbml() -> str:
             lines += ["", "  indexes {", f"    ({', '.join(key)}) [pk]", "  }"]
         lines += [f"  Note: {q(f'Key per delivery day: {dedupe}. Feeds {feeds}. Written with replaceWhere ingest_date.')}", "}", ""]
 
-    lines.append("// ---------------- relationships ( > means many-to-one )")
+    lines += ["// ---------------- relationships",
+              "//  >   many-to-one, every row has a parent        >?  many-to-one, the link may be empty",
+              "//  <   one-to-many                                <>  many-to-many (shared id, no unique parent row)",
+              "//  a trailing ? on any of them = the link may be empty"]
     for src, scols_, dst, dcols, kind, note in dm.REFS:
         a = f"gold.{src}.{scols_[0]}" if len(scols_) == 1 else f"gold.{src}.({', '.join(scols_)})"
         b = f"gold.{dst}.{dcols[0]}" if len(dcols) == 1 else f"gold.{dst}.({', '.join(dcols)})"
-        comment = {"fk": "", "dd": "  // degenerate dimension: same order, not unique on the line table",
-                   "bk": "  // business key: matches the customer's current version"}[kind]
-        lines.append(f"Ref: {a} > {b}{comment}")
+        unique_src = ALL[src]["pk"] == scols_ or scols_ in [list(u) for u in ALL[src].get("unique", [])]
+        if kind == "fk":
+            op = ">"
+            comment = ""
+        elif kind == "dd":   # order_id repeats on the line table: an order has many lines
+            op = "<>"
+            comment = "  // degenerate dimension: the same order_id, many lines per order"
+        else:                # customer_id repeats in dim_customer: one row per SCD2 version
+            op = "<" if unique_src else "<>"
+            comment = "  // business key: one customer_id has many versions; join on is_current = true"
+        if (src, scols_[0]) in dm.OPTIONAL_LINKS:
+            op += "?"      # the child's link column may be empty
+        lines.append(f"Ref: {a} {op} {b}{comment}")
     lines.append("Ref: silver.order_items.(ingest_date, order_id) > silver.orders.(ingest_date, order_id)")
     lines.append("")
     groups = {"gold_dimensions": [n for n in dm.GOLD if n.startswith("dim_")],

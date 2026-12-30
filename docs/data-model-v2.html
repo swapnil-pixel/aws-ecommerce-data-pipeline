@@ -428,7 +428,7 @@ Project ecom_v2 {
 
 Table gold.dim_customer [headercolor: #2F6F5E] {
   customer_sk bigint [pk, note: &#x27;[SK] xxhash64(customer_id, effective_from)&#x27;]
-  customer_id string [note: &#x27;[BK] id from the source; one row per version&#x27;]
+  customer_id string [not null, note: &#x27;[BK] id from the source; one row per version&#x27;]
   first_name string [note: &#x27;[T1] [PII]&#x27;]
   last_name string [note: &#x27;[T1] [PII]&#x27;]
   email string [note: &#x27;[T1] [PII]&#x27;]
@@ -511,9 +511,9 @@ Table gold.fact_order_item [headercolor: #1F4E79] {
   order_id string [not null, note: &#x27;[DD] composite PK with line_no&#x27;]
   line_no int [not null]
   customer_id string [note: &#x27;[BK] source id, kept for convenience&#x27;]
-  customer_sk bigint [note: &#x27;[FK] customer VERSION valid at order_ts (point-in-time join)&#x27;]
-  product_id string [note: &#x27;[FK]&#x27;]
-  date_key int [note: &#x27;[FK]&#x27;]
+  customer_sk bigint [not null, note: &#x27;[FK] customer VERSION valid at order_ts (point-in-time join)&#x27;]
+  product_id string [not null, note: &#x27;[FK]&#x27;]
+  date_key int [not null, note: &#x27;[FK]&#x27;]
   coupon_code string [note: &#x27;[FK] nullable&#x27;]
   order_date date
   order_ts timestamp
@@ -542,7 +542,7 @@ Table gold.fact_order_item [headercolor: #1F4E79] {
 
 Table gold.fact_payment [headercolor: #1F4E79] {
   payment_id string [pk, note: &#x27;[BK]&#x27;]
-  order_id string [note: &#x27;[DD] links to the order&#x27;]
+  order_id string [not null, note: &#x27;[DD] links to the order&#x27;]
   attempt_no int
   method string
   amount decimal(14,2)
@@ -552,15 +552,15 @@ Table gold.fact_payment [headercolor: #1F4E79] {
   failure_reason string
   event_ts timestamp [note: &#x27;[CDC]&#x27;]
   event_date date
-  date_key int [note: &#x27;[FK]&#x27;]
+  date_key int [not null, note: &#x27;[FK]&#x27;]
   ingest_date date
   Note: &#x27;Fact (event). Grain: one payment attempt or refund. Write: MERGE on payment_id WHEN s.event_ts &gt; t.event_ts. CDC: upsert by payment_id, newer event_ts wins.&#x27;
 }
 
 Table gold.fact_shipment [headercolor: #1F4E79] {
   shipment_id string [pk, note: &#x27;[BK]&#x27;]
-  order_id string [note: &#x27;[DD]&#x27;]
-  warehouse_id string [note: &#x27;[FK]&#x27;]
+  order_id string [not null, note: &#x27;[DD]&#x27;]
+  warehouse_id string [not null, note: &#x27;[FK]&#x27;]
   carrier string
   promised_delivery_date date
   packed_ts timestamp
@@ -574,9 +574,9 @@ Table gold.fact_shipment [headercolor: #1F4E79] {
 
 Table gold.fact_return [headercolor: #1F4E79] {
   return_id string [pk, note: &#x27;[BK]&#x27;]
-  order_id string [note: &#x27;[FK] with line_no: composite FK&#x27;]
-  line_no int [note: &#x27;[FK]&#x27;]
-  product_id string [note: &#x27;[FK]&#x27;]
+  order_id string [not null, note: &#x27;[FK] with line_no: composite FK&#x27;]
+  line_no int [not null, note: &#x27;[FK]&#x27;]
+  product_id string [not null, note: &#x27;[FK]&#x27;]
   quantity_returned int
   reason string
   refund_amount decimal(14,2)
@@ -584,7 +584,7 @@ Table gold.fact_return [headercolor: #1F4E79] {
   refund_inr decimal(16,2)
   return_ts timestamp [note: &#x27;[CDC]&#x27;]
   return_date date
-  date_key int [note: &#x27;[FK]&#x27;]
+  date_key int [not null, note: &#x27;[FK]&#x27;]
   ingest_date date
   Note: &#x27;Fact (event). Grain: one returned order line. Write: MERGE on return_id WHEN s.return_ts &gt; t.return_ts. CDC: upsert by return_id, newer return_ts wins.&#x27;
 }
@@ -605,7 +605,7 @@ Table gold.fact_web_session [headercolor: #1F4E79] {
   reached_checkout boolean
   purchased boolean
   session_date date
-  date_key int [note: &#x27;[FK]&#x27;]
+  date_key int [not null, note: &#x27;[FK]&#x27;]
   ingest_date date
   Note: &#x27;Fact (derived). Grain: one visit: clicks split by 30 minutes of inactivity. Write: replaceWhere ingest_date (sessions rebuilt per delivery day). Clustered by session_date.&#x27;
 }
@@ -614,7 +614,7 @@ Table gold.fact_inventory_daily [headercolor: #1F4E79] {
   snapshot_date date [not null]
   product_id string [not null, note: &#x27;[FK]&#x27;]
   warehouse_id string [not null, note: &#x27;[FK]&#x27;]
-  date_key int [note: &#x27;[FK]&#x27;]
+  date_key int [not null, note: &#x27;[FK]&#x27;]
   stock_on_hand int
   reorder_level int
   stock_out boolean
@@ -631,7 +631,7 @@ Table gold.mart_daily_sales [headercolor: #8A5A1F] {
   order_date date [not null]
   category string [not null]
   channel string [not null]
-  date_key int [note: &#x27;[FK]&#x27;]
+  date_key int [not null, note: &#x27;[FK]&#x27;]
   orders bigint
   units bigint
   gross_inr decimal(18,2)
@@ -936,26 +936,29 @@ Table silver.quarantine [headercolor: #5B6672] {
   Note: &#x27;Key per delivery day: rejected rows with reason and original record. Feeds (not loaded). Written with replaceWhere ingest_date.&#x27;
 }
 
-// ---------------- relationships ( &gt; means many-to-one )
+// ---------------- relationships
+//  &gt;   many-to-one, every row has a parent        &gt;?  many-to-one, the link may be empty
+//  &lt;   one-to-many                                &lt;&gt;  many-to-many (shared id, no unique parent row)
+//  a trailing ? on any of them = the link may be empty
 Ref: gold.fact_order_item.customer_sk &gt; gold.dim_customer.customer_sk
 Ref: gold.fact_order_item.product_id &gt; gold.dim_product.product_id
 Ref: gold.fact_order_item.date_key &gt; gold.dim_date.date_key
-Ref: gold.fact_order_item.coupon_code &gt; gold.dim_coupon.coupon_code
+Ref: gold.fact_order_item.coupon_code &gt;? gold.dim_coupon.coupon_code
 Ref: gold.fact_return.(order_id, line_no) &gt; gold.fact_order_item.(order_id, line_no)
 Ref: gold.fact_return.product_id &gt; gold.dim_product.product_id
 Ref: gold.fact_return.date_key &gt; gold.dim_date.date_key
-Ref: gold.fact_payment.order_id &gt; gold.fact_order_item.order_id  // degenerate dimension: same order, not unique on the line table
+Ref: gold.fact_payment.order_id &lt;&gt; gold.fact_order_item.order_id  // degenerate dimension: the same order_id, many lines per order
 Ref: gold.fact_payment.date_key &gt; gold.dim_date.date_key
-Ref: gold.fact_shipment.order_id &gt; gold.fact_order_item.order_id  // degenerate dimension: same order, not unique on the line table
+Ref: gold.fact_shipment.order_id &lt;&gt; gold.fact_order_item.order_id  // degenerate dimension: the same order_id, many lines per order
 Ref: gold.fact_shipment.warehouse_id &gt; gold.dim_warehouse.warehouse_id
-Ref: gold.fact_web_session.order_id &gt; gold.fact_order_item.order_id  // degenerate dimension: same order, not unique on the line table
-Ref: gold.fact_web_session.customer_id &gt; gold.dim_customer.customer_id  // business key: matches the customer&#x27;s current version
+Ref: gold.fact_web_session.order_id &lt;&gt;? gold.fact_order_item.order_id  // degenerate dimension: the same order_id, many lines per order
+Ref: gold.fact_web_session.customer_id &lt;&gt;? gold.dim_customer.customer_id  // business key: one customer_id has many versions; join on is_current = true
 Ref: gold.fact_web_session.date_key &gt; gold.dim_date.date_key
 Ref: gold.fact_inventory_daily.product_id &gt; gold.dim_product.product_id
 Ref: gold.fact_inventory_daily.warehouse_id &gt; gold.dim_warehouse.warehouse_id
 Ref: gold.fact_inventory_daily.date_key &gt; gold.dim_date.date_key
 Ref: gold.mart_daily_sales.date_key &gt; gold.dim_date.date_key
-Ref: gold.mart_customer_360.customer_id &gt; gold.dim_customer.customer_id  // business key: matches the customer&#x27;s current version
+Ref: gold.mart_customer_360.customer_id &lt; gold.dim_customer.customer_id  // business key: one customer_id has many versions; join on is_current = true
 Ref: gold.mart_delivery_sla.warehouse_id &gt; gold.dim_warehouse.warehouse_id
 Ref: gold.mart_inventory_health.product_id &gt; gold.dim_product.product_id
 Ref: gold.mart_inventory_health.warehouse_id &gt; gold.dim_warehouse.warehouse_id
