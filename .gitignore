@@ -8,3 +8,7 @@ sample_data/
 
 # Databricks bundle working files
 .databricks/
+
+# Saved Terraform plans (terraform plan -out=...)
+tfplan
+*.tfplan
