@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-commerce data platform v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#1c1c1c;--mute:#5f6368;--line:#e4e4e0;--soft:#f7f7f5;--acc:#c2410c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:920px;margin:0 auto;padding:48px max(5vw,16px) 70px}
+h1{font-size:clamp(32px,5vw,44px);line-height:1.1;margin:0 0 12px;font-weight:800}
+h2{font-size:22px;margin:40px 0 4px}
+p.lead{font-size:18px;color:#3c4043;max-width:62ch;margin:0 0 14px}
+.sub{color:var(--mute);margin:0 0 14px}
+a{color:var(--acc)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:14px}
+.card{display:block;border:1px solid var(--line);border-radius:12px;padding:16px 18px;text-decoration:none;color:var(--ink)}
+.card:hover,.card:focus-visible{border-color:var(--acc);background:#fffaf6}
+.card b{display:block;font-size:17px;margin-bottom:4px}
+.card span{color:var(--mute);font-size:14.5px}
+.card .n{display:inline-block;font-size:12.5px;font-weight:700;color:var(--acc);margin-bottom:6px}
+.code{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:8px;margin-top:12px}
+.code a{border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-decoration:none;color:var(--ink);font-size:14.5px}
+.code a:hover,.code a:focus-visible{border-color:var(--acc)}
+.code small{display:block;color:var(--mute);font-size:12.5px}
+.note{background:var(--soft);border-radius:10px;padding:12px 16px;font-size:15px;margin-top:16px}
+footer{margin-top:50px;color:var(--mute);font-size:14px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>E-commerce data platform v2</h1>
+<p class="lead">A batch lakehouse on AWS and Databricks: a Spark generator writes 10 raw datasets to S3, a 6-task Databricks job turns them into bronze, silver and gold Delta tables with CDC and SCD history, and Airflow on EC2 runs it all.</p>
+<p class="sub">Code: <a href="https://github.com/swapnil-pixel/aws-ecommerce-data-pipeline/tree/advanced">github.com/swapnil-pixel/aws-ecommerce-data-pipeline</a> (branch <b>advanced</b>)</p>
+
+<h2>Understand the project</h2>
+<p class="sub">Read these in order.</p>
+<div class="cards">
+  <a class="card" href="project-flow/index.html"><span class="n">1 · Start here</span><b>How the whole project works</b><span>Clickable map, the order of the 6 tasks, and Day 1 / 2 / 3 step by step.</span></a>
+  <a class="card" href="architecture-v2.html"><span class="n">2</span><b>Architecture</b><span>The tools, how they connect, and the 10 raw datasets.</span></a>
+  <a class="card" href="data-model-v2.html"><span class="n">3</span><b>Data model</b><span>The gold star schema, keys and which tables keep history.</span></a>
+</div>
+<p class="note">The architecture page mentions Databricks Free Edition. The project now runs on a Databricks trial workspace; the design is the same.</p>
+
+<h2>Code guides: one page per Python file</h2>
+<p class="sub">In pipeline order. Each shows what goes in and out, the steps, examples with real sample rows, and every function.</p>
+<div class="code">
+  <a href="code-guides/generator.html">1 · generator<small>bulk_generate_spark.py</small></a>
+  <a href="code-guides/common.html">2 · common<small>shared helpers</small></a>
+  <a href="code-guides/ingest.html">3 · ingest<small>task 1: raw → bronze</small></a>
+  <a href="code-guides/silver.html">4 · silver<small>task 2: clean</small></a>
+  <a href="code-guides/cdc.html">5 · cdc<small>task 3: CDC and SCD</small></a>
+  <a href="code-guides/gold.html">6 · gold<small>task 4: facts</small></a>
+  <a href="code-guides/marts.html">7 · marts<small>task 5: marts</small></a>
+  <a href="code-guides/dq.html">8 · dq<small>task 6: checks</small></a>
+  <a href="code-guides/dag_daily.html">9 · daily DAG<small>Airflow</small></a>
+  <a href="code-guides/dag_backfill.html">10 · backfill DAG<small>Airflow</small></a>
+  <a href="code-guides/run_local.html">11 · run_local<small>tool</small></a>
+  <a href="code-guides/dbsql.html">12 · dbsql<small>tool</small></a>
+  <a href="code-guides/reset_dev.html">13 · reset_dev<small>tool</small></a>
+</div>
+
+<h2>Build it yourself</h2>
+<div class="cards">
+  <a class="card" href="setup-guide/index.html"><b>Project setup from scratch (Windows)</b><span>Install the tools, Terraform, Asset Bundle, GitHub Actions, Airflow on EC2, one-click run.</span></a>
+  <a class="card" href="run-guide/index.html"><b>Run the pipeline in Databricks</b><span>Click-by-click with screenshots.</span></a>
+</div>
+
+<footer>Example values in these pages (bucket numbers, account ids, workspace names) are samples: use your own.</footer>
+</main>
+</body>
+</html>

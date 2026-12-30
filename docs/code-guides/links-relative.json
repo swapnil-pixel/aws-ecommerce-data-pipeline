@@ -1,0 +1,15 @@
+{
+ "generator": "generator.html",
+ "common": "common.html",
+ "ingest": "ingest.html",
+ "silver": "silver.html",
+ "cdc": "cdc.html",
+ "gold": "gold.html",
+ "marts": "marts.html",
+ "dq": "dq.html",
+ "run_local": "run_local.html",
+ "dbsql": "dbsql.html",
+ "reset_dev": "reset_dev.html",
+ "dag_daily": "dag_daily.html",
+ "dag_backfill": "dag_backfill.html"
+}
