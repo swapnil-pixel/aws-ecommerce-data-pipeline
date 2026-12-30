@@ -1,0 +1,583 @@
+// E-commerce data platform v2 - data model (Databricks Unity Catalog, catalog ecom_dev)
+// Open https://dbdiagram.io/d , paste this file into the left panel, and the diagram appears.
+// Unity Catalog does not enforce PK/FK: the pipeline guarantees them and the DQ task checks them.
+
+Project ecom_v2 {
+  database_type: 'Databricks'
+  Note: 'Gold layer = star schema (dims + facts + marts). Silver = one partition per delivery day (ingest_date).'
+}
+
+Table gold.dim_customer [headercolor: #2F6F5E] {
+  customer_sk bigint [pk, note: '[SK] xxhash64(customer_id, effective_from)']
+  customer_id string [note: '[BK] id from the source; one row per version']
+  first_name string [note: '[T1] [PII]']
+  last_name string [note: '[T1] [PII]']
+  email string [note: '[T1] [PII]']
+  phone string [note: '[T1] [PII]']
+  marketing_opt_in boolean [note: '[T1]']
+  city string [note: '[T2]']
+  state string [note: '[T2]']
+  country string [note: '[T2]']
+  loyalty_tier string [note: '[T2]']
+  signup_date date
+  effective_from timestamp [note: '[SCD] first moment this version is valid']
+  effective_to timestamp [note: '[SCD] first moment it is no longer valid; 9999-12-31 if current']
+  is_current boolean [note: '[SCD] exactly one true per customer']
+  is_deleted boolean [note: '[SCD] soft delete: account closed, row stays current']
+  deleted_at timestamp [note: '[SCD]']
+  record_hash string [note: '[CDC] md5(city, state, country, loyalty_tier)']
+  type1_hash string [note: '[CDC] md5(first_name, last_name, email, phone, marketing_opt_in)']
+  version int [note: '[SCD] 1, 2, 3 ... per customer']
+  is_inferred boolean [note: '[SCD] placeholder for a late-arriving customer']
+  loaded_at timestamp
+
+  indexes {
+    (customer_id, effective_from) [unique]
+  }
+  Note: 'Dimension (SCD Type 2). Grain: one version of a customer. Write: MERGE on customer_id AND is_current: close old version / insert new / soft delete / fill inferred; then Type 1 MERGE on customer_id. CDC: md5 of Type 2 columns (record_hash) and of Type 1 columns (type1_hash), compared with today\'s snapshot. Clustered by customer_id.'
+}
+
+Table gold.dim_product [headercolor: #2F6F5E] {
+  product_id string [pk, note: '[BK]']
+  product_name string [note: '[T1]']
+  category string [note: '[T1]']
+  sub_category string [note: '[T1]']
+  brand string [note: '[T1]']
+  unit_price_inr decimal(14,2) [note: '[T1] list price today; the price paid is on fact_order_item']
+  cost_price_inr decimal(14,2) [note: '[T1]']
+  is_active boolean [note: '[T1]']
+  launched_date date
+  record_hash string [note: '[CDC] md5(name, category, sub_category, brand, prices, is_active)']
+  is_deleted boolean [note: '[SCD] soft delete: discontinued']
+  deleted_at timestamp [note: '[SCD]']
+  first_loaded_at timestamp
+  last_changed_at timestamp
+  Note: 'Dimension (SCD Type 1). Grain: one product. Write: MERGE on product_id: update changed, insert new, soft delete missing. CDC: md5 of all descriptive columns (record_hash) vs today\'s snapshot.'
+}
+
+Table gold.dim_date [headercolor: #2F6F5E] {
+  date_key int [pk, note: 'yyyymmdd, e.g. 20261210']
+  date date
+  year int
+  month int
+  month_name string
+  day int
+  weekday string
+  is_weekend boolean
+  holiday string
+
+  indexes {
+    date [unique]
+  }
+  Note: 'Dimension (static). Grain: one calendar day (2026-2027). Write: generated once.'
+}
+
+Table gold.dim_coupon [headercolor: #2F6F5E] {
+  coupon_code string [pk, note: '[BK]']
+  discount_pct int
+  min_order_value_inr decimal(14,2)
+  valid_from date [note: 'range join: order_date between valid_from and valid_to']
+  valid_to date
+  Note: 'Dimension (Type 1). Grain: one coupon. Write: overwritten daily.'
+}
+
+Table gold.dim_warehouse [headercolor: #2F6F5E] {
+  warehouse_id string [pk, note: '[BK]']
+  warehouse_city string
+  region string
+  Note: 'Dimension (Type 1). Grain: one warehouse. Write: overwritten daily.'
+}
+
+Table gold.fact_order_item [headercolor: #1F4E79] {
+  order_id string [not null, note: '[DD] composite PK with line_no']
+  line_no int [not null]
+  customer_id string [note: '[BK] source id, kept for convenience']
+  customer_sk bigint [note: '[FK] customer VERSION valid at order_ts (point-in-time join)']
+  product_id string [note: '[FK]']
+  date_key int [note: '[FK]']
+  coupon_code string [note: '[FK] nullable']
+  order_date date
+  order_ts timestamp
+  channel string
+  currency string
+  quantity int
+  unit_price decimal(14,2) [note: 'local currency']
+  discount decimal(14,2)
+  line_amount decimal(14,2) [note: 'quantity x unit_price - discount, local currency']
+  fx_rate decimal(12,4) [note: 'INR per unit, as of order_date']
+  line_amount_inr decimal(16,2)
+  coupon_valid boolean
+  coupon_discount_inr decimal(16,2)
+  net_amount_inr decimal(16,2)
+  cost_inr decimal(16,2)
+  margin_inr decimal(16,2)
+  status string
+  updated_at timestamp [note: '[CDC] newer version wins']
+  ingest_date date
+
+  indexes {
+    (order_id, line_no) [pk]
+  }
+  Note: 'Fact (transaction). Grain: one order line. Write: MERGE on (order_id, line_no) WHEN s.updated_at > t.updated_at. CDC: upsert: an incoming row replaces the stored one only if its updated_at is newer. Clustered by order_date, product_id.'
+}
+
+Table gold.fact_payment [headercolor: #1F4E79] {
+  payment_id string [pk, note: '[BK]']
+  order_id string [note: '[DD] links to the order']
+  attempt_no int
+  method string
+  amount decimal(14,2)
+  currency string
+  amount_inr decimal(16,2)
+  status string [note: 'FAILED, CAPTURED or REFUNDED']
+  failure_reason string
+  event_ts timestamp [note: '[CDC]']
+  event_date date
+  date_key int [note: '[FK]']
+  ingest_date date
+  Note: 'Fact (event). Grain: one payment attempt or refund. Write: MERGE on payment_id WHEN s.event_ts > t.event_ts. CDC: upsert by payment_id, newer event_ts wins.'
+}
+
+Table gold.fact_shipment [headercolor: #1F4E79] {
+  shipment_id string [pk, note: '[BK]']
+  order_id string [note: '[DD]']
+  warehouse_id string [note: '[FK]']
+  carrier string
+  promised_delivery_date date
+  packed_ts timestamp
+  shipped_ts timestamp
+  delivered_ts timestamp
+  delivered_date date
+  on_time boolean
+  last_ingest_date date
+  Note: 'Fact (accumulating snapshot). Grain: one shipment, its milestones filled in over days. Write: MERGE on shipment_id: keep known times, add new ones. CDC: milestone times from different days are combined (coalesce).'
+}
+
+Table gold.fact_return [headercolor: #1F4E79] {
+  return_id string [pk, note: '[BK]']
+  order_id string [note: '[FK] with line_no: composite FK']
+  line_no int [note: '[FK]']
+  product_id string [note: '[FK]']
+  quantity_returned int
+  reason string
+  refund_amount decimal(14,2)
+  currency string
+  refund_inr decimal(16,2)
+  return_ts timestamp [note: '[CDC]']
+  return_date date
+  date_key int [note: '[FK]']
+  ingest_date date
+  Note: 'Fact (event). Grain: one returned order line. Write: MERGE on return_id WHEN s.return_ts > t.return_ts. CDC: upsert by return_id, newer return_ts wins.'
+}
+
+Table gold.fact_web_session [headercolor: #1F4E79] {
+  session_id string [pk, note: 'visitor_id + session start']
+  visitor_id string
+  customer_id string [note: '[BK] logged-in visitors only; current customer']
+  order_id string [note: '[DD] order placed in this session, if any']
+  device string
+  is_bot boolean
+  session_start timestamp
+  session_end timestamp
+  duration_sec bigint
+  events bigint
+  page_views bigint
+  reached_cart boolean
+  reached_checkout boolean
+  purchased boolean
+  session_date date
+  date_key int [note: '[FK]']
+  ingest_date date
+  Note: 'Fact (derived). Grain: one visit: clicks split by 30 minutes of inactivity. Write: replaceWhere ingest_date (sessions rebuilt per delivery day). Clustered by session_date.'
+}
+
+Table gold.fact_inventory_daily [headercolor: #1F4E79] {
+  snapshot_date date [not null]
+  product_id string [not null, note: '[FK]']
+  warehouse_id string [not null, note: '[FK]']
+  date_key int [note: '[FK]']
+  stock_on_hand int
+  reorder_level int
+  stock_out boolean
+  below_reorder boolean
+  is_suspect boolean
+
+  indexes {
+    (snapshot_date, product_id, warehouse_id) [pk]
+  }
+  Note: 'Fact (periodic snapshot). Grain: one product in one warehouse on one day. Write: replaceWhere snapshot_date.'
+}
+
+Table gold.mart_daily_sales [headercolor: #8A5A1F] {
+  order_date date [not null]
+  category string [not null]
+  channel string [not null]
+  date_key int [note: '[FK]']
+  orders bigint
+  units bigint
+  gross_inr decimal(18,2)
+  coupon_discount_inr decimal(18,2)
+  net_inr decimal(18,2)
+  margin_inr decimal(18,2)
+  returns_inr decimal(18,2)
+  net_after_returns_inr decimal(18,2)
+  avg_order_value_inr decimal(18,2)
+
+  indexes {
+    (order_date, category, channel) [pk]
+  }
+  Note: 'Mart. Grain: order_date x category x channel. Write: replaceWhere every order_date the delivery touched.'
+}
+
+Table gold.mart_customer_360 [headercolor: #8A5A1F] {
+  customer_id string [pk, note: '[BK]']
+  first_order_date date
+  last_order_date date
+  orders bigint
+  net_spend_inr decimal(18,2)
+  recency_days int
+  r_score int
+  f_score int
+  m_score int
+  segment string
+  cohort_month string
+  city string
+  state string
+  loyalty_tier string
+  is_deleted boolean
+  is_inferred boolean
+  as_of_date date
+  Note: 'Mart. Grain: one customer. Write: overwritten every run.'
+}
+
+Table gold.mart_funnel_daily [headercolor: #8A5A1F] {
+  session_date date [not null]
+  device string [not null]
+  sessions bigint
+  cart_sessions bigint
+  checkout_sessions bigint
+  purchase_sessions bigint
+  cart_rate double
+  checkout_rate double
+  purchase_rate double
+  conversion_rate double
+
+  indexes {
+    (session_date, device) [pk]
+  }
+  Note: 'Mart. Grain: session_date x device. Write: replaceWhere session dates of the delivery.'
+}
+
+Table gold.mart_delivery_sla [headercolor: #8A5A1F] {
+  delivered_date date [not null]
+  warehouse_id string [not null, note: '[FK]']
+  carrier string [not null]
+  delivered bigint
+  on_time bigint
+  on_time_pct double
+
+  indexes {
+    (delivered_date, warehouse_id, carrier) [pk]
+  }
+  Note: 'Mart. Grain: delivered_date x warehouse x carrier. Write: replaceWhere delivered dates of the delivery.'
+}
+
+Table gold.mart_inventory_health [headercolor: #8A5A1F] {
+  snapshot_date date [not null]
+  product_id string [not null, note: '[FK]']
+  warehouse_id string [not null, note: '[FK]']
+  stock_on_hand int
+  stock_out boolean
+  below_reorder boolean
+  is_suspect boolean
+  avg_daily_units double
+  days_of_cover double
+
+  indexes {
+    (snapshot_date, product_id, warehouse_id) [pk]
+  }
+  Note: 'Mart. Grain: snapshot_date x product x warehouse. Write: replaceWhere snapshot_date.'
+}
+
+Table silver.orders [headercolor: #5B6672] {
+  ingest_date date [not null]
+  order_id string [not null]
+  customer_id string
+  status string
+  currency string
+  device string
+  order_amount decimal
+  order_date date
+  channel string
+  gift_wrap boolean
+  coupon_code string
+  order_ts timestamp
+  n_lines int
+  updated_at timestamp
+
+  indexes {
+    (ingest_date, order_id) [pk]
+  }
+  Note: 'Key per delivery day: latest updated_at per order_id. Feeds fact_order_item (with order_items). Written with replaceWhere ingest_date.'
+}
+
+Table silver.order_items [headercolor: #5B6672] {
+  ingest_date date [not null]
+  order_id string [not null]
+  line_no int [not null]
+  order_ts timestamp
+  currency string
+  status string
+  product_id string
+  customer_id string
+  channel string
+  line_amount decimal
+  coupon_code string
+  quantity int
+  unit_price decimal
+  discount decimal
+  order_date date
+  updated_at timestamp
+
+  indexes {
+    (ingest_date, order_id, line_no) [pk]
+  }
+  Note: 'Key per delivery day: exploded from items[] of the kept order version. Feeds fact_order_item. Written with replaceWhere ingest_date.'
+}
+
+Table silver.payments [headercolor: #5B6672] {
+  ingest_date date [not null]
+  payment_id string [not null]
+  method string
+  failure_reason string
+  event_date date
+  attempt_no int
+  order_id string
+  event_ts timestamp
+  status string
+  currency string
+  amount decimal
+
+  indexes {
+    (ingest_date, payment_id) [pk]
+  }
+  Note: 'Key per delivery day: latest event_ts per payment_id. Feeds fact_payment. Written with replaceWhere ingest_date.'
+}
+
+Table silver.shipments [headercolor: #5B6672] {
+  ingest_date date [not null]
+  shipment_id string [not null]
+  promised_delivery_date date
+  packed_ts timestamp
+  order_id string
+  warehouse_id string
+  delivered_ts timestamp
+  carrier string
+  shipped_ts timestamp
+
+  indexes {
+    (ingest_date, shipment_id) [pk]
+  }
+  Note: 'Key per delivery day: status events pivoted to one row per shipment. Feeds fact_shipment. Written with replaceWhere ingest_date.'
+}
+
+Table silver.returns [headercolor: #5B6672] {
+  ingest_date date [not null]
+  return_id string [not null]
+  status string
+  return_date date
+  line_no int
+  refund_amount decimal
+  product_id string
+  return_ts timestamp
+  reason string
+  currency string
+  order_id string
+  quantity_returned int
+
+  indexes {
+    (ingest_date, return_id) [pk]
+  }
+  Note: 'Key per delivery day: latest return_ts per return_id. Feeds fact_return. Written with replaceWhere ingest_date.'
+}
+
+Table silver.web_events [headercolor: #5B6672] {
+  ingest_date date [not null]
+  event_id string [not null]
+  user_agent string
+  event_ts timestamp
+  customer_id string
+  is_bot boolean
+  product_id string
+  visitor_id string
+  device string
+  order_id string
+  page_url string
+  event_type string
+  event_date date
+
+  indexes {
+    (ingest_date, event_id) [pk]
+  }
+  Note: 'Key per delivery day: one row per event_id. Feeds fact_web_session. Written with replaceWhere ingest_date.'
+}
+
+Table silver.customers_snapshot [headercolor: #5B6672] {
+  ingest_date date [not null]
+  customer_id string [not null]
+  record_hash string
+  city string
+  marketing_opt_in boolean
+  first_name string
+  signup_date date
+  country string
+  updated_at timestamp
+  loyalty_tier string
+  state string
+  last_name string
+  phone string
+  type1_hash string
+  email string
+
+  indexes {
+    (ingest_date, customer_id) [pk]
+  }
+  Note: 'Key per delivery day: one row per customer_id; record_hash + type1_hash added. Feeds dim_customer (CDC). Written with replaceWhere ingest_date.'
+}
+
+Table silver.products_snapshot [headercolor: #5B6672] {
+  ingest_date date [not null]
+  product_id string [not null]
+  updated_at timestamp
+  sub_category string
+  product_name string
+  record_hash string
+  unit_price_inr decimal
+  brand string
+  category string
+  is_active boolean
+  cost_price_inr decimal
+  launched_date date
+
+  indexes {
+    (ingest_date, product_id) [pk]
+  }
+  Note: 'Key per delivery day: one row per product_id; record_hash added. Feeds dim_product (CDC). Written with replaceWhere ingest_date.'
+}
+
+Table silver.coupons [headercolor: #5B6672] {
+  ingest_date date [not null]
+  coupon_code string [not null]
+  discount_pct int
+  valid_from date
+  min_order_value_inr decimal
+  valid_to date
+
+  indexes {
+    (ingest_date, coupon_code) [pk]
+  }
+  Note: 'Key per delivery day: as delivered. Feeds dim_coupon. Written with replaceWhere ingest_date.'
+}
+
+Table silver.fx_rates [headercolor: #5B6672] {
+  ingest_date date [not null]
+  rate_date date [not null]
+  currency string [not null]
+  inr_per_unit decimal
+
+  indexes {
+    (ingest_date, rate_date, currency) [pk]
+  }
+  Note: 'Key per delivery day: as delivered + INR = 1. Feeds FX as-of join in gold. Written with replaceWhere ingest_date.'
+}
+
+Table silver.inventory [headercolor: #5B6672] {
+  ingest_date date [not null]
+  snapshot_date date [not null]
+  product_id string [not null]
+  warehouse_id string [not null]
+  stock_on_hand int
+  reorder_level int
+  is_suspect boolean
+  warehouse_city string
+  region string
+
+  indexes {
+    (ingest_date, snapshot_date, product_id, warehouse_id) [pk]
+  }
+  Note: 'Key per delivery day: as delivered; is_suspect flag. Feeds fact_inventory_daily, dim_warehouse. Written with replaceWhere ingest_date.'
+}
+
+Table silver.quarantine [headercolor: #5B6672] {
+  reason string
+  run_id string
+  record string
+  dataset string
+  ingest_date date
+  Note: 'Key per delivery day: rejected rows with reason and original record. Feeds (not loaded). Written with replaceWhere ingest_date.'
+}
+
+// ---------------- relationships ( > means many-to-one )
+Ref: gold.fact_order_item.customer_sk > gold.dim_customer.customer_sk
+Ref: gold.fact_order_item.product_id > gold.dim_product.product_id
+Ref: gold.fact_order_item.date_key > gold.dim_date.date_key
+Ref: gold.fact_order_item.coupon_code > gold.dim_coupon.coupon_code
+Ref: gold.fact_return.(order_id, line_no) > gold.fact_order_item.(order_id, line_no)
+Ref: gold.fact_return.product_id > gold.dim_product.product_id
+Ref: gold.fact_return.date_key > gold.dim_date.date_key
+Ref: gold.fact_payment.order_id > gold.fact_order_item.order_id  // degenerate dimension: same order, not unique on the line table
+Ref: gold.fact_payment.date_key > gold.dim_date.date_key
+Ref: gold.fact_shipment.order_id > gold.fact_order_item.order_id  // degenerate dimension: same order, not unique on the line table
+Ref: gold.fact_shipment.warehouse_id > gold.dim_warehouse.warehouse_id
+Ref: gold.fact_web_session.order_id > gold.fact_order_item.order_id  // degenerate dimension: same order, not unique on the line table
+Ref: gold.fact_web_session.customer_id > gold.dim_customer.customer_id  // business key: matches the customer's current version
+Ref: gold.fact_web_session.date_key > gold.dim_date.date_key
+Ref: gold.fact_inventory_daily.product_id > gold.dim_product.product_id
+Ref: gold.fact_inventory_daily.warehouse_id > gold.dim_warehouse.warehouse_id
+Ref: gold.fact_inventory_daily.date_key > gold.dim_date.date_key
+Ref: gold.mart_daily_sales.date_key > gold.dim_date.date_key
+Ref: gold.mart_customer_360.customer_id > gold.dim_customer.customer_id  // business key: matches the customer's current version
+Ref: gold.mart_delivery_sla.warehouse_id > gold.dim_warehouse.warehouse_id
+Ref: gold.mart_inventory_health.product_id > gold.dim_product.product_id
+Ref: gold.mart_inventory_health.warehouse_id > gold.dim_warehouse.warehouse_id
+Ref: silver.order_items.(ingest_date, order_id) > silver.orders.(ingest_date, order_id)
+
+TableGroup gold_dimensions {
+  gold.dim_customer
+  gold.dim_product
+  gold.dim_date
+  gold.dim_coupon
+  gold.dim_warehouse
+}
+
+TableGroup gold_facts {
+  gold.fact_order_item
+  gold.fact_payment
+  gold.fact_shipment
+  gold.fact_return
+  gold.fact_web_session
+  gold.fact_inventory_daily
+}
+
+TableGroup gold_marts {
+  gold.mart_daily_sales
+  gold.mart_customer_360
+  gold.mart_funnel_daily
+  gold.mart_delivery_sla
+  gold.mart_inventory_health
+}
+
+TableGroup silver {
+  silver.orders
+  silver.order_items
+  silver.payments
+  silver.shipments
+  silver.returns
+  silver.web_events
+  silver.customers_snapshot
+  silver.products_snapshot
+  silver.coupons
+  silver.fx_rates
+  silver.inventory
+  silver.quarantine
+}

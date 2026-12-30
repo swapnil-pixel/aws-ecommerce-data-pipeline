@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data model v2: e-commerce lakehouse</title>
+<meta name="claude:search" content="Data model of the e-commerce data platform v2 on Databricks Unity Catalog: gold star schema relationship diagram with primary keys, surrogate keys, business keys, composite keys, foreign keys, degenerate dimensions, CDC and SCD columns; key and write-mode reference for every dimension, fact and mart; silver and ops table keys; every column with its type and meaning; DBML for dbdiagram.io.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f8fa,#0e1215);--card:light-dark(#fff,#161b20);--ink:light-dark(#111827,#e8edf1);--mute:light-dark(#5b6672,#9aa7b2);
+--line:light-dark(#e5e8ec,#29323b);--soft:light-dark(#f2f5f7,#1b2228);--zebra:light-dark(#f6f8fa,#1a2026);
+--edge:light-dark(#6b7785,#8b98a5);--accent:light-dark(#c2410c,#fb923c);
+--dimbg:light-dark(#e3f2ec,#15302a);--dimln:light-dark(#2f6f5e,#4fae94);--factbg:light-dark(#e4edf8,#16263a);--factln:light-dark(#1f4e79,#6aa2dc);
+--pk:#b7791f;--sk:#c2410c;--bk:#0f766e;--fk:#1d4ed8;--dd:#6b7280;--cdc:#7c3aed;--scd:#be185d;
+--t1:light-dark(#0e7490,#22d3ee);--t2:light-dark(#9d174d,#f472b6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;font-variant-ligatures:none;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 90px}
+h1,h2{font-family:'Space Grotesk',Inter,sans-serif;line-height:1.2;margin:0;text-wrap:balance}
+h1{font-size:clamp(26px,4vw,34px)}h2{font-size:22px;margin-bottom:8px}
+p{margin:0 0 12px}.lead{font-size:17px;color:var(--mute);max-width:85ch;margin-top:10px}
+code{font-family:'JetBrains Mono',monospace;font-size:.86em;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin-top:18px}
+@media(max-width:640px){section{padding:16px 12px}}
+.svgwrap{overflow-x:auto}svg.erd{width:100%;min-width:960px;height:auto;display:block}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--soft);font-size:12.5px;color:var(--mute);font-weight:600}
+tr:last-child td{border-bottom:0}
+.small{font-size:12.5px;color:var(--mute)}
+.b{display:inline-block;font:700 10px/1 Inter,sans-serif;color:#fff;border-radius:4px;padding:4px 6px;margin-right:4px}
+.b.pk{background:var(--pk)}.b.sk{background:var(--sk)}.b.bk{background:var(--bk)}.b.fk{background:var(--fk)}.b.dd{background:var(--dd)}
+.b.cdc{background:var(--cdc)}.b.scd{background:var(--scd)}.b.tt1{background:transparent;color:var(--t1);border:1px solid var(--t1)}
+.b.tt2{background:transparent;color:var(--t2);border:1px solid var(--t2)}.b.tpii{background:transparent;color:var(--sk);border:1px solid var(--sk)}
+.legend{display:grid;gap:8px 18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));font-size:14px}
+.lg{display:flex;gap:6px;align-items:baseline}
+details{border:1px solid var(--line);border-radius:10px;margin-top:8px}
+details>summary{cursor:pointer;padding:10px 14px}
+details table.cols{border-top:1px solid var(--line)}
+td.ty{font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--mute);white-space:nowrap}
+.note{border-left:4px solid var(--fk);background:var(--soft);border-radius:8px;padding:10px 14px;font-size:15px;margin-top:12px}
+pre.dbml{margin:0;max-height:420px;overflow:auto;background:light-dark(#0f1720,#0a0f14);color:#e6edf3;border-radius:10px;padding:14px;font:12.5px/1.5 'JetBrains Mono',monospace}
+.copy{float:right;margin:0 0 8px 8px;border:0;border-radius:8px;background:#ff9900;color:#111;font-weight:700;padding:7px 14px;cursor:pointer}
+ol li{margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Data model v2: e-commerce lakehouse</h1>
+<p class="lead">The gold layer is a <b>star schema</b>: 6 fact tables of events and measures around 5 dimension tables, plus 5 marts. Every link below is a real column in <code>ecom_dev</code> on Databricks Unity Catalog. Silver keeps one cleaned partition per delivery day and feeds gold.</p>
+
+<section>
+ <h2>How to read the keys</h2>
+ <div class="legend">__LEGEND__
+  <div class="lg"><span class="b tt1">T1</span>Type 1 column: overwritten, no history</div>
+  <div class="lg"><span class="b tt2">T2</span>Type 2 column: a change creates a new version</div>
+  <div class="lg"><span class="b tpii">PII</span>Personal data: masked for most users</div>
+ </div>
+</section>
+
+<section>
+ <figure style="margin:0">
+  <div class="svgwrap">__SVG__</div>
+  <figcaption>Gold relationships with key columns only. Full column lists are further down; the same model opens interactively in dbdiagram.io (last section).</figcaption>
+ </figure>
+</section>
+
+<section>
+ <h2>Keys, CDC and write mode per gold table</h2>
+ <div class="tw"><table>
+  <tr><th>Table</th><th>Grain (one row is…)</th><th>Primary key</th><th>Foreign keys</th><th>Change detection (CDC)</th><th>How each run writes it</th></tr>
+  __KEYROWS__
+ </table></div>
+ <div class="note"><b>Are these keys enforced?</b> Delta tables in Unity Catalog do not reject duplicate keys or broken foreign keys. The pipeline guarantees them (dedupe, MERGE on the key, inferred members), and the <code>dq_and_reconcile</code> task proves it after every run: unique keys, every fact row has its customer, product and date, one current row per customer. A failed check rolls gold back.</div>
+</section>
+
+<section>
+ <h2>The two key ideas</h2>
+ <p><b>Surrogate key for history.</b> <code>dim_customer</code> keeps one row per <i>version</i> of a customer, so <code>customer_id</code> is not unique there. Each version gets its own <code>customer_sk</code> = <code>xxhash64(customer_id, effective_from)</code>, and the fact stores the <code>customer_sk</code> of the version valid at <code>order_ts</code>. That is why an order placed in Kochi stays in Kochi after the customer moves.</p>
+ <p><b>Composite keys where one column is not enough.</b> An order has several lines, so <code>fact_order_item</code> is keyed by <code>(order_id, line_no)</code>, and a return points to the exact line with the same pair. Inventory is one row per <code>(snapshot_date, product_id, warehouse_id)</code>. Silver tables add <code>ingest_date</code> to their key because they keep every delivery day.</p>
+</section>
+
+<section>
+ <h2>Silver: one partition per delivery day</h2>
+ <div class="tw"><table>
+  <tr><th>Table</th><th>Primary key</th><th>How duplicates are resolved</th><th>Feeds</th></tr>
+  __SILVER__
+ </table></div>
+ <p class="small" style="margin-top:10px">Bronze tables have no key: they keep every delivered row as text, plus <code>_ingest_date</code>, <code>_source_file</code>, <code>_loaded_at</code> and <code>_rescued_data</code>.</p>
+</section>
+
+<section>
+ <h2>Ops: what every run records</h2>
+ <div class="tw"><table>
+  <tr><th>Table</th><th>Key</th><th>One row per</th></tr>
+  __OPS__
+ </table></div>
+</section>
+
+<section>
+ <h2>Every column</h2>
+ <p class="small">Open a table to see each column, its type, its role and what it means.</p>
+ __CARDS__
+</section>
+
+<section>
+ <h2>Open the model in dbdiagram.io</h2>
+ <ol>
+  <li>Go to <b>dbdiagram.io</b> and click <b>Create your diagram</b> (free; sign in to save it).</li>
+  <li>Delete the sample text in the left panel, then <b>Copy</b> below and paste.</li>
+  <li>The diagram appears on the right: drag tables, click a relationship to highlight it, hover a column for its note.</li>
+  <li><b>Export</b> (top right) gives PNG, PDF or SQL. The table groups colour dimensions, facts, marts and silver separately.</li>
+ </ol>
+ <p class="small">The same file is in the repo: <code>docs/data_model/ecom_v2.dbml</code>.</p>
+ <button class="copy" id="copy">Copy DBML</button>
+ <pre class="dbml" id="dbml">__DBML__</pre>
+</section>
+</main>
+<script>
+document.getElementById('copy').addEventListener('click', e => {
+  navigator.clipboard?.writeText(document.getElementById('dbml').textContent)
+    .then(() => { e.target.textContent = 'Copied ✓'; setTimeout(() => e.target.textContent = 'Copy DBML', 1500); })
+    .catch(() => {});
+});
+</script>
+</body>
+</html>

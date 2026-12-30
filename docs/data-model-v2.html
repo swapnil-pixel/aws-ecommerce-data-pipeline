@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data model v2: e-commerce lakehouse</title>
+<meta name="claude:search" content="Data model of the e-commerce data platform v2 on Databricks Unity Catalog: gold star schema relationship diagram with primary keys, surrogate keys, business keys, composite keys, foreign keys, degenerate dimensions, CDC and SCD columns; key and write-mode reference for every dimension, fact and mart; silver and ops table keys; every column with its type and meaning; DBML for dbdiagram.io.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f8fa,#0e1215);--card:light-dark(#fff,#161b20);--ink:light-dark(#111827,#e8edf1);--mute:light-dark(#5b6672,#9aa7b2);
+--line:light-dark(#e5e8ec,#29323b);--soft:light-dark(#f2f5f7,#1b2228);--zebra:light-dark(#f6f8fa,#1a2026);
+--edge:light-dark(#6b7785,#8b98a5);--accent:light-dark(#c2410c,#fb923c);
+--dimbg:light-dark(#e3f2ec,#15302a);--dimln:light-dark(#2f6f5e,#4fae94);--factbg:light-dark(#e4edf8,#16263a);--factln:light-dark(#1f4e79,#6aa2dc);
+--pk:#b7791f;--sk:#c2410c;--bk:#0f766e;--fk:#1d4ed8;--dd:#6b7280;--cdc:#7c3aed;--scd:#be185d;
+--t1:light-dark(#0e7490,#22d3ee);--t2:light-dark(#9d174d,#f472b6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;font-variant-ligatures:none;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:28px 20px 90px}
+h1,h2{font-family:'Space Grotesk',Inter,sans-serif;line-height:1.2;margin:0;text-wrap:balance}
+h1{font-size:clamp(26px,4vw,34px)}h2{font-size:22px;margin-bottom:8px}
+p{margin:0 0 12px}.lead{font-size:17px;color:var(--mute);max-width:85ch;margin-top:10px}
+code{font-family:'JetBrains Mono',monospace;font-size:.86em;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 24px;margin-top:18px}
+@media(max-width:640px){section{padding:16px 12px}}
+.svgwrap{overflow-x:auto}svg.erd{width:100%;min-width:960px;height:auto;display:block}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--soft);font-size:12.5px;color:var(--mute);font-weight:600}
+tr:last-child td{border-bottom:0}
+.small{font-size:12.5px;color:var(--mute)}
+.b{display:inline-block;font:700 10px/1 Inter,sans-serif;color:#fff;border-radius:4px;padding:4px 6px;margin-right:4px}
+.b.pk{background:var(--pk)}.b.sk{background:var(--sk)}.b.bk{background:var(--bk)}.b.fk{background:var(--fk)}.b.dd{background:var(--dd)}
+.b.cdc{background:var(--cdc)}.b.scd{background:var(--scd)}.b.tt1{background:transparent;color:var(--t1);border:1px solid var(--t1)}
+.b.tt2{background:transparent;color:var(--t2);border:1px solid var(--t2)}.b.tpii{background:transparent;color:var(--sk);border:1px solid var(--sk)}
+.legend{display:grid;gap:8px 18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));font-size:14px}
+.lg{display:flex;gap:6px;align-items:baseline}
+details{border:1px solid var(--line);border-radius:10px;margin-top:8px}
+details>summary{cursor:pointer;padding:10px 14px}
+details table.cols{border-top:1px solid var(--line)}
+td.ty{font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--mute);white-space:nowrap}
+.note{border-left:4px solid var(--fk);background:var(--soft);border-radius:8px;padding:10px 14px;font-size:15px;margin-top:12px}
+pre.dbml{margin:0;max-height:420px;overflow:auto;background:light-dark(#0f1720,#0a0f14);color:#e6edf3;border-radius:10px;padding:14px;font:12.5px/1.5 'JetBrains Mono',monospace}
+.copy{float:right;margin:0 0 8px 8px;border:0;border-radius:8px;background:#ff9900;color:#111;font-weight:700;padding:7px 14px;cursor:pointer}
+ol li{margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Data model v2: e-commerce lakehouse</h1>
+<p class="lead">The gold layer is a <b>star schema</b>: 6 fact tables of events and measures around 5 dimension tables, plus 5 marts. Every link below is a real column in <code>ecom_dev</code> on Databricks Unity Catalog. Silver keeps one cleaned partition per delivery day and feeds gold.</p>
+
+<section>
+ <h2>How to read the keys</h2>
+ <div class="legend"><div class=lg><span class="b pk">PK</span>Primary key: unique per row (several columns = composite key)</div><div class=lg><span class="b sk">SK</span>Surrogate key: made by the warehouse (hash), not by the source</div><div class=lg><span class="b bk">BK</span>Business key: the source system&#x27;s id</div><div class=lg><span class="b fk">FK</span>Foreign key: points to another table&#x27;s key</div><div class=lg><span class="b dd">DD</span>Degenerate dimension: an id kept on a fact, with no table of its own (order_id)</div><div class=lg><span class="b cdc">CDC</span>Change detection: hash or timestamp used to find what changed</div><div class=lg><span class="b scd">SCD</span>History management (versions, validity dates, soft delete)</div>
+  <div class="lg"><span class="b tt1">T1</span>Type 1 column: overwritten, no history</div>
+  <div class="lg"><span class="b tt2">T2</span>Type 2 column: a change creates a new version</div>
+  <div class="lg"><span class="b tpii">PII</span>Personal data: masked for most users</div>
+ </div>
+</section>
+
+<section>
+ <figure style="margin:0">
+  <div class="svgwrap"><svg class="erd" viewBox="0 0 1200 1190" role="img" aria-label="Gold star schema: fact_order_item at the centre links to dim_customer by customer_sk (the version valid at order time), to dim_product, dim_coupon and dim_date; returns, payments, shipments and web sessions link back to the order; inventory and shipments link to warehouses."><g font-family="Inter, system-ui, sans-serif"><text x="24" y="36" font-size="17" font-weight="700" fill="var(--ink)">Every order line points to the customer version valid at order time</text><text x="24" y="58" font-size="12.5" fill="var(--mute)">Crow's foot = many side, bar = one side · dashed = linked by the shared order_id (degenerate dimension)</text><g data-table="dim_customer"><rect x="24" y="80" width="260" height="228" rx="10" fill="var(--card)" stroke="var(--dimln)" stroke-width="1.6"/>
+<path d="M24 90 a10 10 0 0 1 10 -10 h240 a10 10 0 0 1 10 10 v30 h-260 z" fill="var(--dimbg)"/>
+<text x="36" y="100" font-size="14" font-weight="700" text-anchor="start" fill="var(--ink)">dim_customer</text>
+<text x="36" y="116" font-size="10.8" font-weight="400" text-anchor="start" fill="var(--mute)">SCD Type 2 dimension</text>
+<rect x="34" y="127" width="28" height="16" rx="4" fill="var(--pk)"/>
+<text x="48" y="139" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">PK</text>
+<rect x="65" y="127" width="28" height="16" rx="4" fill="var(--sk)"/>
+<text x="79" y="139" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">SK</text>
+<text x="98" y="139.5" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--ink)">customer_sk</text>
+<text x="274" y="139.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">bigint</text>
+<rect x="25" y="146" width="258" height="22" fill="var(--zebra)"/>
+<rect x="34" y="149" width="28" height="16" rx="4" fill="var(--bk)"/>
+<text x="48" y="161" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">BK</text>
+<text x="98" y="161.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">customer_id</text>
+<text x="274" y="161.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="34" y="171" width="28" height="16" rx="4" fill="var(--cdc)"/>
+<text x="48" y="183" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">CDC</text>
+<text x="98" y="183.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">record_hash</text>
+<text x="274" y="183.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="25" y="190" width="258" height="22" fill="var(--zebra)"/>
+<rect x="34" y="193" width="28" height="16" rx="4" fill="var(--cdc)"/>
+<text x="48" y="205" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">CDC</text>
+<text x="98" y="205.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">type1_hash</text>
+<text x="274" y="205.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="34" y="215" width="28" height="16" rx="4" fill="var(--scd)"/>
+<text x="48" y="227" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">SCD</text>
+<text x="98" y="227.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">effective_from</text>
+<text x="274" y="227.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">timestamp</text>
+<rect x="25" y="234" width="258" height="22" fill="var(--zebra)"/>
+<rect x="34" y="237" width="28" height="16" rx="4" fill="var(--scd)"/>
+<text x="48" y="249" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">SCD</text>
+<text x="98" y="249.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">effective_to</text>
+<text x="274" y="249.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">timestamp</text>
+<rect x="34" y="259" width="28" height="16" rx="4" fill="var(--scd)"/>
+<text x="48" y="271" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">SCD</text>
+<text x="98" y="271.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">is_current</text>
+<text x="274" y="271.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">boolean</text>
+<rect x="25" y="278" width="258" height="22" fill="var(--zebra)"/>
+<rect x="34" y="281" width="28" height="16" rx="4" fill="var(--scd)"/>
+<text x="48" y="293" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">SCD</text>
+<text x="98" y="293.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">is_deleted</text>
+<text x="274" y="293.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">boolean</text>
+</g>
+<g data-table="dim_date"><rect x="24" y="360" width="260" height="96" rx="10" fill="var(--card)" stroke="var(--dimln)" stroke-width="1.6"/>
+<path d="M24 370 a10 10 0 0 1 10 -10 h240 a10 10 0 0 1 10 10 v30 h-260 z" fill="var(--dimbg)"/>
+<text x="36" y="380" font-size="14" font-weight="700" text-anchor="start" fill="var(--ink)">dim_date</text>
+<text x="36" y="396" font-size="10.8" font-weight="400" text-anchor="start" fill="var(--mute)">Static dimension</text>
+<rect x="34" y="407" width="28" height="16" rx="4" fill="var(--pk)"/>
+<text x="48" y="419" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">PK</text>
+<text x="98" y="419.5" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--ink)">date_key</text>
+<text x="274" y="419.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">int</text>
+<rect x="25" y="426" width="258" height="22" fill="var(--zebra)"/>
+<text x="98" y="441.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">date</text>
+<text x="274" y="441.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">date</text>
+</g>
+<g data-table="dim_warehouse"><rect x="24" y="1030" width="260" height="96" rx="10" fill="var(--card)" stroke="var(--dimln)" stroke-width="1.6"/>
+<path d="M24 1040 a10 10 0 0 1 10 -10 h240 a10 10 0 0 1 10 10 v30 h-260 z" fill="var(--dimbg)"/>
+<text x="36" y="1050" font-size="14" font-weight="700" text-anchor="start" fill="var(--ink)">dim_warehouse</text>
+<text x="36" y="1066" font-size="10.8" font-weight="400" text-anchor="start" fill="var(--mute)">Type 1 dimension</text>
+<rect x="34" y="1077" width="28" height="16" rx="4" fill="var(--pk)"/>
+<text x="48" y="1089" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">PK</text>
+<rect x="65" y="1077" width="28" height="16" rx="4" fill="var(--bk)"/>
+<text x="79" y="1089" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">BK</text>
+<text x="98" y="1089.5" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--ink)">warehouse_id</text>
+<text x="274" y="1089.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="25" y="1096" width="258" height="22" fill="var(--zebra)"/>
+<text x="98" y="1111.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">warehouse_city</text>
+<text x="274" y="1111.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+</g>
+<g data-table="fact_order_item"><rect x="424" y="80" width="330" height="228" rx="10" fill="var(--card)" stroke="var(--factln)" stroke-width="1.6"/>
+<path d="M424 90 a10 10 0 0 1 10 -10 h310 a10 10 0 0 1 10 10 v30 h-330 z" fill="var(--factbg)"/>
+<text x="436" y="100" font-size="14" font-weight="700" text-anchor="start" fill="var(--ink)">fact_order_item</text>
+<text x="436" y="116" font-size="10.8" font-weight="400" text-anchor="start" fill="var(--mute)">Transaction fact · one order line</text>
+<rect x="434" y="127" width="28" height="16" rx="4" fill="var(--fk)"/>
+<text x="448" y="139" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">FK</text>
+<text x="498" y="139.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">customer_sk</text>
+<text x="744" y="139.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">bigint</text>
+<rect x="425" y="146" width="328" height="22" fill="var(--zebra)"/>
+<rect x="434" y="149" width="28" height="16" rx="4" fill="var(--fk)"/>
+<text x="448" y="161" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">FK</text>
+<text x="498" y="161.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">coupon_code</text>
+<text x="744" y="161.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="434" y="171" width="28" height="16" rx="4" fill="var(--fk)"/>
+<text x="448" y="183" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">FK</text>
+<text x="498" y="183.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">product_id</text>
+<text x="744" y="183.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="425" y="190" width="328" height="22" fill="var(--zebra)"/>
+<rect x="434" y="193" width="28" height="16" rx="4" fill="var(--fk)"/>
+<text x="448" y="205" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">FK</text>
+<text x="498" y="205.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">date_key</text>
+<text x="744" y="205.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">int</text>
+<rect x="434" y="215" width="28" height="16" rx="4" fill="var(--pk)"/>
+<text x="448" y="227" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">PK</text>
+<rect x="465" y="215" width="28" height="16" rx="4" fill="var(--dd)"/>
+<text x="479" y="227" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">DD</text>
+<text x="498" y="227.5" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--ink)">order_id</text>
+<text x="744" y="227.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="425" y="234" width="328" height="22" fill="var(--zebra)"/>
+<rect x="434" y="237" width="28" height="16" rx="4" fill="var(--pk)"/>
+<text x="448" y="249" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">PK</text>
+<text x="498" y="249.5" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--ink)">line_no</text>
+<text x="744" y="249.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">int</text>
+<rect x="434" y="259" width="28" height="16" rx="4" fill="var(--cdc)"/>
+<text x="448" y="271" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">CDC</text>
+<text x="498" y="271.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">updated_at</text>
+<text x="744" y="271.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">timestamp</text>
+<rect x="425" y="278" width="328" height="22" fill="var(--zebra)"/>
+<text x="498" y="293.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">net_amount_inr</text>
+<text x="744" y="293.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">decimal(16,2)</text>
+</g>
+<g data-table="fact_return"><rect x="424" y="336" width="330" height="162" rx="10" fill="var(--card)" stroke="var(--factln)" stroke-width="1.6"/>
+<path d="M424 346 a10 10 0 0 1 10 -10 h310 a10 10 0 0 1 10 10 v30 h-330 z" fill="var(--factbg)"/>
+<text x="436" y="356" font-size="14" font-weight="700" text-anchor="start" fill="var(--ink)">fact_return</text>
+<text x="436" y="372" font-size="10.8" font-weight="400" text-anchor="start" fill="var(--mute)">Event fact · one returned line</text>
+<rect x="434" y="383" width="28" height="16" rx="4" fill="var(--pk)"/>
+<text x="448" y="395" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">PK</text>
+<text x="498" y="395.5" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--ink)">return_id</text>
+<text x="744" y="395.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="425" y="402" width="328" height="22" fill="var(--zebra)"/>
+<rect x="434" y="405" width="28" height="16" rx="4" fill="var(--fk)"/>
+<text x="448" y="417" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">FK</text>
+<text x="498" y="417.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">order_id</text>
+<text x="744" y="417.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="434" y="427" width="28" height="16" rx="4" fill="var(--fk)"/>
+<text x="448" y="439" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">FK</text>
+<text x="498" y="439.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">line_no</text>
+<text x="744" y="439.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">int</text>
+<rect x="425" y="446" width="328" height="22" fill="var(--zebra)"/>
+<rect x="434" y="449" width="28" height="16" rx="4" fill="var(--fk)"/>
+<text x="448" y="461" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">FK</text>
+<text x="498" y="461.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">product_id</text>
+<text x="744" y="461.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="434" y="471" width="28" height="16" rx="4" fill="var(--fk)"/>
+<text x="448" y="483" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">FK</text>
+<text x="498" y="483.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">date_key</text>
+<text x="744" y="483.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">int</text>
+</g>
+<g data-table="fact_payment"><rect x="424" y="526" width="330" height="140" rx="10" fill="var(--card)" stroke="var(--factln)" stroke-width="1.6"/>
+<path d="M424 536 a10 10 0 0 1 10 -10 h310 a10 10 0 0 1 10 10 v30 h-330 z" fill="var(--factbg)"/>
+<text x="436" y="546" font-size="14" font-weight="700" text-anchor="start" fill="var(--ink)">fact_payment</text>
+<text x="436" y="562" font-size="10.8" font-weight="400" text-anchor="start" fill="var(--mute)">Event fact · one payment attempt</text>
+<rect x="434" y="573" width="28" height="16" rx="4" fill="var(--pk)"/>
+<text x="448" y="585" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">PK</text>
+<text x="498" y="585.5" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--ink)">payment_id</text>
+<text x="744" y="585.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="425" y="592" width="328" height="22" fill="var(--zebra)"/>
+<rect x="434" y="595" width="28" height="16" rx="4" fill="var(--dd)"/>
+<text x="448" y="607" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">DD</text>
+<text x="498" y="607.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">order_id</text>
+<text x="744" y="607.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="434" y="617" width="28" height="16" rx="4" fill="var(--fk)"/>
+<text x="448" y="629" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">FK</text>
+<text x="498" y="629.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">date_key</text>
+<text x="744" y="629.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">int</text>
+<rect x="425" y="636" width="328" height="22" fill="var(--zebra)"/>
+<rect x="434" y="639" width="28" height="16" rx="4" fill="var(--cdc)"/>
+<text x="448" y="651" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">CDC</text>
+<text x="498" y="651.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">event_ts</text>
+<text x="744" y="651.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">timestamp</text>
+</g>
+<g data-table="fact_web_session"><rect x="424" y="694" width="330" height="140" rx="10" fill="var(--card)" stroke="var(--factln)" stroke-width="1.6"/>
+<path d="M424 704 a10 10 0 0 1 10 -10 h310 a10 10 0 0 1 10 10 v30 h-330 z" fill="var(--factbg)"/>
+<text x="436" y="714" font-size="14" font-weight="700" text-anchor="start" fill="var(--ink)">fact_web_session</text>
+<text x="436" y="730" font-size="10.8" font-weight="400" text-anchor="start" fill="var(--mute)">Derived fact · one web visit</text>
+<rect x="434" y="741" width="28" height="16" rx="4" fill="var(--pk)"/>
+<text x="448" y="753" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">PK</text>
+<text x="498" y="753.5" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--ink)">session_id</text>
+<text x="744" y="753.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="425" y="760" width="328" height="22" fill="var(--zebra)"/>
+<rect x="434" y="763" width="28" height="16" rx="4" fill="var(--dd)"/>
+<text x="448" y="775" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">DD</text>
+<text x="498" y="775.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">order_id</text>
+<text x="744" y="775.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="434" y="785" width="28" height="16" rx="4" fill="var(--bk)"/>
+<text x="448" y="797" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">BK</text>
+<text x="498" y="797.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">customer_id</text>
+<text x="744" y="797.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="425" y="804" width="328" height="22" fill="var(--zebra)"/>
+<rect x="434" y="807" width="28" height="16" rx="4" fill="var(--fk)"/>
+<text x="448" y="819" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">FK</text>
+<text x="498" y="819.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">date_key</text>
+<text x="744" y="819.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">int</text>
+</g>
+<g data-table="fact_shipment"><rect x="424" y="862" width="330" height="118" rx="10" fill="var(--card)" stroke="var(--factln)" stroke-width="1.6"/>
+<path d="M424 872 a10 10 0 0 1 10 -10 h310 a10 10 0 0 1 10 10 v30 h-330 z" fill="var(--factbg)"/>
+<text x="436" y="882" font-size="14" font-weight="700" text-anchor="start" fill="var(--ink)">fact_shipment</text>
+<text x="436" y="898" font-size="10.8" font-weight="400" text-anchor="start" fill="var(--mute)">Accumulating snapshot fact</text>
+<rect x="434" y="909" width="28" height="16" rx="4" fill="var(--pk)"/>
+<text x="448" y="921" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">PK</text>
+<text x="498" y="921.5" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--ink)">shipment_id</text>
+<text x="744" y="921.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="425" y="928" width="328" height="22" fill="var(--zebra)"/>
+<rect x="434" y="931" width="28" height="16" rx="4" fill="var(--dd)"/>
+<text x="448" y="943" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">DD</text>
+<text x="498" y="943.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">order_id</text>
+<text x="744" y="943.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="434" y="953" width="28" height="16" rx="4" fill="var(--fk)"/>
+<text x="448" y="965" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">FK</text>
+<text x="498" y="965.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">warehouse_id</text>
+<text x="744" y="965.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+</g>
+<g data-table="fact_inventory_daily"><rect x="424" y="1008" width="330" height="140" rx="10" fill="var(--card)" stroke="var(--factln)" stroke-width="1.6"/>
+<path d="M424 1018 a10 10 0 0 1 10 -10 h310 a10 10 0 0 1 10 10 v30 h-330 z" fill="var(--factbg)"/>
+<text x="436" y="1028" font-size="14" font-weight="700" text-anchor="start" fill="var(--ink)">fact_inventory_daily</text>
+<text x="436" y="1044" font-size="10.8" font-weight="400" text-anchor="start" fill="var(--mute)">Periodic snapshot fact</text>
+<rect x="434" y="1055" width="28" height="16" rx="4" fill="var(--pk)"/>
+<text x="448" y="1067" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">PK</text>
+<text x="498" y="1067.5" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--ink)">snapshot_date</text>
+<text x="744" y="1067.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">date</text>
+<rect x="425" y="1074" width="328" height="22" fill="var(--zebra)"/>
+<rect x="434" y="1077" width="28" height="16" rx="4" fill="var(--pk)"/>
+<text x="448" y="1089" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">PK</text>
+<rect x="465" y="1077" width="28" height="16" rx="4" fill="var(--fk)"/>
+<text x="479" y="1089" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">FK</text>
+<text x="498" y="1089.5" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--ink)">warehouse_id</text>
+<text x="744" y="1089.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="434" y="1099" width="28" height="16" rx="4" fill="var(--pk)"/>
+<text x="448" y="1111" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">PK</text>
+<rect x="465" y="1099" width="28" height="16" rx="4" fill="var(--fk)"/>
+<text x="479" y="1111" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">FK</text>
+<text x="498" y="1111.5" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--ink)">product_id</text>
+<text x="744" y="1111.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="425" y="1118" width="328" height="22" fill="var(--zebra)"/>
+<rect x="434" y="1121" width="28" height="16" rx="4" fill="var(--fk)"/>
+<text x="448" y="1133" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">FK</text>
+<text x="498" y="1133.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">date_key</text>
+<text x="744" y="1133.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">int</text>
+</g>
+<g data-table="dim_coupon"><rect x="894" y="102" width="282" height="118" rx="10" fill="var(--card)" stroke="var(--dimln)" stroke-width="1.6"/>
+<path d="M894 112 a10 10 0 0 1 10 -10 h262 a10 10 0 0 1 10 10 v30 h-282 z" fill="var(--dimbg)"/>
+<text x="906" y="122" font-size="14" font-weight="700" text-anchor="start" fill="var(--ink)">dim_coupon</text>
+<text x="906" y="138" font-size="10.8" font-weight="400" text-anchor="start" fill="var(--mute)">Type 1 dimension</text>
+<rect x="904" y="149" width="28" height="16" rx="4" fill="var(--pk)"/>
+<text x="918" y="161" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">PK</text>
+<rect x="935" y="149" width="28" height="16" rx="4" fill="var(--bk)"/>
+<text x="949" y="161" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">BK</text>
+<text x="968" y="161.5" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--ink)">coupon_code</text>
+<text x="1166" y="161.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="895" y="168" width="280" height="22" fill="var(--zebra)"/>
+<text x="968" y="183.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">valid_from</text>
+<text x="1166" y="183.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">date</text>
+<text x="968" y="205.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">valid_to</text>
+<text x="1166" y="205.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">date</text>
+</g>
+<g data-table="dim_product"><rect x="894" y="244" width="282" height="140" rx="10" fill="var(--card)" stroke="var(--dimln)" stroke-width="1.6"/>
+<path d="M894 254 a10 10 0 0 1 10 -10 h262 a10 10 0 0 1 10 10 v30 h-282 z" fill="var(--dimbg)"/>
+<text x="906" y="264" font-size="14" font-weight="700" text-anchor="start" fill="var(--ink)">dim_product</text>
+<text x="906" y="280" font-size="10.8" font-weight="400" text-anchor="start" fill="var(--mute)">SCD Type 1 dimension</text>
+<rect x="904" y="291" width="28" height="16" rx="4" fill="var(--pk)"/>
+<text x="918" y="303" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">PK</text>
+<rect x="935" y="291" width="28" height="16" rx="4" fill="var(--bk)"/>
+<text x="949" y="303" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">BK</text>
+<text x="968" y="303.5" font-size="12.5" font-weight="600" text-anchor="start" fill="var(--ink)">product_id</text>
+<text x="1166" y="303.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="895" y="310" width="280" height="22" fill="var(--zebra)"/>
+<text x="968" y="325.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">category</text>
+<text x="1166" y="325.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="904" y="335" width="28" height="16" rx="4" fill="var(--cdc)"/>
+<text x="918" y="347" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">CDC</text>
+<text x="968" y="347.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">record_hash</text>
+<text x="1166" y="347.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">string</text>
+<rect x="895" y="354" width="280" height="22" fill="var(--zebra)"/>
+<rect x="904" y="357" width="28" height="16" rx="4" fill="var(--scd)"/>
+<text x="918" y="369" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">SCD</text>
+<text x="968" y="369.5" font-size="12.5" font-weight="400" text-anchor="start" fill="var(--ink)">is_deleted</text>
+<text x="1166" y="369.5" font-size="11" font-weight="400" text-anchor="end" fill="var(--mute)">boolean</text>
+</g>
+<polyline points="424,135 284,135" fill="none" stroke="var(--accent)" stroke-width="1.8"/>
+<path d="M413 135 L424 129 M413 135 L424 135 M413 135 L424 141" stroke="var(--edge)" stroke-width="1.4" fill="none"/>
+<path d="M293 129 V141" stroke="var(--edge)" stroke-width="1.6"/>
+<text x="354" y="128" font-size="11" font-weight="600" text-anchor="middle" fill="var(--accent)">as of order time</text>
+<path d="M418 223 V245" stroke="var(--edge)" stroke-width="2"/>
+<path d="M418 413 V435" stroke="var(--edge)" stroke-width="2"/>
+<polyline points="418,424 404,424 404,234 418,234" fill="none" stroke="var(--edge)" stroke-width="1.4"/>
+<path d="M407 424 L418 418 M407 424 L418 424 M407 424 L418 430" stroke="var(--edge)" stroke-width="1.4" fill="none"/>
+<path d="M409 228 V240" stroke="var(--edge)" stroke-width="1.6"/>
+<polyline points="424,603 392,603 392,223 418,223" fill="none" stroke="var(--edge)" stroke-width="1.4" stroke-dasharray="5 4"/>
+<polyline points="424,771 380,771 380,223 418,223" fill="none" stroke="var(--edge)" stroke-width="1.4" stroke-dasharray="5 4"/>
+<polyline points="424,939 368,939 368,223 418,223" fill="none" stroke="var(--edge)" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="418" y="214" font-size="10.5" font-weight="600" text-anchor="end" fill="var(--mute)">same order_id</text>
+<polyline points="754,157 894,157" fill="none" stroke="var(--edge)" stroke-width="1.4"/>
+<path d="M765 157 L754 151 M765 157 L754 157 M765 157 L754 163" stroke="var(--edge)" stroke-width="1.4" fill="none"/>
+<path d="M885 151 V163" stroke="var(--edge)" stroke-width="1.6"/>
+<polyline points="754,179 830,179 830,299 894,299" fill="none" stroke="var(--edge)" stroke-width="1.4"/>
+<path d="M765 179 L754 173 M765 179 L754 179 M765 179 L754 185" stroke="var(--edge)" stroke-width="1.4" fill="none"/>
+<polyline points="754,457 850,457 850,299 894,299" fill="none" stroke="var(--edge)" stroke-width="1.4"/>
+<path d="M765 457 L754 451 M765 457 L754 457 M765 457 L754 463" stroke="var(--edge)" stroke-width="1.4" fill="none"/>
+<polyline points="754,1107 870,1107 870,299 894,299" fill="none" stroke="var(--edge)" stroke-width="1.4"/>
+<path d="M765 1107 L754 1101 M765 1107 L754 1107 M765 1107 L754 1113" stroke="var(--edge)" stroke-width="1.4" fill="none"/>
+<path d="M885 293 V305" stroke="var(--edge)" stroke-width="1.6"/>
+<polyline points="424,1085 284,1085" fill="none" stroke="var(--edge)" stroke-width="1.4"/>
+<path d="M413 1085 L424 1079 M413 1085 L424 1085 M413 1085 L424 1091" stroke="var(--edge)" stroke-width="1.4" fill="none"/>
+<polyline points="424,961 340,961 340,1085 284,1085" fill="none" stroke="var(--edge)" stroke-width="1.4"/>
+<path d="M413 961 L424 955 M413 961 L424 961 M413 961 L424 967" stroke="var(--edge)" stroke-width="1.4" fill="none"/>
+<path d="M293 1079 V1091" stroke="var(--edge)" stroke-width="1.6"/>
+<text x="24" y="1150" font-size="11" font-weight="400" text-anchor="start" fill="var(--mute)">fact_web_session.customer_id and mart_customer_360.customer_id are</text>
+<text x="24" y="1166" font-size="11" font-weight="400" text-anchor="start" fill="var(--mute)">business keys of dim_customer (current version): lines left out.</text>
+<text x="24" y="478" font-size="11" font-weight="600" text-anchor="start" fill="var(--fk)">date_key in every fact (and mart_daily_sales)</text>
+<text x="24" y="494" font-size="11" font-weight="400" text-anchor="start" fill="var(--mute)">points to dim_date.date_key: lines left out</text>
+<text x="24" y="510" font-size="11" font-weight="400" text-anchor="start" fill="var(--mute)">to keep the picture readable.</text></g></svg></div>
+  <figcaption>Gold relationships with key columns only. Full column lists are further down; the same model opens interactively in dbdiagram.io (last section).</figcaption>
+ </figure>
+</section>
+
+<section>
+ <h2>Keys, CDC and write mode per gold table</h2>
+ <div class="tw"><table>
+  <tr><th>Table</th><th>Grain (one row is…)</th><th>Primary key</th><th>Foreign keys</th><th>Change detection (CDC)</th><th>How each run writes it</th></tr>
+  <tr><td><b>dim_customer</b><div class=small>Dimension (SCD Type 2)</div></td><td>one version of a customer</td><td><code>customer_sk</code></td><td>—</td><td>md5 of Type 2 columns (record_hash) and of Type 1 columns (type1_hash), compared with today&#x27;s snapshot</td><td>MERGE on customer_id AND is_current: close old version / insert new / soft delete / fill inferred; then Type 1 MERGE on customer_id</td></tr><tr><td><b>dim_product</b><div class=small>Dimension (SCD Type 1)</div></td><td>one product</td><td><code>product_id</code></td><td>—</td><td>md5 of all descriptive columns (record_hash) vs today&#x27;s snapshot</td><td>MERGE on product_id: update changed, insert new, soft delete missing</td></tr><tr><td><b>dim_date</b><div class=small>Dimension (static)</div></td><td>one calendar day (2026-2027)</td><td><code>date_key</code></td><td>—</td><td>—</td><td>generated once</td></tr><tr><td><b>dim_coupon</b><div class=small>Dimension (Type 1)</div></td><td>one coupon</td><td><code>coupon_code</code></td><td>—</td><td>—</td><td>overwritten daily</td></tr><tr><td><b>dim_warehouse</b><div class=small>Dimension (Type 1)</div></td><td>one warehouse</td><td><code>warehouse_id</code></td><td>—</td><td>—</td><td>overwritten daily</td></tr><tr><td><b>fact_order_item</b><div class=small>Fact (transaction)</div></td><td>one order line</td><td><code>order_id, line_no</code><div class=small>composite</div></td><td>customer_sk → dim_customer<br>product_id → dim_product<br>date_key → dim_date<br>coupon_code → dim_coupon</td><td>upsert: an incoming row replaces the stored one only if its updated_at is newer</td><td>MERGE on (order_id, line_no) WHEN s.updated_at &gt; t.updated_at</td></tr><tr><td><b>fact_payment</b><div class=small>Fact (event)</div></td><td>one payment attempt or refund</td><td><code>payment_id</code></td><td>order_id → fact_order_item<br>date_key → dim_date</td><td>upsert by payment_id, newer event_ts wins</td><td>MERGE on payment_id WHEN s.event_ts &gt; t.event_ts</td></tr><tr><td><b>fact_shipment</b><div class=small>Fact (accumulating snapshot)</div></td><td>one shipment, its milestones filled in over days</td><td><code>shipment_id</code></td><td>order_id → fact_order_item<br>warehouse_id → dim_warehouse</td><td>milestone times from different days are combined (coalesce)</td><td>MERGE on shipment_id: keep known times, add new ones</td></tr><tr><td><b>fact_return</b><div class=small>Fact (event)</div></td><td>one returned order line</td><td><code>return_id</code></td><td>(order_id, line_no) → fact_order_item<br>product_id → dim_product<br>date_key → dim_date</td><td>upsert by return_id, newer return_ts wins</td><td>MERGE on return_id WHEN s.return_ts &gt; t.return_ts</td></tr><tr><td><b>fact_web_session</b><div class=small>Fact (derived)</div></td><td>one visit: clicks split by 30 minutes of inactivity</td><td><code>session_id</code></td><td>order_id → fact_order_item<br>customer_id → dim_customer<br>date_key → dim_date</td><td>—</td><td>replaceWhere ingest_date (sessions rebuilt per delivery day)</td></tr><tr><td><b>fact_inventory_daily</b><div class=small>Fact (periodic snapshot)</div></td><td>one product in one warehouse on one day</td><td><code>snapshot_date, product_id, warehouse_id</code><div class=small>composite</div></td><td>product_id → dim_product<br>warehouse_id → dim_warehouse<br>date_key → dim_date</td><td>—</td><td>replaceWhere snapshot_date</td></tr><tr><td><b>mart_daily_sales</b><div class=small>Mart</div></td><td>order_date x category x channel</td><td><code>order_date, category, channel</code><div class=small>composite</div></td><td>date_key → dim_date</td><td>—</td><td>replaceWhere every order_date the delivery touched</td></tr><tr><td><b>mart_customer_360</b><div class=small>Mart</div></td><td>one customer</td><td><code>customer_id</code></td><td>customer_id → dim_customer</td><td>—</td><td>overwritten every run</td></tr><tr><td><b>mart_funnel_daily</b><div class=small>Mart</div></td><td>session_date x device</td><td><code>session_date, device</code><div class=small>composite</div></td><td>—</td><td>—</td><td>replaceWhere session dates of the delivery</td></tr><tr><td><b>mart_delivery_sla</b><div class=small>Mart</div></td><td>delivered_date x warehouse x carrier</td><td><code>delivered_date, warehouse_id, carrier</code><div class=small>composite</div></td><td>warehouse_id → dim_warehouse</td><td>—</td><td>replaceWhere delivered dates of the delivery</td></tr><tr><td><b>mart_inventory_health</b><div class=small>Mart</div></td><td>snapshot_date x product x warehouse</td><td><code>snapshot_date, product_id, warehouse_id</code><div class=small>composite</div></td><td>product_id → dim_product<br>warehouse_id → dim_warehouse</td><td>—</td><td>replaceWhere snapshot_date</td></tr>
+ </table></div>
+ <div class="note"><b>Are these keys enforced?</b> Delta tables in Unity Catalog do not reject duplicate keys or broken foreign keys. The pipeline guarantees them (dedupe, MERGE on the key, inferred members), and the <code>dq_and_reconcile</code> task proves it after every run: unique keys, every fact row has its customer, product and date, one current row per customer. A failed check rolls gold back.</div>
+</section>
+
+<section>
+ <h2>The two key ideas</h2>
+ <p><b>Surrogate key for history.</b> <code>dim_customer</code> keeps one row per <i>version</i> of a customer, so <code>customer_id</code> is not unique there. Each version gets its own <code>customer_sk</code> = <code>xxhash64(customer_id, effective_from)</code>, and the fact stores the <code>customer_sk</code> of the version valid at <code>order_ts</code>. That is why an order placed in Kochi stays in Kochi after the customer moves.</p>
+ <p><b>Composite keys where one column is not enough.</b> An order has several lines, so <code>fact_order_item</code> is keyed by <code>(order_id, line_no)</code>, and a return points to the exact line with the same pair. Inventory is one row per <code>(snapshot_date, product_id, warehouse_id)</code>. Silver tables add <code>ingest_date</code> to their key because they keep every delivery day.</p>
+</section>
+
+<section>
+ <h2>Silver: one partition per delivery day</h2>
+ <div class="tw"><table>
+  <tr><th>Table</th><th>Primary key</th><th>How duplicates are resolved</th><th>Feeds</th></tr>
+  <tr><td><b>silver.orders</b></td><td><code>ingest_date, order_id</code></td><td>latest updated_at per order_id</td><td>fact_order_item (with order_items)</td></tr><tr><td><b>silver.order_items</b></td><td><code>ingest_date, order_id, line_no</code></td><td>exploded from items[] of the kept order version</td><td>fact_order_item</td></tr><tr><td><b>silver.payments</b></td><td><code>ingest_date, payment_id</code></td><td>latest event_ts per payment_id</td><td>fact_payment</td></tr><tr><td><b>silver.shipments</b></td><td><code>ingest_date, shipment_id</code></td><td>status events pivoted to one row per shipment</td><td>fact_shipment</td></tr><tr><td><b>silver.returns</b></td><td><code>ingest_date, return_id</code></td><td>latest return_ts per return_id</td><td>fact_return</td></tr><tr><td><b>silver.web_events</b></td><td><code>ingest_date, event_id</code></td><td>one row per event_id</td><td>fact_web_session</td></tr><tr><td><b>silver.customers_snapshot</b></td><td><code>ingest_date, customer_id</code></td><td>one row per customer_id; record_hash + type1_hash added</td><td>dim_customer (CDC)</td></tr><tr><td><b>silver.products_snapshot</b></td><td><code>ingest_date, product_id</code></td><td>one row per product_id; record_hash added</td><td>dim_product (CDC)</td></tr><tr><td><b>silver.coupons</b></td><td><code>ingest_date, coupon_code</code></td><td>as delivered</td><td>dim_coupon</td></tr><tr><td><b>silver.fx_rates</b></td><td><code>ingest_date, rate_date, currency</code></td><td>as delivered + INR = 1</td><td>FX as-of join in gold</td></tr><tr><td><b>silver.inventory</b></td><td><code>ingest_date, snapshot_date, product_id, warehouse_id</code></td><td>as delivered; is_suspect flag</td><td>fact_inventory_daily, dim_warehouse</td></tr><tr><td><b>silver.quarantine</b></td><td><code>—</code></td><td>rejected rows with reason and original record</td><td>(not loaded)</td></tr>
+ </table></div>
+ <p class="small" style="margin-top:10px">Bronze tables have no key: they keep every delivered row as text, plus <code>_ingest_date</code>, <code>_source_file</code>, <code>_loaded_at</code> and <code>_rescued_data</code>.</p>
+</section>
+
+<section>
+ <h2>Ops: what every run records</h2>
+ <div class="tw"><table>
+  <tr><th>Table</th><th>Key</th><th>One row per</th></tr>
+  <tr><td><b>ops.pipeline_runs</b></td><td><code>run_id</code></td><td>one row per run: status, message, summary</td></tr><tr><td><b>ops.dq_results</b></td><td><code>run_id, table_name, check_name</code></td><td>one row per check per run</td></tr><tr><td><b>ops.reconciliation</b></td><td><code>run_id, check_id, description</code></td><td>one row per reconciliation per run</td></tr><tr><td><b>ops.cdc_changes</b></td><td><code>run_id, dimension, business_key</code></td><td>every I / U / D / F found by CDC</td></tr><tr><td><b>ops.dim_loads</b></td><td><code>dimension, ingest_date</code></td><td>which snapshot days were loaded (in-order guard)</td></tr><tr><td><b>ops.run_state</b></td><td><code>run_id, key</code></td><td>values passed between tasks (gold versions before the run, touched dates)</td></tr>
+ </table></div>
+</section>
+
+<section>
+ <h2>Every column</h2>
+ <p class="small">Open a table to see each column, its type, its role and what it means.</p>
+ <details><summary><b>dim_customer</b> <span class=small>Dimension (SCD Type 2) · 22 columns · grain: one version of a customer</span></summary><table class=cols><tr><th>Role</th><th>Column</th><th>Type</th><th>Meaning</th></tr><tr><td><span class="b pk">PK</span><span class="b sk">SK</span></td><td><code>customer_sk</code></td><td class=ty>bigint</td><td>xxhash64(customer_id, effective_from)</td></tr><tr><td><span class="b bk">BK</span></td><td><code>customer_id</code></td><td class=ty>string</td><td>id from the source; one row per version</td></tr><tr><td><span class="b tt1">T1</span><span class="b tpii">PII</span></td><td><code>first_name</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b tt1">T1</span><span class="b tpii">PII</span></td><td><code>last_name</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b tt1">T1</span><span class="b tpii">PII</span></td><td><code>email</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b tt1">T1</span><span class="b tpii">PII</span></td><td><code>phone</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b tt1">T1</span></td><td><code>marketing_opt_in</code></td><td class=ty>boolean</td><td></td></tr><tr><td><span class="b tt2">T2</span></td><td><code>city</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b tt2">T2</span></td><td><code>state</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b tt2">T2</span></td><td><code>country</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b tt2">T2</span></td><td><code>loyalty_tier</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>signup_date</code></td><td class=ty>date</td><td></td></tr><tr><td><span class="b scd">SCD</span></td><td><code>effective_from</code></td><td class=ty>timestamp</td><td>first moment this version is valid</td></tr><tr><td><span class="b scd">SCD</span></td><td><code>effective_to</code></td><td class=ty>timestamp</td><td>first moment it is no longer valid; 9999-12-31 if current</td></tr><tr><td><span class="b scd">SCD</span></td><td><code>is_current</code></td><td class=ty>boolean</td><td>exactly one true per customer</td></tr><tr><td><span class="b scd">SCD</span></td><td><code>is_deleted</code></td><td class=ty>boolean</td><td>soft delete: account closed, row stays current</td></tr><tr><td><span class="b scd">SCD</span></td><td><code>deleted_at</code></td><td class=ty>timestamp</td><td></td></tr><tr><td><span class="b cdc">CDC</span></td><td><code>record_hash</code></td><td class=ty>string</td><td>md5(city, state, country, loyalty_tier)</td></tr><tr><td><span class="b cdc">CDC</span></td><td><code>type1_hash</code></td><td class=ty>string</td><td>md5(first_name, last_name, email, phone, marketing_opt_in)</td></tr><tr><td><span class="b scd">SCD</span></td><td><code>version</code></td><td class=ty>int</td><td>1, 2, 3 ... per customer</td></tr><tr><td><span class="b scd">SCD</span></td><td><code>is_inferred</code></td><td class=ty>boolean</td><td>placeholder for a late-arriving customer</td></tr><tr><td></td><td><code>loaded_at</code></td><td class=ty>timestamp</td><td></td></tr></table></details><details><summary><b>dim_product</b> <span class=small>Dimension (SCD Type 1) · 14 columns · grain: one product</span></summary><table class=cols><tr><th>Role</th><th>Column</th><th>Type</th><th>Meaning</th></tr><tr><td><span class="b pk">PK</span><span class="b bk">BK</span></td><td><code>product_id</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b tt1">T1</span></td><td><code>product_name</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b tt1">T1</span></td><td><code>category</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b tt1">T1</span></td><td><code>sub_category</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b tt1">T1</span></td><td><code>brand</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b tt1">T1</span></td><td><code>unit_price_inr</code></td><td class=ty>decimal(14,2)</td><td>list price today; the price paid is on fact_order_item</td></tr><tr><td><span class="b tt1">T1</span></td><td><code>cost_price_inr</code></td><td class=ty>decimal(14,2)</td><td></td></tr><tr><td><span class="b tt1">T1</span></td><td><code>is_active</code></td><td class=ty>boolean</td><td></td></tr><tr><td></td><td><code>launched_date</code></td><td class=ty>date</td><td></td></tr><tr><td><span class="b cdc">CDC</span></td><td><code>record_hash</code></td><td class=ty>string</td><td>md5(name, category, sub_category, brand, prices, is_active)</td></tr><tr><td><span class="b scd">SCD</span></td><td><code>is_deleted</code></td><td class=ty>boolean</td><td>soft delete: discontinued</td></tr><tr><td><span class="b scd">SCD</span></td><td><code>deleted_at</code></td><td class=ty>timestamp</td><td></td></tr><tr><td></td><td><code>first_loaded_at</code></td><td class=ty>timestamp</td><td></td></tr><tr><td></td><td><code>last_changed_at</code></td><td class=ty>timestamp</td><td></td></tr></table></details><details><summary><b>dim_date</b> <span class=small>Dimension (static) · 9 columns · grain: one calendar day (2026-2027)</span></summary><table class=cols><tr><th>Role</th><th>Column</th><th>Type</th><th>Meaning</th></tr><tr><td><span class="b pk">PK</span></td><td><code>date_key</code></td><td class=ty>int</td><td>yyyymmdd, e.g. 20261210</td></tr><tr><td></td><td><code>date</code></td><td class=ty>date</td><td></td></tr><tr><td></td><td><code>year</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>month</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>month_name</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>day</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>weekday</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>is_weekend</code></td><td class=ty>boolean</td><td></td></tr><tr><td></td><td><code>holiday</code></td><td class=ty>string</td><td></td></tr></table></details><details><summary><b>dim_coupon</b> <span class=small>Dimension (Type 1) · 5 columns · grain: one coupon</span></summary><table class=cols><tr><th>Role</th><th>Column</th><th>Type</th><th>Meaning</th></tr><tr><td><span class="b pk">PK</span><span class="b bk">BK</span></td><td><code>coupon_code</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>discount_pct</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>min_order_value_inr</code></td><td class=ty>decimal(14,2)</td><td></td></tr><tr><td></td><td><code>valid_from</code></td><td class=ty>date</td><td>range join: order_date between valid_from and valid_to</td></tr><tr><td></td><td><code>valid_to</code></td><td class=ty>date</td><td></td></tr></table></details><details><summary><b>dim_warehouse</b> <span class=small>Dimension (Type 1) · 3 columns · grain: one warehouse</span></summary><table class=cols><tr><th>Role</th><th>Column</th><th>Type</th><th>Meaning</th></tr><tr><td><span class="b pk">PK</span><span class="b bk">BK</span></td><td><code>warehouse_id</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>warehouse_city</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>region</code></td><td class=ty>string</td><td></td></tr></table></details><details><summary><b>fact_order_item</b> <span class=small>Fact (transaction) · 25 columns · grain: one order line</span></summary><table class=cols><tr><th>Role</th><th>Column</th><th>Type</th><th>Meaning</th></tr><tr><td><span class="b pk">PK</span><span class="b dd">DD</span></td><td><code>order_id</code></td><td class=ty>string</td><td>composite PK with line_no</td></tr><tr><td><span class="b pk">PK</span></td><td><code>line_no</code></td><td class=ty>int</td><td></td></tr><tr><td><span class="b bk">BK</span></td><td><code>customer_id</code></td><td class=ty>string</td><td>source id, kept for convenience</td></tr><tr><td><span class="b fk">FK</span></td><td><code>customer_sk</code></td><td class=ty>bigint</td><td>customer VERSION valid at order_ts (point-in-time join)</td></tr><tr><td><span class="b fk">FK</span></td><td><code>product_id</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b fk">FK</span></td><td><code>date_key</code></td><td class=ty>int</td><td></td></tr><tr><td><span class="b fk">FK</span></td><td><code>coupon_code</code></td><td class=ty>string</td><td>nullable</td></tr><tr><td></td><td><code>order_date</code></td><td class=ty>date</td><td></td></tr><tr><td></td><td><code>order_ts</code></td><td class=ty>timestamp</td><td></td></tr><tr><td></td><td><code>channel</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>currency</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>quantity</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>unit_price</code></td><td class=ty>decimal(14,2)</td><td>local currency</td></tr><tr><td></td><td><code>discount</code></td><td class=ty>decimal(14,2)</td><td></td></tr><tr><td></td><td><code>line_amount</code></td><td class=ty>decimal(14,2)</td><td>quantity x unit_price - discount, local currency</td></tr><tr><td></td><td><code>fx_rate</code></td><td class=ty>decimal(12,4)</td><td>INR per unit, as of order_date</td></tr><tr><td></td><td><code>line_amount_inr</code></td><td class=ty>decimal(16,2)</td><td></td></tr><tr><td></td><td><code>coupon_valid</code></td><td class=ty>boolean</td><td></td></tr><tr><td></td><td><code>coupon_discount_inr</code></td><td class=ty>decimal(16,2)</td><td></td></tr><tr><td></td><td><code>net_amount_inr</code></td><td class=ty>decimal(16,2)</td><td></td></tr><tr><td></td><td><code>cost_inr</code></td><td class=ty>decimal(16,2)</td><td></td></tr><tr><td></td><td><code>margin_inr</code></td><td class=ty>decimal(16,2)</td><td></td></tr><tr><td></td><td><code>status</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b cdc">CDC</span></td><td><code>updated_at</code></td><td class=ty>timestamp</td><td>newer version wins</td></tr><tr><td></td><td><code>ingest_date</code></td><td class=ty>date</td><td></td></tr></table></details><details><summary><b>fact_payment</b> <span class=small>Fact (event) · 13 columns · grain: one payment attempt or refund</span></summary><table class=cols><tr><th>Role</th><th>Column</th><th>Type</th><th>Meaning</th></tr><tr><td><span class="b pk">PK</span><span class="b bk">BK</span></td><td><code>payment_id</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b dd">DD</span></td><td><code>order_id</code></td><td class=ty>string</td><td>links to the order</td></tr><tr><td></td><td><code>attempt_no</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>method</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>amount</code></td><td class=ty>decimal(14,2)</td><td></td></tr><tr><td></td><td><code>currency</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>amount_inr</code></td><td class=ty>decimal(16,2)</td><td></td></tr><tr><td></td><td><code>status</code></td><td class=ty>string</td><td>FAILED, CAPTURED or REFUNDED</td></tr><tr><td></td><td><code>failure_reason</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b cdc">CDC</span></td><td><code>event_ts</code></td><td class=ty>timestamp</td><td></td></tr><tr><td></td><td><code>event_date</code></td><td class=ty>date</td><td></td></tr><tr><td><span class="b fk">FK</span></td><td><code>date_key</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>ingest_date</code></td><td class=ty>date</td><td></td></tr></table></details><details><summary><b>fact_shipment</b> <span class=small>Fact (accumulating snapshot) · 11 columns · grain: one shipment, its milestones filled in over days</span></summary><table class=cols><tr><th>Role</th><th>Column</th><th>Type</th><th>Meaning</th></tr><tr><td><span class="b pk">PK</span><span class="b bk">BK</span></td><td><code>shipment_id</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b dd">DD</span></td><td><code>order_id</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b fk">FK</span></td><td><code>warehouse_id</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>carrier</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>promised_delivery_date</code></td><td class=ty>date</td><td></td></tr><tr><td></td><td><code>packed_ts</code></td><td class=ty>timestamp</td><td></td></tr><tr><td></td><td><code>shipped_ts</code></td><td class=ty>timestamp</td><td></td></tr><tr><td></td><td><code>delivered_ts</code></td><td class=ty>timestamp</td><td></td></tr><tr><td></td><td><code>delivered_date</code></td><td class=ty>date</td><td></td></tr><tr><td></td><td><code>on_time</code></td><td class=ty>boolean</td><td></td></tr><tr><td></td><td><code>last_ingest_date</code></td><td class=ty>date</td><td></td></tr></table></details><details><summary><b>fact_return</b> <span class=small>Fact (event) · 13 columns · grain: one returned order line</span></summary><table class=cols><tr><th>Role</th><th>Column</th><th>Type</th><th>Meaning</th></tr><tr><td><span class="b pk">PK</span><span class="b bk">BK</span></td><td><code>return_id</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b fk">FK</span></td><td><code>order_id</code></td><td class=ty>string</td><td>with line_no: composite FK</td></tr><tr><td><span class="b fk">FK</span></td><td><code>line_no</code></td><td class=ty>int</td><td></td></tr><tr><td><span class="b fk">FK</span></td><td><code>product_id</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>quantity_returned</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>reason</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>refund_amount</code></td><td class=ty>decimal(14,2)</td><td></td></tr><tr><td></td><td><code>currency</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>refund_inr</code></td><td class=ty>decimal(16,2)</td><td></td></tr><tr><td><span class="b cdc">CDC</span></td><td><code>return_ts</code></td><td class=ty>timestamp</td><td></td></tr><tr><td></td><td><code>return_date</code></td><td class=ty>date</td><td></td></tr><tr><td><span class="b fk">FK</span></td><td><code>date_key</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>ingest_date</code></td><td class=ty>date</td><td></td></tr></table></details><details><summary><b>fact_web_session</b> <span class=small>Fact (derived) · 17 columns · grain: one visit: clicks split by 30 minutes of inactivity</span></summary><table class=cols><tr><th>Role</th><th>Column</th><th>Type</th><th>Meaning</th></tr><tr><td><span class="b pk">PK</span></td><td><code>session_id</code></td><td class=ty>string</td><td>visitor_id + session start</td></tr><tr><td></td><td><code>visitor_id</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b bk">BK</span></td><td><code>customer_id</code></td><td class=ty>string</td><td>logged-in visitors only; current customer</td></tr><tr><td><span class="b dd">DD</span></td><td><code>order_id</code></td><td class=ty>string</td><td>order placed in this session, if any</td></tr><tr><td></td><td><code>device</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>is_bot</code></td><td class=ty>boolean</td><td></td></tr><tr><td></td><td><code>session_start</code></td><td class=ty>timestamp</td><td></td></tr><tr><td></td><td><code>session_end</code></td><td class=ty>timestamp</td><td></td></tr><tr><td></td><td><code>duration_sec</code></td><td class=ty>bigint</td><td></td></tr><tr><td></td><td><code>events</code></td><td class=ty>bigint</td><td></td></tr><tr><td></td><td><code>page_views</code></td><td class=ty>bigint</td><td></td></tr><tr><td></td><td><code>reached_cart</code></td><td class=ty>boolean</td><td></td></tr><tr><td></td><td><code>reached_checkout</code></td><td class=ty>boolean</td><td></td></tr><tr><td></td><td><code>purchased</code></td><td class=ty>boolean</td><td></td></tr><tr><td></td><td><code>session_date</code></td><td class=ty>date</td><td></td></tr><tr><td><span class="b fk">FK</span></td><td><code>date_key</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>ingest_date</code></td><td class=ty>date</td><td></td></tr></table></details><details><summary><b>fact_inventory_daily</b> <span class=small>Fact (periodic snapshot) · 9 columns · grain: one product in one warehouse on one day</span></summary><table class=cols><tr><th>Role</th><th>Column</th><th>Type</th><th>Meaning</th></tr><tr><td><span class="b pk">PK</span></td><td><code>snapshot_date</code></td><td class=ty>date</td><td></td></tr><tr><td><span class="b pk">PK</span><span class="b fk">FK</span></td><td><code>product_id</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b pk">PK</span><span class="b fk">FK</span></td><td><code>warehouse_id</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b fk">FK</span></td><td><code>date_key</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>stock_on_hand</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>reorder_level</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>stock_out</code></td><td class=ty>boolean</td><td></td></tr><tr><td></td><td><code>below_reorder</code></td><td class=ty>boolean</td><td></td></tr><tr><td></td><td><code>is_suspect</code></td><td class=ty>boolean</td><td></td></tr></table></details><details><summary><b>mart_daily_sales</b> <span class=small>Mart · 13 columns · grain: order_date x category x channel</span></summary><table class=cols><tr><th>Role</th><th>Column</th><th>Type</th><th>Meaning</th></tr><tr><td><span class="b pk">PK</span></td><td><code>order_date</code></td><td class=ty>date</td><td></td></tr><tr><td><span class="b pk">PK</span></td><td><code>category</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b pk">PK</span></td><td><code>channel</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b fk">FK</span></td><td><code>date_key</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>orders</code></td><td class=ty>bigint</td><td></td></tr><tr><td></td><td><code>units</code></td><td class=ty>bigint</td><td></td></tr><tr><td></td><td><code>gross_inr</code></td><td class=ty>decimal(18,2)</td><td></td></tr><tr><td></td><td><code>coupon_discount_inr</code></td><td class=ty>decimal(18,2)</td><td></td></tr><tr><td></td><td><code>net_inr</code></td><td class=ty>decimal(18,2)</td><td></td></tr><tr><td></td><td><code>margin_inr</code></td><td class=ty>decimal(18,2)</td><td></td></tr><tr><td></td><td><code>returns_inr</code></td><td class=ty>decimal(18,2)</td><td></td></tr><tr><td></td><td><code>net_after_returns_inr</code></td><td class=ty>decimal(18,2)</td><td></td></tr><tr><td></td><td><code>avg_order_value_inr</code></td><td class=ty>decimal(18,2)</td><td></td></tr></table></details><details><summary><b>mart_customer_360</b> <span class=small>Mart · 17 columns · grain: one customer</span></summary><table class=cols><tr><th>Role</th><th>Column</th><th>Type</th><th>Meaning</th></tr><tr><td><span class="b pk">PK</span><span class="b bk">BK</span></td><td><code>customer_id</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>first_order_date</code></td><td class=ty>date</td><td></td></tr><tr><td></td><td><code>last_order_date</code></td><td class=ty>date</td><td></td></tr><tr><td></td><td><code>orders</code></td><td class=ty>bigint</td><td></td></tr><tr><td></td><td><code>net_spend_inr</code></td><td class=ty>decimal(18,2)</td><td></td></tr><tr><td></td><td><code>recency_days</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>r_score</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>f_score</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>m_score</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>segment</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>cohort_month</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>city</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>state</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>loyalty_tier</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>is_deleted</code></td><td class=ty>boolean</td><td></td></tr><tr><td></td><td><code>is_inferred</code></td><td class=ty>boolean</td><td></td></tr><tr><td></td><td><code>as_of_date</code></td><td class=ty>date</td><td></td></tr></table></details><details><summary><b>mart_funnel_daily</b> <span class=small>Mart · 10 columns · grain: session_date x device</span></summary><table class=cols><tr><th>Role</th><th>Column</th><th>Type</th><th>Meaning</th></tr><tr><td><span class="b pk">PK</span></td><td><code>session_date</code></td><td class=ty>date</td><td></td></tr><tr><td><span class="b pk">PK</span></td><td><code>device</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>sessions</code></td><td class=ty>bigint</td><td></td></tr><tr><td></td><td><code>cart_sessions</code></td><td class=ty>bigint</td><td></td></tr><tr><td></td><td><code>checkout_sessions</code></td><td class=ty>bigint</td><td></td></tr><tr><td></td><td><code>purchase_sessions</code></td><td class=ty>bigint</td><td></td></tr><tr><td></td><td><code>cart_rate</code></td><td class=ty>double</td><td></td></tr><tr><td></td><td><code>checkout_rate</code></td><td class=ty>double</td><td></td></tr><tr><td></td><td><code>purchase_rate</code></td><td class=ty>double</td><td></td></tr><tr><td></td><td><code>conversion_rate</code></td><td class=ty>double</td><td></td></tr></table></details><details><summary><b>mart_delivery_sla</b> <span class=small>Mart · 6 columns · grain: delivered_date x warehouse x carrier</span></summary><table class=cols><tr><th>Role</th><th>Column</th><th>Type</th><th>Meaning</th></tr><tr><td><span class="b pk">PK</span></td><td><code>delivered_date</code></td><td class=ty>date</td><td></td></tr><tr><td><span class="b pk">PK</span><span class="b fk">FK</span></td><td><code>warehouse_id</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b pk">PK</span></td><td><code>carrier</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>delivered</code></td><td class=ty>bigint</td><td></td></tr><tr><td></td><td><code>on_time</code></td><td class=ty>bigint</td><td></td></tr><tr><td></td><td><code>on_time_pct</code></td><td class=ty>double</td><td></td></tr></table></details><details><summary><b>mart_inventory_health</b> <span class=small>Mart · 9 columns · grain: snapshot_date x product x warehouse</span></summary><table class=cols><tr><th>Role</th><th>Column</th><th>Type</th><th>Meaning</th></tr><tr><td><span class="b pk">PK</span></td><td><code>snapshot_date</code></td><td class=ty>date</td><td></td></tr><tr><td><span class="b pk">PK</span><span class="b fk">FK</span></td><td><code>product_id</code></td><td class=ty>string</td><td></td></tr><tr><td><span class="b pk">PK</span><span class="b fk">FK</span></td><td><code>warehouse_id</code></td><td class=ty>string</td><td></td></tr><tr><td></td><td><code>stock_on_hand</code></td><td class=ty>int</td><td></td></tr><tr><td></td><td><code>stock_out</code></td><td class=ty>boolean</td><td></td></tr><tr><td></td><td><code>below_reorder</code></td><td class=ty>boolean</td><td></td></tr><tr><td></td><td><code>is_suspect</code></td><td class=ty>boolean</td><td></td></tr><tr><td></td><td><code>avg_daily_units</code></td><td class=ty>double</td><td></td></tr><tr><td></td><td><code>days_of_cover</code></td><td class=ty>double</td><td></td></tr></table></details>
+</section>
+
+<section>
+ <h2>Open the model in dbdiagram.io</h2>
+ <ol>
+  <li>Go to <b>dbdiagram.io</b> and click <b>Create your diagram</b> (free; sign in to save it).</li>
+  <li>Delete the sample text in the left panel, then <b>Copy</b> below and paste.</li>
+  <li>The diagram appears on the right: drag tables, click a relationship to highlight it, hover a column for its note.</li>
+  <li><b>Export</b> (top right) gives PNG, PDF or SQL. The table groups colour dimensions, facts, marts and silver separately.</li>
+ </ol>
+ <p class="small">The same file is in the repo: <code>docs/data_model/ecom_v2.dbml</code>.</p>
+ <button class="copy" id="copy">Copy DBML</button>
+ <pre class="dbml" id="dbml">// E-commerce data platform v2 - data model (Databricks Unity Catalog, catalog ecom_dev)
+// Open https://dbdiagram.io/d , paste this file into the left panel, and the diagram appears.
+// Unity Catalog does not enforce PK/FK: the pipeline guarantees them and the DQ task checks them.
+
+Project ecom_v2 {
+  database_type: &#x27;Databricks&#x27;
+  Note: &#x27;Gold layer = star schema (dims + facts + marts). Silver = one partition per delivery day (ingest_date).&#x27;
+}
+
+Table gold.dim_customer [headercolor: #2F6F5E] {
+  customer_sk bigint [pk, note: &#x27;[SK] xxhash64(customer_id, effective_from)&#x27;]
+  customer_id string [note: &#x27;[BK] id from the source; one row per version&#x27;]
+  first_name string [note: &#x27;[T1] [PII]&#x27;]
+  last_name string [note: &#x27;[T1] [PII]&#x27;]
+  email string [note: &#x27;[T1] [PII]&#x27;]
+  phone string [note: &#x27;[T1] [PII]&#x27;]
+  marketing_opt_in boolean [note: &#x27;[T1]&#x27;]
+  city string [note: &#x27;[T2]&#x27;]
+  state string [note: &#x27;[T2]&#x27;]
+  country string [note: &#x27;[T2]&#x27;]
+  loyalty_tier string [note: &#x27;[T2]&#x27;]
+  signup_date date
+  effective_from timestamp [note: &#x27;[SCD] first moment this version is valid&#x27;]
+  effective_to timestamp [note: &#x27;[SCD] first moment it is no longer valid; 9999-12-31 if current&#x27;]
+  is_current boolean [note: &#x27;[SCD] exactly one true per customer&#x27;]
+  is_deleted boolean [note: &#x27;[SCD] soft delete: account closed, row stays current&#x27;]
+  deleted_at timestamp [note: &#x27;[SCD]&#x27;]
+  record_hash string [note: &#x27;[CDC] md5(city, state, country, loyalty_tier)&#x27;]
+  type1_hash string [note: &#x27;[CDC] md5(first_name, last_name, email, phone, marketing_opt_in)&#x27;]
+  version int [note: &#x27;[SCD] 1, 2, 3 ... per customer&#x27;]
+  is_inferred boolean [note: &#x27;[SCD] placeholder for a late-arriving customer&#x27;]
+  loaded_at timestamp
+
+  indexes {
+    (customer_id, effective_from) [unique]
+  }
+  Note: &#x27;Dimension (SCD Type 2). Grain: one version of a customer. Write: MERGE on customer_id AND is_current: close old version / insert new / soft delete / fill inferred; then Type 1 MERGE on customer_id. CDC: md5 of Type 2 columns (record_hash) and of Type 1 columns (type1_hash), compared with today\&#x27;s snapshot. Clustered by customer_id.&#x27;
+}
+
+Table gold.dim_product [headercolor: #2F6F5E] {
+  product_id string [pk, note: &#x27;[BK]&#x27;]
+  product_name string [note: &#x27;[T1]&#x27;]
+  category string [note: &#x27;[T1]&#x27;]
+  sub_category string [note: &#x27;[T1]&#x27;]
+  brand string [note: &#x27;[T1]&#x27;]
+  unit_price_inr decimal(14,2) [note: &#x27;[T1] list price today; the price paid is on fact_order_item&#x27;]
+  cost_price_inr decimal(14,2) [note: &#x27;[T1]&#x27;]
+  is_active boolean [note: &#x27;[T1]&#x27;]
+  launched_date date
+  record_hash string [note: &#x27;[CDC] md5(name, category, sub_category, brand, prices, is_active)&#x27;]
+  is_deleted boolean [note: &#x27;[SCD] soft delete: discontinued&#x27;]
+  deleted_at timestamp [note: &#x27;[SCD]&#x27;]
+  first_loaded_at timestamp
+  last_changed_at timestamp
+  Note: &#x27;Dimension (SCD Type 1). Grain: one product. Write: MERGE on product_id: update changed, insert new, soft delete missing. CDC: md5 of all descriptive columns (record_hash) vs today\&#x27;s snapshot.&#x27;
+}
+
+Table gold.dim_date [headercolor: #2F6F5E] {
+  date_key int [pk, note: &#x27;yyyymmdd, e.g. 20261210&#x27;]
+  date date
+  year int
+  month int
+  month_name string
+  day int
+  weekday string
+  is_weekend boolean
+  holiday string
+
+  indexes {
+    date [unique]
+  }
+  Note: &#x27;Dimension (static). Grain: one calendar day (2026-2027). Write: generated once.&#x27;
+}
+
+Table gold.dim_coupon [headercolor: #2F6F5E] {
+  coupon_code string [pk, note: &#x27;[BK]&#x27;]
+  discount_pct int
+  min_order_value_inr decimal(14,2)
+  valid_from date [note: &#x27;range join: order_date between valid_from and valid_to&#x27;]
+  valid_to date
+  Note: &#x27;Dimension (Type 1). Grain: one coupon. Write: overwritten daily.&#x27;
+}
+
+Table gold.dim_warehouse [headercolor: #2F6F5E] {
+  warehouse_id string [pk, note: &#x27;[BK]&#x27;]
+  warehouse_city string
+  region string
+  Note: &#x27;Dimension (Type 1). Grain: one warehouse. Write: overwritten daily.&#x27;
+}
+
+Table gold.fact_order_item [headercolor: #1F4E79] {
+  order_id string [not null, note: &#x27;[DD] composite PK with line_no&#x27;]
+  line_no int [not null]
+  customer_id string [note: &#x27;[BK] source id, kept for convenience&#x27;]
+  customer_sk bigint [note: &#x27;[FK] customer VERSION valid at order_ts (point-in-time join)&#x27;]
+  product_id string [note: &#x27;[FK]&#x27;]
+  date_key int [note: &#x27;[FK]&#x27;]
+  coupon_code string [note: &#x27;[FK] nullable&#x27;]
+  order_date date
+  order_ts timestamp
+  channel string
+  currency string
+  quantity int
+  unit_price decimal(14,2) [note: &#x27;local currency&#x27;]
+  discount decimal(14,2)
+  line_amount decimal(14,2) [note: &#x27;quantity x unit_price - discount, local currency&#x27;]
+  fx_rate decimal(12,4) [note: &#x27;INR per unit, as of order_date&#x27;]
+  line_amount_inr decimal(16,2)
+  coupon_valid boolean
+  coupon_discount_inr decimal(16,2)
+  net_amount_inr decimal(16,2)
+  cost_inr decimal(16,2)
+  margin_inr decimal(16,2)
+  status string
+  updated_at timestamp [note: &#x27;[CDC] newer version wins&#x27;]
+  ingest_date date
+
+  indexes {
+    (order_id, line_no) [pk]
+  }
+  Note: &#x27;Fact (transaction). Grain: one order line. Write: MERGE on (order_id, line_no) WHEN s.updated_at &gt; t.updated_at. CDC: upsert: an incoming row replaces the stored one only if its updated_at is newer. Clustered by order_date, product_id.&#x27;
+}
+
+Table gold.fact_payment [headercolor: #1F4E79] {
+  payment_id string [pk, note: &#x27;[BK]&#x27;]
+  order_id string [note: &#x27;[DD] links to the order&#x27;]
+  attempt_no int
+  method string
+  amount decimal(14,2)
+  currency string
+  amount_inr decimal(16,2)
+  status string [note: &#x27;FAILED, CAPTURED or REFUNDED&#x27;]
+  failure_reason string
+  event_ts timestamp [note: &#x27;[CDC]&#x27;]
+  event_date date
+  date_key int [note: &#x27;[FK]&#x27;]
+  ingest_date date
+  Note: &#x27;Fact (event). Grain: one payment attempt or refund. Write: MERGE on payment_id WHEN s.event_ts &gt; t.event_ts. CDC: upsert by payment_id, newer event_ts wins.&#x27;
+}
+
+Table gold.fact_shipment [headercolor: #1F4E79] {
+  shipment_id string [pk, note: &#x27;[BK]&#x27;]
+  order_id string [note: &#x27;[DD]&#x27;]
+  warehouse_id string [note: &#x27;[FK]&#x27;]
+  carrier string
+  promised_delivery_date date
+  packed_ts timestamp
+  shipped_ts timestamp
+  delivered_ts timestamp
+  delivered_date date
+  on_time boolean
+  last_ingest_date date
+  Note: &#x27;Fact (accumulating snapshot). Grain: one shipment, its milestones filled in over days. Write: MERGE on shipment_id: keep known times, add new ones. CDC: milestone times from different days are combined (coalesce).&#x27;
+}
+
+Table gold.fact_return [headercolor: #1F4E79] {
+  return_id string [pk, note: &#x27;[BK]&#x27;]
+  order_id string [note: &#x27;[FK] with line_no: composite FK&#x27;]
+  line_no int [note: &#x27;[FK]&#x27;]
+  product_id string [note: &#x27;[FK]&#x27;]
+  quantity_returned int
+  reason string
+  refund_amount decimal(14,2)
+  currency string
+  refund_inr decimal(16,2)
+  return_ts timestamp [note: &#x27;[CDC]&#x27;]
+  return_date date
+  date_key int [note: &#x27;[FK]&#x27;]
+  ingest_date date
+  Note: &#x27;Fact (event). Grain: one returned order line. Write: MERGE on return_id WHEN s.return_ts &gt; t.return_ts. CDC: upsert by return_id, newer return_ts wins.&#x27;
+}
+
+Table gold.fact_web_session [headercolor: #1F4E79] {
+  session_id string [pk, note: &#x27;visitor_id + session start&#x27;]
+  visitor_id string
+  customer_id string [note: &#x27;[BK] logged-in visitors only; current customer&#x27;]
+  order_id string [note: &#x27;[DD] order placed in this session, if any&#x27;]
+  device string
+  is_bot boolean
+  session_start timestamp
+  session_end timestamp
+  duration_sec bigint
+  events bigint
+  page_views bigint
+  reached_cart boolean
+  reached_checkout boolean
+  purchased boolean
+  session_date date
+  date_key int [note: &#x27;[FK]&#x27;]
+  ingest_date date
+  Note: &#x27;Fact (derived). Grain: one visit: clicks split by 30 minutes of inactivity. Write: replaceWhere ingest_date (sessions rebuilt per delivery day). Clustered by session_date.&#x27;
+}
+
+Table gold.fact_inventory_daily [headercolor: #1F4E79] {
+  snapshot_date date [not null]
+  product_id string [not null, note: &#x27;[FK]&#x27;]
+  warehouse_id string [not null, note: &#x27;[FK]&#x27;]
+  date_key int [note: &#x27;[FK]&#x27;]
+  stock_on_hand int
+  reorder_level int
+  stock_out boolean
+  below_reorder boolean
+  is_suspect boolean
+
+  indexes {
+    (snapshot_date, product_id, warehouse_id) [pk]
+  }
+  Note: &#x27;Fact (periodic snapshot). Grain: one product in one warehouse on one day. Write: replaceWhere snapshot_date.&#x27;
+}
+
+Table gold.mart_daily_sales [headercolor: #8A5A1F] {
+  order_date date [not null]
+  category string [not null]
+  channel string [not null]
+  date_key int [note: &#x27;[FK]&#x27;]
+  orders bigint
+  units bigint
+  gross_inr decimal(18,2)
+  coupon_discount_inr decimal(18,2)
+  net_inr decimal(18,2)
+  margin_inr decimal(18,2)
+  returns_inr decimal(18,2)
+  net_after_returns_inr decimal(18,2)
+  avg_order_value_inr decimal(18,2)
+
+  indexes {
+    (order_date, category, channel) [pk]
+  }
+  Note: &#x27;Mart. Grain: order_date x category x channel. Write: replaceWhere every order_date the delivery touched.&#x27;
+}
+
+Table gold.mart_customer_360 [headercolor: #8A5A1F] {
+  customer_id string [pk, note: &#x27;[BK]&#x27;]
+  first_order_date date
+  last_order_date date
+  orders bigint
+  net_spend_inr decimal(18,2)
+  recency_days int
+  r_score int
+  f_score int
+  m_score int
+  segment string
+  cohort_month string
+  city string
+  state string
+  loyalty_tier string
+  is_deleted boolean
+  is_inferred boolean
+  as_of_date date
+  Note: &#x27;Mart. Grain: one customer. Write: overwritten every run.&#x27;
+}
+
+Table gold.mart_funnel_daily [headercolor: #8A5A1F] {
+  session_date date [not null]
+  device string [not null]
+  sessions bigint
+  cart_sessions bigint
+  checkout_sessions bigint
+  purchase_sessions bigint
+  cart_rate double
+  checkout_rate double
+  purchase_rate double
+  conversion_rate double
+
+  indexes {
+    (session_date, device) [pk]
+  }
+  Note: &#x27;Mart. Grain: session_date x device. Write: replaceWhere session dates of the delivery.&#x27;
+}
+
+Table gold.mart_delivery_sla [headercolor: #8A5A1F] {
+  delivered_date date [not null]
+  warehouse_id string [not null, note: &#x27;[FK]&#x27;]
+  carrier string [not null]
+  delivered bigint
+  on_time bigint
+  on_time_pct double
+
+  indexes {
+    (delivered_date, warehouse_id, carrier) [pk]
+  }
+  Note: &#x27;Mart. Grain: delivered_date x warehouse x carrier. Write: replaceWhere delivered dates of the delivery.&#x27;
+}
+
+Table gold.mart_inventory_health [headercolor: #8A5A1F] {
+  snapshot_date date [not null]
+  product_id string [not null, note: &#x27;[FK]&#x27;]
+  warehouse_id string [not null, note: &#x27;[FK]&#x27;]
+  stock_on_hand int
+  stock_out boolean
+  below_reorder boolean
+  is_suspect boolean
+  avg_daily_units double
+  days_of_cover double
+
+  indexes {
+    (snapshot_date, product_id, warehouse_id) [pk]
+  }
+  Note: &#x27;Mart. Grain: snapshot_date x product x warehouse. Write: replaceWhere snapshot_date.&#x27;
+}
+
+Table silver.orders [headercolor: #5B6672] {
+  ingest_date date [not null]
+  order_id string [not null]
+  customer_id string
+  status string
+  currency string
+  device string
+  order_amount decimal
+  order_date date
+  channel string
+  gift_wrap boolean
+  coupon_code string
+  order_ts timestamp
+  n_lines int
+  updated_at timestamp
+
+  indexes {
+    (ingest_date, order_id) [pk]
+  }
+  Note: &#x27;Key per delivery day: latest updated_at per order_id. Feeds fact_order_item (with order_items). Written with replaceWhere ingest_date.&#x27;
+}
+
+Table silver.order_items [headercolor: #5B6672] {
+  ingest_date date [not null]
+  order_id string [not null]
+  line_no int [not null]
+  order_ts timestamp
+  currency string
+  status string
+  product_id string
+  customer_id string
+  channel string
+  line_amount decimal
+  coupon_code string
+  quantity int
+  unit_price decimal
+  discount decimal
+  order_date date
+  updated_at timestamp
+
+  indexes {
+    (ingest_date, order_id, line_no) [pk]
+  }
+  Note: &#x27;Key per delivery day: exploded from items[] of the kept order version. Feeds fact_order_item. Written with replaceWhere ingest_date.&#x27;
+}
+
+Table silver.payments [headercolor: #5B6672] {
+  ingest_date date [not null]
+  payment_id string [not null]
+  method string
+  failure_reason string
+  event_date date
+  attempt_no int
+  order_id string
+  event_ts timestamp
+  status string
+  currency string
+  amount decimal
+
+  indexes {
+    (ingest_date, payment_id) [pk]
+  }
+  Note: &#x27;Key per delivery day: latest event_ts per payment_id. Feeds fact_payment. Written with replaceWhere ingest_date.&#x27;
+}
+
+Table silver.shipments [headercolor: #5B6672] {
+  ingest_date date [not null]
+  shipment_id string [not null]
+  promised_delivery_date date
+  packed_ts timestamp
+  order_id string
+  warehouse_id string
+  delivered_ts timestamp
+  carrier string
+  shipped_ts timestamp
+
+  indexes {
+    (ingest_date, shipment_id) [pk]
+  }
+  Note: &#x27;Key per delivery day: status events pivoted to one row per shipment. Feeds fact_shipment. Written with replaceWhere ingest_date.&#x27;
+}
+
+Table silver.returns [headercolor: #5B6672] {
+  ingest_date date [not null]
+  return_id string [not null]
+  status string
+  return_date date
+  line_no int
+  refund_amount decimal
+  product_id string
+  return_ts timestamp
+  reason string
+  currency string
+  order_id string
+  quantity_returned int
+
+  indexes {
+    (ingest_date, return_id) [pk]
+  }
+  Note: &#x27;Key per delivery day: latest return_ts per return_id. Feeds fact_return. Written with replaceWhere ingest_date.&#x27;
+}
+
+Table silver.web_events [headercolor: #5B6672] {
+  ingest_date date [not null]
+  event_id string [not null]
+  user_agent string
+  event_ts timestamp
+  customer_id string
+  is_bot boolean
+  product_id string
+  visitor_id string
+  device string
+  order_id string
+  page_url string
+  event_type string
+  event_date date
+
+  indexes {
+    (ingest_date, event_id) [pk]
+  }
+  Note: &#x27;Key per delivery day: one row per event_id. Feeds fact_web_session. Written with replaceWhere ingest_date.&#x27;
+}
+
+Table silver.customers_snapshot [headercolor: #5B6672] {
+  ingest_date date [not null]
+  customer_id string [not null]
+  record_hash string
+  city string
+  marketing_opt_in boolean
+  first_name string
+  signup_date date
+  country string
+  updated_at timestamp
+  loyalty_tier string
+  state string
+  last_name string
+  phone string
+  type1_hash string
+  email string
+
+  indexes {
+    (ingest_date, customer_id) [pk]
+  }
+  Note: &#x27;Key per delivery day: one row per customer_id; record_hash + type1_hash added. Feeds dim_customer (CDC). Written with replaceWhere ingest_date.&#x27;
+}
+
+Table silver.products_snapshot [headercolor: #5B6672] {
+  ingest_date date [not null]
+  product_id string [not null]
+  updated_at timestamp
+  sub_category string
+  product_name string
+  record_hash string
+  unit_price_inr decimal
+  brand string
+  category string
+  is_active boolean
+  cost_price_inr decimal
+  launched_date date
+
+  indexes {
+    (ingest_date, product_id) [pk]
+  }
+  Note: &#x27;Key per delivery day: one row per product_id; record_hash added. Feeds dim_product (CDC). Written with replaceWhere ingest_date.&#x27;
+}
+
+Table silver.coupons [headercolor: #5B6672] {
+  ingest_date date [not null]
+  coupon_code string [not null]
+  discount_pct int
+  valid_from date
+  min_order_value_inr decimal
+  valid_to date
+
+  indexes {
+    (ingest_date, coupon_code) [pk]
+  }
+  Note: &#x27;Key per delivery day: as delivered. Feeds dim_coupon. Written with replaceWhere ingest_date.&#x27;
+}
+
+Table silver.fx_rates [headercolor: #5B6672] {
+  ingest_date date [not null]
+  rate_date date [not null]
+  currency string [not null]
+  inr_per_unit decimal
+
+  indexes {
+    (ingest_date, rate_date, currency) [pk]
+  }
+  Note: &#x27;Key per delivery day: as delivered + INR = 1. Feeds FX as-of join in gold. Written with replaceWhere ingest_date.&#x27;
+}
+
+Table silver.inventory [headercolor: #5B6672] {
+  ingest_date date [not null]
+  snapshot_date date [not null]
+  product_id string [not null]
+  warehouse_id string [not null]
+  stock_on_hand int
+  reorder_level int
+  is_suspect boolean
+  warehouse_city string
+  region string
+
+  indexes {
+    (ingest_date, snapshot_date, product_id, warehouse_id) [pk]
+  }
+  Note: &#x27;Key per delivery day: as delivered; is_suspect flag. Feeds fact_inventory_daily, dim_warehouse. Written with replaceWhere ingest_date.&#x27;
+}
+
+Table silver.quarantine [headercolor: #5B6672] {
+  reason string
+  run_id string
+  record string
+  dataset string
+  ingest_date date
+  Note: &#x27;Key per delivery day: rejected rows with reason and original record. Feeds (not loaded). Written with replaceWhere ingest_date.&#x27;
+}
+
+// ---------------- relationships ( &gt; means many-to-one )
+Ref: gold.fact_order_item.customer_sk &gt; gold.dim_customer.customer_sk
+Ref: gold.fact_order_item.product_id &gt; gold.dim_product.product_id
+Ref: gold.fact_order_item.date_key &gt; gold.dim_date.date_key
+Ref: gold.fact_order_item.coupon_code &gt; gold.dim_coupon.coupon_code
+Ref: gold.fact_return.(order_id, line_no) &gt; gold.fact_order_item.(order_id, line_no)
+Ref: gold.fact_return.product_id &gt; gold.dim_product.product_id
+Ref: gold.fact_return.date_key &gt; gold.dim_date.date_key
+Ref: gold.fact_payment.order_id &gt; gold.fact_order_item.order_id  // degenerate dimension: same order, not unique on the line table
+Ref: gold.fact_payment.date_key &gt; gold.dim_date.date_key
+Ref: gold.fact_shipment.order_id &gt; gold.fact_order_item.order_id  // degenerate dimension: same order, not unique on the line table
+Ref: gold.fact_shipment.warehouse_id &gt; gold.dim_warehouse.warehouse_id
+Ref: gold.fact_web_session.order_id &gt; gold.fact_order_item.order_id  // degenerate dimension: same order, not unique on the line table
+Ref: gold.fact_web_session.customer_id &gt; gold.dim_customer.customer_id  // business key: matches the customer&#x27;s current version
+Ref: gold.fact_web_session.date_key &gt; gold.dim_date.date_key
+Ref: gold.fact_inventory_daily.product_id &gt; gold.dim_product.product_id
+Ref: gold.fact_inventory_daily.warehouse_id &gt; gold.dim_warehouse.warehouse_id
+Ref: gold.fact_inventory_daily.date_key &gt; gold.dim_date.date_key
+Ref: gold.mart_daily_sales.date_key &gt; gold.dim_date.date_key
+Ref: gold.mart_customer_360.customer_id &gt; gold.dim_customer.customer_id  // business key: matches the customer&#x27;s current version
+Ref: gold.mart_delivery_sla.warehouse_id &gt; gold.dim_warehouse.warehouse_id
+Ref: gold.mart_inventory_health.product_id &gt; gold.dim_product.product_id
+Ref: gold.mart_inventory_health.warehouse_id &gt; gold.dim_warehouse.warehouse_id
+Ref: silver.order_items.(ingest_date, order_id) &gt; silver.orders.(ingest_date, order_id)
+
+TableGroup gold_dimensions {
+  gold.dim_customer
+  gold.dim_product
+  gold.dim_date
+  gold.dim_coupon
+  gold.dim_warehouse
+}
+
+TableGroup gold_facts {
+  gold.fact_order_item
+  gold.fact_payment
+  gold.fact_shipment
+  gold.fact_return
+  gold.fact_web_session
+  gold.fact_inventory_daily
+}
+
+TableGroup gold_marts {
+  gold.mart_daily_sales
+  gold.mart_customer_360
+  gold.mart_funnel_daily
+  gold.mart_delivery_sla
+  gold.mart_inventory_health
+}
+
+TableGroup silver {
+  silver.orders
+  silver.order_items
+  silver.payments
+  silver.shipments
+  silver.returns
+  silver.web_events
+  silver.customers_snapshot
+  silver.products_snapshot
+  silver.coupons
+  silver.fx_rates
+  silver.inventory
+  silver.quarantine
+}
+</pre>
+</section>
+</main>
+<script>
+document.getElementById('copy').addEventListener('click', e => {
+  navigator.clipboard?.writeText(document.getElementById('dbml').textContent)
+    .then(() => { e.target.textContent = 'Copied ✓'; setTimeout(() => e.target.textContent = 'Copy DBML', 1500); })
+    .catch(() => {});
+});
+</script>
+</body>
+</html>
