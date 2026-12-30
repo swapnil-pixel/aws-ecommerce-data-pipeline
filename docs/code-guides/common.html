@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>common.py code guide</title>
+<meta name="claude:search" content="Visual guide to the shared helper module of the Databricks pipeline: run settings, reading today&#x27;s rows, safe re-runnable writes, MERGE, the md5 CDC hash, and recording checks, with examples.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--card:#121d48;--card2:#19275c;--ink:#eef1fb;--mute:#aab4d8;--line:#2b3b7a;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c;--code:#070d24}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,50px);font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);font-weight:800;margin-bottom:18px}
+h3{font-size:19px;font-weight:700;margin-bottom:8px}
+p{margin:0 0 12px;max-width:72ch}
+a{color:var(--teal)}
+code{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:.92em;background:var(--card2);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.alt{background:var(--card)}
+.wrap{max-width:1240px;margin:0 auto}
+.kicker{color:var(--mute);font-size:15px;margin-bottom:10px}
+.hero h1 code{background:none;padding:0;font-size:.62em;color:var(--yel);display:block;margin-bottom:8px;font-family:"Red Hat Mono",monospace}
+.lead{font-size:clamp(18px,2vw,21px);max-width:62ch;margin:16px 0 26px}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 8px}
+.chip{padding:9px 14px;border-radius:999px;background:var(--card2);color:var(--mute);font-weight:700;font-size:15px}
+.chip.on{background:var(--yel);color:#0b1433}
+.chip.uses{background:var(--card2);color:var(--ink);box-shadow:inset 0 0 0 2px var(--teal)}
+.arr{color:var(--mute);font-weight:700}
+.stripnote{color:var(--mute);font-size:15px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:26px}
+.fact{background:var(--blue);border-radius:14px;padding:14px 16px}
+.fact span{display:block;font-size:14px;color:#dfe4ff}
+.fact b{font-family:"Red Hat Display",sans-serif;font-size:19px}
+.fact code{background:rgba(0,0,0,.25)}
+nav.toc{display:flex;gap:8px;overflow-x:auto;padding:12px max(5vw,16px);background:#0e1840;border-block:1px solid var(--line)}
+nav.toc a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:999px;background:var(--card2);font-weight:500;font-size:15px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--teal);color:#0b1433}
+.io{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:18px;align-items:stretch}
+.io .side{background:var(--card2);border-radius:16px;padding:18px 20px}
+.io .side h3{color:var(--teal)}
+.io .side.out h3{color:var(--yel)}
+.io ul{margin:0;padding-left:20px}.io li{margin:6px 0}
+.io .big{align-self:center;font-size:40px;color:var(--yel);font-weight:800}
+@media(max-width:720px){.io{grid-template-columns:1fr}.io .big{transform:rotate(90deg);justify-self:center}}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+ol.steps li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start;background:var(--card2);border-radius:14px;padding:14px 16px}
+.num{width:44px;height:44px;border-radius:50%;background:var(--teal);color:#0b1433;display:grid;place-items:center;font:800 20px "Red Hat Display",sans-serif}
+ol.steps p{margin:0;color:#d7ddf3}
+.ex{background:var(--card2);border-radius:16px;padding:20px;margin-bottom:18px}
+.ex h3{font-size:21px;margin-bottom:10px}
+.cap{color:var(--mute);font-size:14px;margin:14px 0 6px}
+.scroll{overflow-x:auto;border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--bg)}
+th{text-align:left;background:#22306a;color:#cfd6f5;font-weight:700;padding:8px 10px;white-space:nowrap}
+td{padding:7px 10px;border-top:1px solid var(--line);font-family:"Red Hat Mono",monospace;font-size:13.5px;white-space:nowrap}
+td.n{background:rgba(79,193,198,.22);color:#c9f6f7;font-weight:500}
+td.c{background:rgba(247,228,99,.2);color:#fff6b8;font-weight:500}
+td.d{background:rgba(232,69,44,.25);color:#ffd2c9;font-weight:500}
+td.k{font-weight:700;color:#fff}
+td.null{color:#6d78a6}
+.checks td{white-space:normal;font-family:"Red Hat Text",sans-serif;font-size:14.5px}
+.badge{display:inline-block;padding:3px 9px;border-radius:6px;font:700 12.5px "Red Hat Text",sans-serif}
+.badge.block{background:var(--red);color:#fff}.badge.warn{background:var(--yel);color:#0b1433}
+.legend{margin-top:12px;color:var(--mute);font-size:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.flow .box{background:var(--bg);border:2px solid var(--teal);border-radius:12px;padding:10px 12px;display:grid}
+.flow .box span{color:var(--mute);font-size:14px}
+.note{border-left:4px solid var(--yel);padding:8px 14px;background:rgba(247,228,99,.08);border-radius:0 10px 10px 0;margin-top:12px}
+.marks{display:flex;gap:8px;flex-wrap:wrap;font-size:14px;margin-bottom:18px}
+.marks span{padding:3px 10px;border-radius:6px}
+.mn{background:rgba(79,193,198,.22)}.mc{background:rgba(247,228,99,.2)}.md{background:rgba(232,69,44,.25)}
+.fns{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:14px}
+.fn{background:var(--card2);border-radius:14px;padding:16px 18px;border-top:4px solid var(--teal)}
+.fn h3 code{background:none;padding:0;color:var(--yel);font-size:15px;font-weight:500}
+.fn p{font-size:15px;color:#d7ddf3}
+.eg{background:var(--bg);border-radius:8px;padding:8px 10px}
+.eg span{color:var(--teal);font-weight:700;margin-right:4px}
+details summary{cursor:pointer;color:var(--teal);font-weight:500;padding:6px 0;min-height:32px}
+.code{position:relative;margin:10px 0}
+.code pre{margin:0;background:var(--code);border-radius:10px;padding:14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+.code pre code{background:none;padding:0;font-size:13.5px;white-space:pre}
+.hljs{background:transparent}
+button.copy{position:absolute;right:8px;top:8px;background:var(--teal);color:#0b1433;border:0;border-radius:8px;padding:8px 14px;font:700 14px "Red Hat Text",sans-serif;cursor:pointer;min-height:36px}
+button.copy:focus-visible,nav a:focus-visible,summary:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+nav.series{display:flex;flex-wrap:wrap;gap:8px}
+nav.series a,nav.series span{padding:8px 12px;border-radius:10px;background:var(--card2);color:var(--ink);text-decoration:none;font-size:15px}
+nav.series .here{background:var(--yel);color:#0b1433;font-weight:700}
+footer{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<header class="band hero"><div class="wrap">
+<p class="kicker">E-commerce data platform v2 · code guide</p>
+<h1><code>src/ecom/common.py</code>Shared helpers</h1>
+<p class="lead">The toolbox every task imports: who am I running for (catalog, day, run id), how to read today&#x27;s rows, how to write so a re-run is safe, the md5 hash for CDC, and how to record checks.</p>
+<div class="strip"><span class="chip uses">Generator</span><span class="arr">→</span><span class="chip uses">S3 landing</span><span class="arr">→</span><span class="chip uses">1 ingest</span><span class="arr">→</span><span class="chip uses">2 silver</span><span class="arr">→</span><span class="chip uses">3 cdc</span><span class="arr">→</span><span class="chip uses">4 gold</span><span class="arr">→</span><span class="chip uses">5 marts</span><span class="arr">→</span><span class="chip uses">6 dq</span></div><p class="stripnote">Used by all six tasks (outlined chips). It runs nothing by itself.</p>
+<div class="facts"><div class="fact"><span>Used by</span><b>all 6 task files</b></div><div class="fact"><span>Safe writes</span><b><code>replace_where</code>, <code>merge</code></b></div><div class="fact"><span>CDC hash</span><b><code>row_hash()</code>: md5</b></div><div class="fact"><span>Ops tables</span><b><code>dq_results</code>, <code>reconciliation</code>, <code>run_state</code></b></div></div>
+</div></header>
+<nav class="toc" aria-label="Sections"><a href="#io">In and out</a><a href="#steps">Step by step</a><a href="#examples">Worked examples</a><a href="#functions">Every function</a><a href="#try">Try it</a></nav>
+<section class="band" id="io"><div class="wrap">
+<h2>What goes in, what comes out</h2>
+<div class="io"><div class="side"><h3>Reads</h3><ul><li>Task arguments: <code>--catalog --landing-root --ingest-date --run-id --allow-mass-delete</code></li><li>Any table, through <code>read_day()</code></li></ul></div><div class="big" aria-hidden="true">→</div><div class="side out"><h3>Writes</h3><ul><li><code>ops.dq_results</code> (one row per check)</li><li><code>ops.reconciliation</code> (expected vs actual)</li><li><code>ops.run_state</code> (facts passed between tasks)</li><li>Any Delta table, through the write helpers</li></ul></div></div>
+<p class="note">Every task file has the same shape: start → read today&#x27;s rows → transform → write → check → record → stop if a BLOCK check failed.</p>
+</div></section>
+<section class="band alt" id="steps"><div class="wrap"><h2>Step by step</h2><ol class="steps"><li><div class="num">1</div><div><h3>Build the run&#x27;s settings</h3><p><code>ctx_from_args()</code> reads the arguments and builds <code>ctx</code>: catalog <code>ecom_dev</code>, day <code>2026-12-11</code>, run id. Every function gets <code>ctx</code>.</p></div></li><li><div class="num">2</div><div><h3>Start</h3><p><code>start()</code> sets UTC time (on a laptop it also creates the 4 schemas).</p></div></li><li><div class="num">3</div><div><h3>Read today&#x27;s rows</h3><p><code>read_day(ctx, &quot;silver&quot;, &quot;orders&quot;)</code> = <code>SELECT * FROM ecom_dev.silver.orders WHERE ingest_date = today</code>.</p></div></li><li><div class="num">4</div><div><h3>Write safely</h3><p><code>replace_where()</code> replaces only today&#x27;s rows; <code>merge()</code> updates or inserts by key. Running a day twice gives the same tables.</p></div></li><li><div class="num">5</div><div><h3>Hash for CDC</h3><p><code>row_hash()</code> makes one md5 from several columns, so CDC compares one value instead of many.</p></div></li><li><div class="num">6</div><div><h3>Record and stop</h3><p><code>check()</code> makes a result, <code>record_checks()</code> saves it, <code>stop_if_blocked()</code> fails the task if a BLOCK check failed.</p></div></li></ol></div></section>
+<section class="band" id="examples"><div class="wrap"><h2>Worked examples with real data</h2>
+<div class="marks"><span class="mn">new</span><span class="mc">changed</span><span class="md">removed / bad</span><span>long hashes are shortened to 8 characters</span></div>
+<article class="ex"><h3>ctx: one object with everything the run needs</h3><div class="scroll"><table><thead><tr><th>what you write</th><th>what you get</th></tr></thead><tbody><tr><td>ctx.catalog</td><td>ecom_dev</td></tr><tr><td>ctx.ds</td><td>2026-12-11 (text)</td></tr><tr><td>ctx.d</td><td>date(2026, 12, 11)</td></tr><tr><td>ctx.t(&quot;gold&quot;, &quot;dim_customer&quot;)</td><td>ecom_dev.gold.dim_customer</td></tr><tr><td>ctx.day_path(&quot;orders&quot;)</td><td>s3://ecom-landing-dev-4821/landing/orders/ingest_date=2026-12-11</td></tr><tr><td>ctx.manifest_path()</td><td>s3://…/control/manifests/ingest_date=2026-12-11/manifest.json</td></tr><tr><td>ctx.checkpoint(&quot;bronze_orders&quot;)</td><td>/Volumes/ecom_dev/ops/checkpoints/bronze_orders</td></tr></tbody></table></div></article><article class="ex"><h3>row_hash: one md5 tells you if anything changed</h3><p>Customer C0000016 moved from Chennai to Mumbai on 12-11. The four tracked columns are joined with <code>||</code> and hashed. One different value gives a completely different hash. (Verified: the md5 of these exact texts equals the hashes stored by the pipeline.)</p><div class="scroll"><table><thead><tr><th>ingest_date</th><th>customer_id</th><th>city</th><th>state</th><th>loyalty_tier</th><th>record_hash</th></tr></thead><tbody><tr><td>2026-12-10</td><td>C0000016</td><td>Chennai</td><td>Tamil Nadu</td><td>Bronze</td><td>95c7b909…</td></tr><tr><td>2026-12-11</td><td>C0000016</td><td class="c">Mumbai</td><td class="c">Maharashtra</td><td>Bronze</td><td class="c">0b9b474d…</td></tr></tbody></table></div><div class="code"><pre><code class="language-text">md5(&quot;Chennai||Tamil Nadu||India||Bronze&quot;)  = 95c7b9099b389623333fed30edf1dcfd
+md5(&quot;Mumbai||Maharashtra||India||Bronze&quot;)  = 0b9b474d1e1fc398ba0e144a444fb276</code></pre></div><p>NULL becomes the text <code>~NULL~</code> before hashing, so an empty value and a missing value give different hashes.</p></article><article class="ex"><h3>replace_where: why re-running a day never doubles the rows</h3><div class="flow"><div class="box"><b>Run 12-11</b><span>writes 287 silver order rows for 12-11</span></div><span class="arr">→</span><div class="box"><b>Run 12-11 again</b><span>deletes the 287 rows of 12-11, writes 287 again</span></div><span class="arr">→</span><div class="box"><b>Result</b><span>still 287: other days untouched</span></div></div><p>Delta does the delete and the write as one step (option <code>replaceWhere</code>), so readers never see a half-written day.</p></article><article class="ex"><h3>check() and recon(): every check becomes a row you can query</h3><p class="cap">Rows of ops.dq_results written through check() + record_checks()</p><div class="scroll"><table><thead><tr><th>ingest_date</th><th>table_name</th><th>check_name</th><th>rows_checked</th><th>rows_failed</th><th>passed</th></tr></thead><tbody><tr><td>2026-12-10</td><td>dim_customer</td><td>R6 active customers = snapshot</td><td>99</td><td>0</td><td>true</td></tr><tr><td>2026-12-11</td><td>dim_customer</td><td>delete guard</td><td>99</td><td>1</td><td>true</td></tr><tr><td>2026-12-11</td><td>dim_customer</td><td>R6 active customers = snapshot</td><td>99</td><td>0</td><td>true</td></tr><tr><td>2026-12-11</td><td>dim_product</td><td>delete guard</td><td>50</td><td>1</td><td>true</td></tr></tbody></table></div><p class="cap">Rows of ops.reconciliation written through recon() + record_recon() (12-13)</p><div class="scroll"><table><thead><tr><th>check_id</th><th>description</th><th>expected</th><th>actual</th><th>difference</th><th>passed</th></tr></thead><tbody><tr><td>R4</td><td>order lines of the day present in fact_order_item</td><td>695.0</td><td>695.0</td><td>0.0</td><td>true</td></tr><tr><td>R5</td><td>order line amounts (local currency): silver = gold</td><td>3523758.71</td><td>3523758.71</td><td>0.0</td><td>true</td></tr><tr><td>R6</td><td>dim_customer active rows = today&#x27;s snapshot rows</td><td>99.0</td><td>99.0</td><td>0.0</td><td>true</td></tr><tr><td>R7</td><td>mart_daily_sales net = facts net for rebuilt dates</td><td>8026085.14</td><td>8026085.14</td><td>0.0</td><td>true</td></tr></tbody></table></div></article><p class="cap">Example rows are real: the 100-orders-a-day demo run on Databricks (catalog ecom_dev, delivery days 2026-12-10 to 2026-12-13). Customer names and products are made up by the generator.</p></div></section>
+
+<section class="band alt" id="functions"><div class="wrap"><h2>Every function (30)</h2><p>Read straight from the code: the name, its description, and the code itself behind "Show the code".</p><div class="fns"><article class="fn"><h3><code>__init__(self, spark: SparkSession, catalog: str, landing_root: str, ingest_date: str, run_id: str, options: dict = None)</code></h3><p>Store the settings. Called once per task by ctx_from_args().</p><details><summary>Show the code (10 lines)</summary><div class="code"><pre><code class="language-python">def __init__(self, spark: SparkSession, catalog: str, landing_root: str, ingest_date: str,
+                 run_id: str, options: dict = None):
+        &quot;&quot;&quot;Store the settings. Called once per task by ctx_from_args().&quot;&quot;&quot;
+        self.spark = spark
+        self.catalog = catalog                                   # ecom_dev
+        self.landing = landing_root.rstrip(&quot;/&quot;)                  # s3://ecom-landing-dev-4821 (no &quot;/&quot; at the end)
+        self.ds = ingest_date                                    # &quot;2026-12-10&quot; (text, for SQL and file paths)
+        self.d = datetime.strptime(ingest_date, &quot;%Y-%m-%d&quot;).date()   # the same day as a date (for date maths)
+        self.run_id = str(run_id)                                # the Databricks job run id
+        self.options = options or {}</code></pre></div></details></article><article class="fn"><h3><code>t(self, layer: str, name: str) -&gt; str</code></h3><p>Full table name, e.g. t(&quot;gold&quot;, &quot;dim_customer&quot;) -&gt; ecom_dev.gold.dim_customer</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def t(self, layer: str, name: str) -&gt; str:
+        &quot;&quot;&quot;Full table name, e.g. t(&quot;gold&quot;, &quot;dim_customer&quot;) -&gt; ecom_dev.gold.dim_customer&quot;&quot;&quot;
+        return f&quot;{self.catalog}.{layer}.{name}&quot;</code></pre></div></details></article><article class="fn"><h3><code>landing_path(self, dataset: str) -&gt; str</code></h3><p>Folder of one dataset, all days: s3://.../landing/orders</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def landing_path(self, dataset: str) -&gt; str:
+        &quot;&quot;&quot;Folder of one dataset, all days: s3://.../landing/orders&quot;&quot;&quot;
+        return f&quot;{self.landing}/landing/{dataset}&quot;</code></pre></div></details></article><article class="fn"><h3><code>day_path(self, dataset: str) -&gt; str</code></h3><p>Folder of one dataset for today: s3://.../landing/orders/ingest_date=2026-12-10</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def day_path(self, dataset: str) -&gt; str:
+        &quot;&quot;&quot;Folder of one dataset for today: s3://.../landing/orders/ingest_date=2026-12-10&quot;&quot;&quot;
+        return f&quot;{self.landing_path(dataset)}/ingest_date={self.ds}&quot;</code></pre></div></details></article><article class="fn"><h3><code>manifest_path(self) -&gt; str</code></h3><p>Today&#x27;s manifest: s3://.../control/manifests/ingest_date=2026-12-10/manifest.json</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def manifest_path(self) -&gt; str:
+        &quot;&quot;&quot;Today&#x27;s manifest: s3://.../control/manifests/ingest_date=2026-12-10/manifest.json&quot;&quot;&quot;
+        return f&quot;{self.landing}/control/manifests/ingest_date={self.ds}/manifest.json&quot;</code></pre></div></details></article><article class="fn"><h3><code>checkpoint(self, name: str) -&gt; str</code></h3><p>Folder where Auto Loader remembers which files it has already loaded.</p><details><summary>Show the code (7 lines)</summary><div class="code"><pre><code class="language-python">def checkpoint(self, name: str) -&gt; str:
+        &quot;&quot;&quot;Folder where Auto Loader remembers which files it has already loaded.&quot;&quot;&quot;
+        if ON_DATABRICKS:
+            # a Unity Catalog volume: /Volumes/&lt;catalog&gt;/&lt;schema&gt;/&lt;volume&gt;/&lt;folder&gt;
+            return f&quot;/Volumes/{self.catalog}/ops/checkpoints/{name}&quot;
+        # on a laptop: a normal folder
+        return os.path.join(self.options.get(&quot;local_state&quot;, &quot;/tmp/ecom_state&quot;), &quot;checkpoints&quot;, name)</code></pre></div></details></article><article class="fn"><h3><code>exists(self, table: str) -&gt; bool</code></h3><p>True if the table has been created already.</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def exists(self, table: str) -&gt; bool:
+        &quot;&quot;&quot;True if the table has been created already.&quot;&quot;&quot;
+        return self.spark.catalog.tableExists(table)</code></pre></div></details></article><article class="fn"><h3><code>version(self, table: str)</code></h3><p>The table&#x27;s latest Delta version number (None if the table does not exist).
+Every write to a Delta table creates a new version: 0, 1, 2, ...</p><details><summary>Show the code (7 lines)</summary><div class="code"><pre><code class="language-python">def version(self, table: str):
+        &quot;&quot;&quot;The table&#x27;s latest Delta version number (None if the table does not exist).
+        Every write to a Delta table creates a new version: 0, 1, 2, ...&quot;&quot;&quot;
+        if not self.exists(table):
+            return None
+        # DESCRIBE HISTORY lists the versions, newest first; LIMIT 1 = the latest
+        return self.spark.sql(f&quot;DESCRIBE HISTORY {table} LIMIT 1&quot;).first()[&quot;version&quot;]</code></pre></div></details></article><article class="fn"><h3><code>sql(self, text: str) -&gt; DataFrame</code></h3><p>Run a SQL statement (short form of ctx.spark.sql).</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def sql(self, text: str) -&gt; DataFrame:
+        &quot;&quot;&quot;Run a SQL statement (short form of ctx.spark.sql).&quot;&quot;&quot;
+        return self.spark.sql(text)</code></pre></div></details></article><article class="fn"><h3><code>ctx_from_args() -&gt; Ctx</code></h3><p>Read the task arguments (see the top of this file) and build the Ctx.</p><details><summary>Show the code (17 lines)</summary><div class="code"><pre><code class="language-python">def ctx_from_args() -&gt; Ctx:
+    &quot;&quot;&quot;Read the task arguments (see the top of this file) and build the Ctx.&quot;&quot;&quot;
+    # 1. describe the arguments we expect
+    p = argparse.ArgumentParser()
+    p.add_argument(&quot;--catalog&quot;, required=True)
+    p.add_argument(&quot;--landing-root&quot;, required=True)
+    p.add_argument(&quot;--ingest-date&quot;, required=True)
+    p.add_argument(&quot;--run-id&quot;, default=&quot;&quot;)
+    p.add_argument(&quot;--allow-mass-delete&quot;, default=&quot;false&quot;)
+    # 2. read them (parse_known_args ignores any extra argument instead of failing)
+    a, _ = p.parse_known_args()
+    # 3. a run started by hand has no job run id: make one up, starting with &quot;local-&quot;
+    run_id = a.run_id
+    if run_id == &quot;&quot; or &quot;{{&quot; in run_id:
+        run_id = f&quot;local-{uuid.uuid4().hex[:8]}&quot;
+    return Ctx(get_spark(), a.catalog, a.landing_root, a.ingest_date, run_id,
+               {&quot;allow_mass_delete&quot;: a.allow_mass_delete})</code></pre></div></details></article><article class="fn"><h3><code>get_spark() -&gt; SparkSession</code></h3><p>The Spark session: Databricks gives one; locally we start one with Delta Lake.</p><details><summary>Show the code (24 lines)</summary><div class="code"><pre><code class="language-python">def get_spark() -&gt; SparkSession:
+    &quot;&quot;&quot;The Spark session: Databricks gives one; locally we start one with Delta Lake.&quot;&quot;&quot;
+    # already running (Databricks, or a test)? use it
+    active = SparkSession.getActiveSession()
+    if active is not None:
+        return active
+    if ON_DATABRICKS:
+        return SparkSession.builder.getOrCreate()
+    # local runs only: start Spark with the Delta Lake add-on
+    from delta import configure_spark_with_delta_pip
+    warehouse = os.environ.get(&quot;ECOM_WAREHOUSE&quot;, &quot;/tmp/ecom_warehouse&quot;)      # where local tables are stored
+    builder = (SparkSession.builder.master(&quot;local[4]&quot;).appName(&quot;ecom-local&quot;)
+               .config(&quot;spark.sql.extensions&quot;, &quot;io.delta.sql.DeltaSparkSessionExtension&quot;)
+               .config(&quot;spark.sql.catalog.spark_catalog&quot;, &quot;org.apache.spark.sql.delta.catalog.DeltaCatalog&quot;)
+               .config(&quot;spark.driver.memory&quot;, os.environ.get(&quot;ECOM_DRIVER_MEMORY&quot;, &quot;6g&quot;))
+               .config(&quot;spark.sql.shuffle.partitions&quot;, &quot;16&quot;)      # small data: few partitions
+               .config(&quot;spark.sql.ansi.enabled&quot;, &quot;true&quot;)          # behave like Databricks serverless
+               .config(&quot;spark.sql.warehouse.dir&quot;, warehouse)
+               # keep the local table list on disk, so tables survive between runs
+               .config(&quot;spark.hadoop.javax.jdo.option.ConnectionURL&quot;,
+                       &quot;jdbc:derby:;databaseName=&quot; + warehouse + &quot;_metastore;create=true&quot;)
+               .enableHiveSupport()
+               .config(&quot;spark.ui.enabled&quot;, &quot;false&quot;))
+    return configure_spark_with_delta_pip(builder).getOrCreate()</code></pre></div></details></article><article class="fn"><h3><code>start(ctx: Ctx) -&gt; None</code></h3><p>Set-up at the start of every task: UTC time; locally also create the 4 schemas.</p><details><summary>Show the code (7 lines)</summary><div class="code"><pre><code class="language-python">def start(ctx: Ctx) -&gt; None:
+    &quot;&quot;&quot;Set-up at the start of every task: UTC time; locally also create the 4 schemas.&quot;&quot;&quot;
+    # all timestamps are read and written in UTC, on every machine
+    ctx.spark.conf.set(&quot;spark.sql.session.timeZone&quot;, &quot;UTC&quot;)
+    if not ON_DATABRICKS:   # on Databricks, Terraform creates the schemas
+        for layer in [&quot;bronze&quot;, &quot;silver&quot;, &quot;gold&quot;, &quot;ops&quot;]:
+            ctx.sql(f&quot;CREATE SCHEMA IF NOT EXISTS {ctx.catalog}.{layer}&quot;)</code></pre></div></details></article><article class="fn"><h3><code>read_day(ctx: Ctx, layer: str, name: str, date_column: str = &quot;ingest_date&quot;) -&gt; DataFrame</code></h3><p>The rows of one table that belong to today&#x27;s ingest date.
+Example: read_day(ctx, &quot;silver&quot;, &quot;orders&quot;) = SELECT * FROM silver.orders WHERE ingest_date = today</p><p class="eg"><span>Example</span> <code>read_day(ctx, &quot;bronze&quot;, &quot;orders_raw&quot;, &quot;_ingest_date&quot;)</code> → today&#x27;s bronze order rows</p><details><summary>Show the code (5 lines)</summary><div class="code"><pre><code class="language-python">def read_day(ctx: Ctx, layer: str, name: str, date_column: str = &quot;ingest_date&quot;) -&gt; DataFrame:
+    &quot;&quot;&quot;The rows of one table that belong to today&#x27;s ingest date.
+    Example: read_day(ctx, &quot;silver&quot;, &quot;orders&quot;) = SELECT * FROM silver.orders WHERE ingest_date = today&quot;&quot;&quot;
+    today = F.lit(ctx.ds).cast(&quot;date&quot;)
+    return ctx.spark.table(ctx.t(layer, name)).where(F.col(date_column) == today)</code></pre></div></details></article><article class="fn"><h3><code>ts_col(name: str) -&gt; Column</code></h3><p>ISO text such as 2026-12-10T03:46:55Z -&gt; timestamp (UTC). Bad text gives NULL.</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def ts_col(name: str) -&gt; Column:
+    &quot;&quot;&quot;ISO text such as 2026-12-10T03:46:55Z -&gt; timestamp (UTC). Bad text gives NULL.&quot;&quot;&quot;
+    return F.to_timestamp(F.col(name), &quot;yyyy-MM-dd&#x27;T&#x27;HH:mm:ss&#x27;Z&#x27;&quot;)</code></pre></div></details></article><article class="fn"><h3><code>read_manifest(ctx: Ctx) -&gt; dict</code></h3><p>The day&#x27;s manifest.json as a Python dict.</p><details><summary>Show the code (5 lines)</summary><div class="code"><pre><code class="language-python">def read_manifest(ctx: Ctx) -&gt; dict:
+    &quot;&quot;&quot;The day&#x27;s manifest.json as a Python dict.&quot;&quot;&quot;
+    # read the whole file as one text value, then turn the JSON text into a dict
+    df = ctx.spark.read.text(ctx.manifest_path(), wholetext=True)
+    return json.loads(df.first()[0])</code></pre></div></details></article><article class="fn"><h3><code>list_files(ctx: Ctx, path: str) -&gt; list</code></h3><p>Data files in a folder (skips _SUCCESS, .crc and other marker files).</p><details><summary>Show the code (17 lines)</summary><div class="code"><pre><code class="language-python">def list_files(ctx: Ctx, path: str) -&gt; list:
+    &quot;&quot;&quot;Data files in a folder (skips _SUCCESS, .crc and other marker files).&quot;&quot;&quot;
+    files = []
+    if ON_DATABRICKS:
+        # LIST is Databricks SQL: it lists the files of a cloud folder
+        for row in ctx.sql(f&quot;LIST &#x27;{path}&#x27;&quot;).collect():
+            if not row[&quot;name&quot;].startswith((&quot;_&quot;, &quot;.&quot;)):
+                files.append(row[&quot;path&quot;])
+        return files
+    # on a laptop: a normal folder
+    local = path.replace(&quot;file:&quot;, &quot;&quot;)
+    if not os.path.isdir(local):
+        return files
+    for name in sorted(os.listdir(local)):
+        if not name.startswith((&quot;_&quot;, &quot;.&quot;)) and not name.endswith(&quot;.crc&quot;):
+            files.append(&quot;file:&quot; + os.path.join(local, name))
+    return files</code></pre></div></details></article><article class="fn"><h3><code>create_table(ctx: Ctx, df: DataFrame, table: str, cluster_by: list = None) -&gt; None</code></h3><p>First write of a table. cluster_by = liquid clustering columns (Databricks only):
+Databricks keeps rows with the same values of these columns close together, so
+queries that filter on them read fewer files.</p><details><summary>Show the code (7 lines)</summary><div class="code"><pre><code class="language-python">def create_table(ctx: Ctx, df: DataFrame, table: str, cluster_by: list = None) -&gt; None:
+    &quot;&quot;&quot;First write of a table. cluster_by = liquid clustering columns (Databricks only):
+    Databricks keeps rows with the same values of these columns close together, so
+    queries that filter on them read fewer files.&quot;&quot;&quot;
+    df.write.format(&quot;delta&quot;).saveAsTable(table)
+    if cluster_by and ON_DATABRICKS:
+        ctx.sql(f&quot;ALTER TABLE {table} CLUSTER BY ({&#x27;, &#x27;.join(cluster_by)})&quot;)</code></pre></div></details></article><article class="fn"><h3><code>replace_where(ctx: Ctx, df: DataFrame, table: str, condition: str, cluster_by: list = None) -&gt; None</code></h3><p>Replace only the rows that match <code>condition</code> (e.g. ingest_date = today) with df.
+Running it twice gives the same result: this is what makes a re-run safe (idempotent).</p><details><summary>Show the code (12 lines)</summary><div class="code"><pre><code class="language-python">def replace_where(ctx: Ctx, df: DataFrame, table: str, condition: str, cluster_by: list = None) -&gt; None:
+    &quot;&quot;&quot;Replace only the rows that match `condition` (e.g. ingest_date = today) with df.
+    Running it twice gives the same result: this is what makes a re-run safe (idempotent).&quot;&quot;&quot;
+    # first time: the table does not exist yet, so create it
+    if not ctx.exists(table):
+        create_table(ctx, df, table, cluster_by)
+        return
+    # later: delete the rows matching the condition and write df in their place, in one step
+    (df.write.format(&quot;delta&quot;).mode(&quot;overwrite&quot;)
+       .option(&quot;replaceWhere&quot;, condition)
+       .option(&quot;mergeSchema&quot;, &quot;true&quot;)          # a new column is added to the table
+       .saveAsTable(table))</code></pre></div></details></article><article class="fn"><h3><code>overwrite(ctx: Ctx, df: DataFrame, table: str) -&gt; None</code></h3><p>Replace the whole table (data and columns).</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def overwrite(ctx: Ctx, df: DataFrame, table: str) -&gt; None:
+    &quot;&quot;&quot;Replace the whole table (data and columns).&quot;&quot;&quot;
+    df.write.format(&quot;delta&quot;).mode(&quot;overwrite&quot;).option(&quot;overwriteSchema&quot;, &quot;true&quot;).saveAsTable(table)</code></pre></div></details></article><article class="fn"><h3><code>append(ctx: Ctx, df: DataFrame, table: str) -&gt; None</code></h3><p>Add rows at the end of the table (used for logs in the ops schema).</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def append(ctx: Ctx, df: DataFrame, table: str) -&gt; None:
+    &quot;&quot;&quot;Add rows at the end of the table (used for logs in the ops schema).&quot;&quot;&quot;
+    df.write.format(&quot;delta&quot;).mode(&quot;append&quot;).option(&quot;mergeSchema&quot;, &quot;true&quot;).saveAsTable(table)</code></pre></div></details></article><article class="fn"><h3><code>merge(ctx: Ctx, source: DataFrame, table: str, on: str, matched: str, not_matched: str, cluster_by: list = None) -&gt; None</code></h3><p>MERGE source INTO table (t = target, s = source). On the first run the table does
+not exist yet, so it is simply created from the source.
+on          = how rows are matched,          e.g. t.order_id = s.order_id
+matched     = what to do when a row exists,  e.g. WHEN MATCHED THEN UPDATE SET ...
+not_matched = what to do when it is new,     e.g. WHEN NOT MATCHED THEN INSERT ...</p><details><summary>Show the code (14 lines)</summary><div class="code"><pre><code class="language-python">def merge(ctx: Ctx, source: DataFrame, table: str, on: str, matched: str, not_matched: str,
+          cluster_by: list = None) -&gt; None:
+    &quot;&quot;&quot;MERGE source INTO table (t = target, s = source). On the first run the table does
+    not exist yet, so it is simply created from the source.
+    on          = how rows are matched,          e.g. t.order_id = s.order_id
+    matched     = what to do when a row exists,  e.g. WHEN MATCHED THEN UPDATE SET ...
+    not_matched = what to do when it is new,     e.g. WHEN NOT MATCHED THEN INSERT ...&quot;&quot;&quot;
+    if not ctx.exists(table):
+        create_table(ctx, source, table, cluster_by)
+        return
+    # SQL can only see the DataFrame if it has a name: register it as a temporary view
+    view = &quot;src_&quot; + table.split(&quot;.&quot;)[-1] + &quot;_&quot; + uuid.uuid4().hex[:6]
+    source.createOrReplaceTempView(view)
+    ctx.sql(f&quot;MERGE INTO {table} t USING {view} s ON {on} {matched} {not_matched}&quot;)</code></pre></div></details></article><article class="fn"><h3><code>row_hash(*columns: str) -&gt; Column</code></h3><p>md5 fingerprint of the given columns, always in the same order.
+Each value is trimmed text; NULL becomes &#x27;~NULL~&#x27; (so NULL and &#x27;&#x27; stay different);
+values are joined with &#x27;||&#x27;. Same values -&gt; same hash; any change -&gt; a different hash.
+Example: row_hash(&quot;city&quot;, &quot;state&quot;) for Pune, Maharashtra = md5(&quot;Pune||Maharashtra&quot;)</p><p class="eg"><span>Example</span> <code>row_hash(&quot;city&quot;, &quot;state&quot;, &quot;country&quot;, &quot;loyalty_tier&quot;)</code> → md5 text, 32 characters</p><details><summary>Show the code (11 lines)</summary><div class="code"><pre><code class="language-python">def row_hash(*columns: str) -&gt; Column:
+    &quot;&quot;&quot;md5 fingerprint of the given columns, always in the same order.
+    Each value is trimmed text; NULL becomes &#x27;~NULL~&#x27; (so NULL and &#x27;&#x27; stay different);
+    values are joined with &#x27;||&#x27;. Same values -&gt; same hash; any change -&gt; a different hash.
+    Example: row_hash(&quot;city&quot;, &quot;state&quot;) for Pune, Maharashtra = md5(&quot;Pune||Maharashtra&quot;)&quot;&quot;&quot;
+    parts = []
+    for c in columns:
+        # value as trimmed text; if it is NULL, use the marker text ~NULL~ instead
+        parts.append(F.coalesce(F.trim(F.col(c).cast(&quot;string&quot;)), F.lit(&quot;~NULL~&quot;)))
+    # join the parts with || and take the md5 (32 hex characters)
+    return F.md5(F.concat_ws(&quot;||&quot;, *parts))</code></pre></div></details></article><article class="fn"><h3><code>check(layer: str, table: str, name: str, rows_failed: int, severity: str = &quot;BLOCK&quot;, rows_checked: int = 0, passed: bool = None, detail: str = &quot;&quot;) -&gt; dict</code></h3><p>One check result. passed defaults to &quot;no failed rows&quot;.
+severity BLOCK = stop the pipeline if it fails; WARN = record it and carry on.</p><p class="eg"><span>Example</span> <code>check(&quot;silver&quot;, &quot;orders&quot;, &quot;quarantine rate &lt;= 1%&quot;, 2, rows_checked=294, passed=True)</code></p><details><summary>Show the code (8 lines)</summary><div class="code"><pre><code class="language-python">def check(layer: str, table: str, name: str, rows_failed: int, severity: str = &quot;BLOCK&quot;,
+          rows_checked: int = 0, passed: bool = None, detail: str = &quot;&quot;) -&gt; dict:
+    &quot;&quot;&quot;One check result. passed defaults to &quot;no failed rows&quot;.
+    severity BLOCK = stop the pipeline if it fails; WARN = record it and carry on.&quot;&quot;&quot;
+    if passed is None:
+        passed = rows_failed == 0
+    return {&quot;layer&quot;: layer, &quot;table&quot;: table, &quot;check&quot;: name, &quot;rows_checked&quot;: rows_checked,
+            &quot;rows_failed&quot;: rows_failed, &quot;severity&quot;: severity, &quot;passed&quot;: passed, &quot;detail&quot;: detail}</code></pre></div></details></article><article class="fn"><h3><code>failed_blocks(checks: list) -&gt; list</code></h3><p>The BLOCK checks that failed.</p><p class="eg"><span>Example</span> 4 checks, one BLOCK failed → a list with that one check</p><details><summary>Show the code (7 lines)</summary><div class="code"><pre><code class="language-python">def failed_blocks(checks: list) -&gt; list:
+    &quot;&quot;&quot;The BLOCK checks that failed.&quot;&quot;&quot;
+    failed = []
+    for c in checks:
+        if c[&quot;severity&quot;] == &quot;BLOCK&quot; and not c[&quot;passed&quot;]:
+            failed.append(c)
+    return failed</code></pre></div></details></article><article class="fn"><h3><code>stop_if_blocked(checks: list) -&gt; None</code></h3><p>Stop the task (and so the job) if any BLOCK check failed.</p><details><summary>Show the code (9 lines)</summary><div class="code"><pre><code class="language-python">def stop_if_blocked(checks: list) -&gt; None:
+    &quot;&quot;&quot;Stop the task (and so the job) if any BLOCK check failed.&quot;&quot;&quot;
+    failed = failed_blocks(checks)
+    if failed:
+        # one readable message listing every failed check
+        names = []
+        for c in failed:
+            names.append(c[&quot;check&quot;] + &quot; on &quot; + c[&quot;table&quot;])
+        raise BlockingCheckFailed(&quot;; &quot;.join(names))</code></pre></div></details></article><article class="fn"><h3><code>record_checks(ctx: Ctx, checks: list) -&gt; None</code></h3><p>Save check results to ops.dq_results (one row per check).</p><details><summary>Show the code (14 lines)</summary><div class="code"><pre><code class="language-python">def record_checks(ctx: Ctx, checks: list) -&gt; None:
+    &quot;&quot;&quot;Save check results to ops.dq_results (one row per check).&quot;&quot;&quot;
+    if not checks:
+        return
+    now = datetime.utcnow()
+    # turn each check dict into one row (a tuple) in a fixed column order
+    rows = []
+    for c in checks:
+        rows.append((ctx.run_id, ctx.ds, c[&quot;layer&quot;], c[&quot;table&quot;], c[&quot;check&quot;], int(c.get(&quot;rows_checked&quot;) or 0),
+                     int(c.get(&quot;rows_failed&quot;) or 0), c[&quot;severity&quot;], bool(c[&quot;passed&quot;]), str(c.get(&quot;detail&quot;, &quot;&quot;)), now))
+    df = ctx.spark.createDataFrame(rows, &quot;run_id string, ingest_date string, layer string, table_name string, &quot;
+                                         &quot;check_name string, rows_checked long, rows_failed long, severity string, &quot;
+                                         &quot;passed boolean, detail string, checked_at timestamp&quot;)
+    append(ctx, df, ctx.t(&quot;ops&quot;, &quot;dq_results&quot;))</code></pre></div></details></article><article class="fn"><h3><code>recon(check_id: str, description: str, expected, actual, tolerance=0) -&gt; dict</code></h3><p>One reconciliation: two numbers that must agree (within the tolerance).
+Example: R1 = rows in the manifest (expected) vs rows loaded into bronze (actual).</p><details><summary>Show the code (5 lines)</summary><div class="code"><pre><code class="language-python">def recon(check_id: str, description: str, expected, actual, tolerance=0) -&gt; dict:
+    &quot;&quot;&quot;One reconciliation: two numbers that must agree (within the tolerance).
+    Example: R1 = rows in the manifest (expected) vs rows loaded into bronze (actual).&quot;&quot;&quot;
+    return {&quot;check_id&quot;: check_id, &quot;description&quot;: description, &quot;expected&quot;: expected,
+            &quot;actual&quot;: actual, &quot;tolerance&quot;: tolerance}</code></pre></div></details></article><article class="fn"><h3><code>record_recon(ctx: Ctx, items: list) -&gt; None</code></h3><p>Save reconciliations to ops.reconciliation (expected, actual, difference, passed).</p><details><summary>Show the code (17 lines)</summary><div class="code"><pre><code class="language-python">def record_recon(ctx: Ctx, items: list) -&gt; None:
+    &quot;&quot;&quot;Save reconciliations to ops.reconciliation (expected, actual, difference, passed).&quot;&quot;&quot;
+    if not items:
+        return
+    now = datetime.utcnow()
+    rows = []
+    for r in items:
+        expected = float(r[&quot;expected&quot;])
+        actual = float(r[&quot;actual&quot;])
+        tolerance = float(r.get(&quot;tolerance&quot;, 0))
+        passed = abs(actual - expected) &lt;= tolerance        # equal, or close enough
+        rows.append((ctx.run_id, ctx.ds, r[&quot;check_id&quot;], r[&quot;description&quot;], expected, actual,
+                     round(actual - expected, 2), passed, now))
+    df = ctx.spark.createDataFrame(rows, &quot;run_id string, ingest_date string, check_id string, description string, &quot;
+                                         &quot;expected double, actual double, difference double, passed boolean, &quot;
+                                         &quot;checked_at timestamp&quot;)
+    append(ctx, df, ctx.t(&quot;ops&quot;, &quot;reconciliation&quot;))</code></pre></div></details></article><article class="fn"><h3><code>save_state(ctx: Ctx, key: str, value) -&gt; None</code></h3><p>Pass a small fact from one task to a later task of the same run (ops.run_state).
+Tasks run as separate programs, so they cannot share Python variables: they share this table.</p><details><summary>Show the code (6 lines)</summary><div class="code"><pre><code class="language-python">def save_state(ctx: Ctx, key: str, value) -&gt; None:
+    &quot;&quot;&quot;Pass a small fact from one task to a later task of the same run (ops.run_state).
+    Tasks run as separate programs, so they cannot share Python variables: they share this table.&quot;&quot;&quot;
+    df = ctx.spark.createDataFrame([(ctx.run_id, ctx.ds, key, json.dumps(value), datetime.utcnow())],
+                                   &quot;run_id string, ingest_date string, key string, value string, saved_at timestamp&quot;)
+    append(ctx, df, ctx.t(&quot;ops&quot;, &quot;run_state&quot;))</code></pre></div></details></article><article class="fn"><h3><code>load_state(ctx: Ctx, key: str)</code></h3><p>Read back a fact saved earlier in this run (None if there is none).</p><details><summary>Show the code (11 lines)</summary><div class="code"><pre><code class="language-python">def load_state(ctx: Ctx, key: str):
+    &quot;&quot;&quot;Read back a fact saved earlier in this run (None if there is none).&quot;&quot;&quot;
+    table = ctx.t(&quot;ops&quot;, &quot;run_state&quot;)
+    if not ctx.exists(table):
+        return None
+    # rows of THIS run with this key; take the newest one
+    rows = ctx.spark.table(table).where((F.col(&quot;run_id&quot;) == ctx.run_id) &amp; (F.col(&quot;key&quot;) == key))
+    latest = rows.orderBy(F.col(&quot;saved_at&quot;).desc()).first()
+    if latest is None:
+        return None
+    return json.loads(latest[&quot;value&quot;])</code></pre></div></details></article></div></div></section>
+<section class="band" id="try"><div class="wrap"><h2>See what the helpers recorded</h2><p>Paste into the Databricks SQL editor.</p><div class="code"><button class="copy" type="button">Copy</button><pre><code class="language-sql">SELECT ingest_date, layer, table_name, check_name, severity, rows_failed, passed
+FROM ecom_dev.ops.dq_results
+ORDER BY ingest_date DESC, severity;
+
+SELECT * FROM ecom_dev.ops.run_state ORDER BY saved_at DESC LIMIT 20;</code></pre></div></div></section>
+<footer class="band"><div class="wrap"><h2>Guides for the other files</h2><nav class="series"><a href="https://claude.ai/artifact/XCWTN2w8f6adwvbiMGy2Nc">Generator</a><span class="here">common.py</span><a href="https://claude.ai/artifact/9xEGXXRzJRJt6qCdpPQ1Ea">1 ingest.py</a><a href="https://claude.ai/artifact/EE7DkUJA9cwsGXLyXW7bpr">2 silver.py</a><a href="https://claude.ai/artifact/5QKDHvSvzhQpJTjw6UMWoe">3 cdc.py</a><a href="https://claude.ai/artifact/4rPza1K7pn4XZxqN1qsGQx">4 gold.py</a><a href="https://claude.ai/artifact/LTMnEaQsr1b6ZB5Hdk1QbE">5 marts.py</a><a href="https://claude.ai/artifact/88Jc8LQS8KAiRz1Th6y433">6 dq.py</a><a href="https://claude.ai/artifact/2ut1dHtWj1QNHVLKMJtNhg">tools/run_local.py</a><a href="https://claude.ai/artifact/Cow4KhdMxQBYKAiCii6Boa">tools/dbsql.py</a><a href="https://claude.ai/artifact/Q94p4n9RR8GKSNEpKN95F1">tools/reset_dev.py</a><a href="https://claude.ai/artifact/9XivzQii4VeGw1h11bUozK">DAG daily</a><a href="https://claude.ai/artifact/5thF5f6FBhdFxroyjsZ5GB">DAG backfill</a></nav></div></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+{
+  if (window.hljs) document.querySelectorAll('pre code').forEach(b => hljs.highlightElement(b));
+  document.querySelectorAll('button.copy').forEach(btn => btn.addEventListener('click', async () => {
+    const text = btn.parentElement.querySelector('code').textContent;
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+    catch (e) { btn.textContent = 'Select and copy'; }
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+  }));
+}
+</script>
+</body>
+</html>

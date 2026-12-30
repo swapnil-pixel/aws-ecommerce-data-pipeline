@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cdc.py code guide</title>
+<meta name="claude:search" content="Visual guide to the CDC task: comparing today&#x27;s customer and product snapshots with the gold dimensions by md5 hash, the I/U/D/F decisions, SCD Type 2 and Type 1 MERGE, the delete guard and the automatic restore, with real customer histories.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--card:#121d48;--card2:#19275c;--ink:#eef1fb;--mute:#aab4d8;--line:#2b3b7a;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c;--code:#070d24}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,50px);font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);font-weight:800;margin-bottom:18px}
+h3{font-size:19px;font-weight:700;margin-bottom:8px}
+p{margin:0 0 12px;max-width:72ch}
+a{color:var(--teal)}
+code{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:.92em;background:var(--card2);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.alt{background:var(--card)}
+.wrap{max-width:1240px;margin:0 auto}
+.kicker{color:var(--mute);font-size:15px;margin-bottom:10px}
+.hero h1 code{background:none;padding:0;font-size:.62em;color:var(--yel);display:block;margin-bottom:8px;font-family:"Red Hat Mono",monospace}
+.lead{font-size:clamp(18px,2vw,21px);max-width:62ch;margin:16px 0 26px}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 8px}
+.chip{padding:9px 14px;border-radius:999px;background:var(--card2);color:var(--mute);font-weight:700;font-size:15px}
+.chip.on{background:var(--yel);color:#0b1433}
+.chip.uses{background:var(--card2);color:var(--ink);box-shadow:inset 0 0 0 2px var(--teal)}
+.arr{color:var(--mute);font-weight:700}
+.stripnote{color:var(--mute);font-size:15px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:26px}
+.fact{background:var(--blue);border-radius:14px;padding:14px 16px}
+.fact span{display:block;font-size:14px;color:#dfe4ff}
+.fact b{font-family:"Red Hat Display",sans-serif;font-size:19px}
+.fact code{background:rgba(0,0,0,.25)}
+nav.toc{display:flex;gap:8px;overflow-x:auto;padding:12px max(5vw,16px);background:#0e1840;border-block:1px solid var(--line)}
+nav.toc a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:999px;background:var(--card2);font-weight:500;font-size:15px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--teal);color:#0b1433}
+.io{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:18px;align-items:stretch}
+.io .side{background:var(--card2);border-radius:16px;padding:18px 20px}
+.io .side h3{color:var(--teal)}
+.io .side.out h3{color:var(--yel)}
+.io ul{margin:0;padding-left:20px}.io li{margin:6px 0}
+.io .big{align-self:center;font-size:40px;color:var(--yel);font-weight:800}
+@media(max-width:720px){.io{grid-template-columns:1fr}.io .big{transform:rotate(90deg);justify-self:center}}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+ol.steps li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start;background:var(--card2);border-radius:14px;padding:14px 16px}
+.num{width:44px;height:44px;border-radius:50%;background:var(--teal);color:#0b1433;display:grid;place-items:center;font:800 20px "Red Hat Display",sans-serif}
+ol.steps p{margin:0;color:#d7ddf3}
+.ex{background:var(--card2);border-radius:16px;padding:20px;margin-bottom:18px}
+.ex h3{font-size:21px;margin-bottom:10px}
+.cap{color:var(--mute);font-size:14px;margin:14px 0 6px}
+.scroll{overflow-x:auto;border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--bg)}
+th{text-align:left;background:#22306a;color:#cfd6f5;font-weight:700;padding:8px 10px;white-space:nowrap}
+td{padding:7px 10px;border-top:1px solid var(--line);font-family:"Red Hat Mono",monospace;font-size:13.5px;white-space:nowrap}
+td.n{background:rgba(79,193,198,.22);color:#c9f6f7;font-weight:500}
+td.c{background:rgba(247,228,99,.2);color:#fff6b8;font-weight:500}
+td.d{background:rgba(232,69,44,.25);color:#ffd2c9;font-weight:500}
+td.k{font-weight:700;color:#fff}
+td.null{color:#6d78a6}
+.checks td{white-space:normal;font-family:"Red Hat Text",sans-serif;font-size:14.5px}
+.badge{display:inline-block;padding:3px 9px;border-radius:6px;font:700 12.5px "Red Hat Text",sans-serif}
+.badge.block{background:var(--red);color:#fff}.badge.warn{background:var(--yel);color:#0b1433}
+.legend{margin-top:12px;color:var(--mute);font-size:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.flow .box{background:var(--bg);border:2px solid var(--teal);border-radius:12px;padding:10px 12px;display:grid}
+.flow .box span{color:var(--mute);font-size:14px}
+.note{border-left:4px solid var(--yel);padding:8px 14px;background:rgba(247,228,99,.08);border-radius:0 10px 10px 0;margin-top:12px}
+.marks{display:flex;gap:8px;flex-wrap:wrap;font-size:14px;margin-bottom:18px}
+.marks span{padding:3px 10px;border-radius:6px}
+.mn{background:rgba(79,193,198,.22)}.mc{background:rgba(247,228,99,.2)}.md{background:rgba(232,69,44,.25)}
+.fns{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:14px}
+.fn{background:var(--card2);border-radius:14px;padding:16px 18px;border-top:4px solid var(--teal)}
+.fn h3 code{background:none;padding:0;color:var(--yel);font-size:15px;font-weight:500}
+.fn p{font-size:15px;color:#d7ddf3}
+.eg{background:var(--bg);border-radius:8px;padding:8px 10px}
+.eg span{color:var(--teal);font-weight:700;margin-right:4px}
+details summary{cursor:pointer;color:var(--teal);font-weight:500;padding:6px 0;min-height:32px}
+.code{position:relative;margin:10px 0}
+.code pre{margin:0;background:var(--code);border-radius:10px;padding:14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+.code pre code{background:none;padding:0;font-size:13.5px;white-space:pre}
+.hljs{background:transparent}
+button.copy{position:absolute;right:8px;top:8px;background:var(--teal);color:#0b1433;border:0;border-radius:8px;padding:8px 14px;font:700 14px "Red Hat Text",sans-serif;cursor:pointer;min-height:36px}
+button.copy:focus-visible,nav a:focus-visible,summary:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+nav.series{display:flex;flex-wrap:wrap;gap:8px}
+nav.series a,nav.series span{padding:8px 12px;border-radius:10px;background:var(--card2);color:var(--ink);text-decoration:none;font-size:15px}
+nav.series .here{background:var(--yel);color:#0b1433;font-weight:700}
+footer{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<header class="band hero"><div class="wrap">
+<p class="kicker">E-commerce data platform v2 · code guide</p>
+<h1><code>src/ecom/cdc.py</code>Task 3: CDC and SCD</h1>
+<p class="lead">Compares today&#x27;s full customer and product lists with the gold dimensions using an md5 hash, decides Insert / Update / Delete / Fill for each row, and applies SCD Type 2 to customers and Type 1 to products.</p>
+<div class="strip"><span class="chip">Generator</span><span class="arr">→</span><span class="chip">S3 landing</span><span class="arr">→</span><span class="chip">1 ingest</span><span class="arr">→</span><span class="chip">2 silver</span><span class="arr">→</span><span class="chip on">3 cdc</span><span class="arr">→</span><span class="chip">4 gold</span><span class="arr">→</span><span class="chip">5 marts</span><span class="arr">→</span><span class="chip">6 dq</span></div><p class="stripnote">Third task. The facts (task 4) join to the dimensions it keeps.</p>
+<div class="facts"><div class="fact"><span>Compares</span><b>silver snapshot vs gold current rows</b></div><div class="fact"><span>Decisions</span><b>I · U · D · F</b></div><div class="fact"><span>Customers</span><b>SCD Type 2 + Type 1 columns</b></div><div class="fact"><span>Products</span><b>SCD Type 1</b></div></div>
+</div></header>
+<nav class="toc" aria-label="Sections"><a href="#io">In and out</a><a href="#steps">Step by step</a><a href="#examples">Worked examples</a><a href="#checks">Checks</a><a href="#functions">Every function</a><a href="#try">Try it</a></nav>
+<section class="band" id="io"><div class="wrap">
+<h2>What goes in, what comes out</h2>
+<div class="io"><div class="side"><h3>Reads</h3><ul><li><code>silver.customers_snapshot</code> and <code>silver.products_snapshot</code> of today (with md5 hashes)</li><li>The current rows of <code>gold.dim_customer</code> and <code>gold.dim_product</code></li></ul></div><div class="big" aria-hidden="true">→</div><div class="side out"><h3>Writes</h3><ul><li><code>gold.dim_customer</code> (one row per version), <code>gold.dim_product</code>, <code>dim_coupon</code>, <code>dim_warehouse</code>, <code>dim_date</code></li><li><code>ops.stage_customer_changes</code>, <code>ops.stage_product_changes</code> (today&#x27;s decisions)</li><li><code>ops.cdc_changes</code> (log of every change)</li></ul></div></div>
+<p class="note">No copy of yesterday&#x27;s file is needed. Yesterday&#x27;s state IS the gold dimension: today&#x27;s file is compared with it directly.</p>
+</div></section>
+<section class="band alt" id="steps"><div class="wrap"><h2>Step by step</h2><ol class="steps"><li><div class="num">1</div><div><h3>Save gold&#x27;s versions</h3><p>Before anything changes, the Delta version of every gold table is saved. If a BLOCK check fails later, gold goes back to these versions.</p></div></li><li><div class="num">2</div><div><h3>Compare</h3><p>FULL OUTER JOIN of today&#x27;s snapshot with gold&#x27;s current rows on the business key, then compare <code>new_hash</code> with <code>old_hash</code>.</p></div></li><li><div class="num">3</div><div><h3>Decide</h3><p>F = placeholder now in the file · I = only in the file · D = only in gold · U = hash differs. Same hash = nothing.</p></div></li><li><div class="num">4</div><div><h3>Save the decisions</h3><p>To <code>ops.stage_&lt;dim&gt;_changes</code> (replaced each run) and <code>ops.cdc_changes</code> (kept forever).</p></div></li><li><div class="num">5</div><div><h3>Safety checks</h3><p>Delete guard: stop if the file is empty, has &lt; 95% of the active rows, or would delete &gt; 2%. Days must be loaded in date order.</p></div></li><li><div class="num">6</div><div><h3>Apply SCD2 to customers</h3><p>MERGE: close the old version (U), soft-delete (D), fill the placeholder (F). Then append the new versions (I, U). Then Type 1 MERGE on all versions.</p></div></li><li><div class="num">7</div><div><h3>Apply SCD1 to products</h3><p>One MERGE: U overwrites, D sets <code>is_deleted</code>, I inserts.</p></div></li><li><div class="num">8</div><div><h3>R6</h3><p>Active customers in gold must equal the rows in today&#x27;s file.</p></div></li></ol></div></section>
+<section class="band" id="examples"><div class="wrap"><h2>Worked examples with real data</h2>
+<div class="marks"><span class="mn">new</span><span class="mc">changed</span><span class="md">removed / bad</span><span>long hashes are shortened to 8 characters</span></div>
+<article class="ex"><h3>The decision rules, checked top to bottom</h3><div class="scroll"><table><thead><tr><th>op</th><th>rule</th><th>real example</th></tr></thead><tbody><tr><td class="n">F</td><td>gold row is a placeholder AND the customer is now in the file</td><td>C0000101 on 12-12</td></tr><tr><td class="n">I</td><td>in the file, not in gold</td><td>C0000100 on 12-11 (new sign-up)</td></tr><tr><td class="d">D</td><td>in gold, not in the file</td><td>C0000007 on 12-11 (account closed)</td></tr><tr><td class="c">U</td><td>in both, hash differs</td><td>C0000016 on 12-11 (moved city)</td></tr><tr><td>–</td><td>in both, same hash</td><td>91 to 93 of the 99 customers on 12-11 to 12-13</td></tr></tbody></table></div></article><article class="ex"><h3>What CDC logged on 12-11 (ops.cdc_changes)</h3><div class="scroll"><table><thead><tr><th>dimension</th><th>op</th><th>business_key</th><th>old_hash</th><th>new_hash</th></tr></thead><tbody><tr><td>dim_customer</td><td class="d">D</td><td>C0000007</td><td>a53d31c9…</td><td class="null">NULL</td></tr><tr><td>dim_customer</td><td class="n">I</td><td>C0000100</td><td class="null">NULL</td><td>09942ccb…</td></tr><tr><td>dim_customer</td><td class="c">U</td><td>C0000003</td><td>0074b24c…</td><td>5e785d12…</td></tr><tr><td>dim_customer</td><td class="c">U</td><td>C0000016</td><td>95c7b909…</td><td>0b9b474d…</td></tr><tr><td>dim_customer</td><td class="c">U</td><td>C0000022</td><td>8eeb1dcb…</td><td>dfacd7b0…</td></tr><tr><td>dim_customer</td><td class="c">U</td><td>C0000085</td><td>3554352a…</td><td>c1cd2d13…</td></tr><tr><td>dim_product</td><td class="d">D</td><td>P00010</td><td>cc2a6a74…</td><td class="null">NULL</td></tr><tr><td>dim_product</td><td class="n">I</td><td>P00051</td><td class="null">NULL</td><td>f9ae7066…</td></tr></tbody></table></div></article><article class="ex"><h3>The staging table: today&#x27;s decisions before they are applied (12-13)</h3><p>Open <code>ops.stage_customer_changes</code> after any run to see exactly what CDC decided and why: the old and new hash side by side.</p><div class="scroll"><table><thead><tr><th>customer_id</th><th>city</th><th>loyalty_tier</th><th>old_hash</th><th>new_hash</th><th>was_deleted</th><th>max_version</th><th>op</th></tr></thead><tbody><tr><td>C0000021</td><td class="null">NULL</td><td class="null">NULL</td><td>a53d31c9…</td><td class="null">NULL</td><td>false</td><td>1</td><td class="d">D</td></tr><tr><td>C0000102</td><td>Delhi</td><td>Silver</td><td class="null">NULL</td><td>1eca2cfb…</td><td>false</td><td>1</td><td class="n">F</td></tr><tr><td>C0000011</td><td>Chennai</td><td>Platinum</td><td>f274d7b6…</td><td class="c">8d5ea686…</td><td>false</td><td>1</td><td class="c">U</td></tr><tr><td>C0000013</td><td>Jaipur</td><td>Gold</td><td>86fb9ef2…</td><td class="c">6b3a0a6c…</td><td>false</td><td>1</td><td class="c">U</td></tr><tr><td>C0000059</td><td>Jaipur</td><td>Bronze</td><td>6b3a0a6c…</td><td class="c">a53d31c9…</td><td>false</td><td>1</td><td class="c">U</td></tr><tr><td>C0000060</td><td>Kochi</td><td>Bronze</td><td>2f92aedc…</td><td class="c">0074b24c…</td><td>false</td><td>1</td><td class="c">U</td></tr><tr><td>C0000070</td><td>Bengaluru</td><td>Bronze</td><td>0b9b474d…</td><td class="c">48c51eef…</td><td>false</td><td>1</td><td class="c">U</td></tr><tr><td>C0000094</td><td>Kochi</td><td>Gold</td><td>f4345adc…</td><td class="c">1851d3c9…</td><td>false</td><td>1</td><td class="c">U</td></tr></tbody></table></div></article><article class="ex"><h3>SCD Type 2: history is kept, one row per version</h3><p>C0000016 moved Chennai → Mumbai and C0000022 went Silver → Gold on 12-11: version 1 is closed at 2026-12-11 00:00, version 2 starts there. C0000007 closed the account: no new version, <code>is_deleted = true</code>. C0000100 is new: version 1.</p><div class="scroll"><table><thead><tr><th>customer_id</th><th>version</th><th>city</th><th>loyalty_tier</th><th>effective_from</th><th>effective_to</th><th>is_current</th><th>is_deleted</th></tr></thead><tbody><tr><td>C0000007</td><td>1</td><td>Jaipur</td><td>Bronze</td><td>1900-01-01 00:00:00</td><td>9999-12-31 00:00:00</td><td>true</td><td class="d">true</td></tr><tr><td>C0000016</td><td>1</td><td>Chennai</td><td>Bronze</td><td>1900-01-01 00:00:00</td><td class="c">2026-12-11 00:00:00</td><td class="c">false</td><td>false</td></tr><tr><td>C0000016</td><td class="n">2</td><td class="n">Mumbai</td><td class="n">Bronze</td><td>2026-12-11 00:00:00</td><td>9999-12-31 00:00:00</td><td>true</td><td>false</td></tr><tr><td>C0000022</td><td>1</td><td>Chennai</td><td>Silver</td><td>1900-01-01 00:00:00</td><td class="c">2026-12-11 00:00:00</td><td class="c">false</td><td>false</td></tr><tr><td>C0000022</td><td class="n">2</td><td class="n">Chennai</td><td class="n">Gold</td><td>2026-12-11 00:00:00</td><td>9999-12-31 00:00:00</td><td>true</td><td>false</td></tr><tr><td>C0000100</td><td>1</td><td>Indore</td><td>Silver</td><td>1900-01-01 00:00:00</td><td>9999-12-31 00:00:00</td><td>true</td><td>false</td></tr></tbody></table></div></article><article class="ex"><h3>The F case: a customer who orders before they appear in the file</h3><p>On 12-11 C0000101 ordered but was not in the 12-11 customer file. Task 4 added a placeholder (city &quot;Unknown&quot;, <code>is_inferred = true</code>). On 12-12 C0000101 arrived in the file: CDC logged F and filled the same row, still version 1, so every order keeps its <code>customer_sk</code>.</p><div class="scroll"><table><thead><tr><th>customer_id</th><th>version</th><th>city</th><th>loyalty_tier</th><th>effective_from</th><th>is_current</th><th>is_inferred</th></tr></thead><tbody><tr><td>C0000101</td><td>1</td><td class="n">Ahmedabad</td><td>Gold</td><td>1900-01-01 00:00:00</td><td>true</td><td class="n">false</td></tr></tbody></table></div></article><article class="ex"><h3>Products, SCD Type 1: the latest value only</h3><p class="cap">P00012&#x27;s price in the daily file: changed on 12-12</p><div class="scroll"><table><thead><tr><th>ingest_date</th><th>product_id</th><th>unit_price_inr</th><th>record_hash</th></tr></thead><tbody><tr><td>2026-12-11</td><td>P00012</td><td>129.00</td><td>2a7ef3e2…</td></tr><tr><td>2026-12-12</td><td>P00012</td><td class="c">119.00</td><td class="c">687c511f…</td></tr></tbody></table></div><p class="cap">gold.dim_product now: P00010 discontinued (soft delete), P00012 overwritten, P00051 launched</p><div class="scroll"><table><thead><tr><th>product_id</th><th>product_name</th><th>unit_price_inr</th><th>is_deleted</th><th>has_deleted_at</th></tr></thead><tbody><tr><td>P00010</td><td>Anker Neo Fitness Band</td><td>1789.00</td><td class="d">true</td><td>true</td></tr><tr><td>P00012</td><td>Fortune Ultra Atta</td><td class="c">119.00</td><td>false</td><td>false</td></tr><tr><td class="n">P00051</td><td>boAt Neo Charger</td><td>1279.00</td><td>false</td><td>false</td></tr></tbody></table></div></article><article class="ex"><h3>Safety: delete guard and R6, every day</h3><div class="scroll"><table><thead><tr><th>ingest_date</th><th>table_name</th><th>check_name</th><th>rows_checked</th><th>rows_failed</th><th>passed</th></tr></thead><tbody><tr><td>2026-12-10</td><td>dim_customer</td><td>R6 active customers = snapshot</td><td>99</td><td>0</td><td class="n">true</td></tr><tr><td>2026-12-11</td><td>dim_customer</td><td>delete guard</td><td>99</td><td>1</td><td class="n">true</td></tr><tr><td>2026-12-11</td><td>dim_customer</td><td>R6 active customers = snapshot</td><td>99</td><td>0</td><td class="n">true</td></tr><tr><td>2026-12-11</td><td>dim_product</td><td>delete guard</td><td>50</td><td>1</td><td class="n">true</td></tr><tr><td>2026-12-12</td><td>dim_customer</td><td>delete guard</td><td>99</td><td>1</td><td class="n">true</td></tr><tr><td>2026-12-12</td><td>dim_customer</td><td>R6 active customers = snapshot</td><td>99</td><td>0</td><td class="n">true</td></tr><tr><td>2026-12-12</td><td>dim_product</td><td>delete guard</td><td>50</td><td>1</td><td class="n">true</td></tr><tr><td>2026-12-13</td><td>dim_customer</td><td>delete guard</td><td>99</td><td>1</td><td class="n">true</td></tr><tr><td>2026-12-13</td><td>dim_customer</td><td>R6 active customers = snapshot</td><td>99</td><td>0</td><td class="n">true</td></tr><tr><td>2026-12-13</td><td>dim_product</td><td>delete guard</td><td>50</td><td>1</td><td class="n">true</td></tr></tbody></table></div><p>1 delete out of 99 customers is 1%, under the 2% limit. A half-delivered file with 50 customers would stop here, before gold changes.</p></article><p class="cap">Example rows are real: the 100-orders-a-day demo run on Databricks (catalog ecom_dev, delivery days 2026-12-10 to 2026-12-13). Customer names and products are made up by the generator.</p></div></section>
+<section class="band alt" id="checks"><div class="wrap"><h2>Checks in task 3</h2><div class="scroll"><table class="checks"><thead><tr><th>Severity</th><th>Check</th><th>Rule</th></tr></thead><tbody><tr><td><span class="badge block">BLOCK</span></td><td>Days processed in order</td><td>today must not be older than the last day loaded</td></tr><tr><td><span class="badge block">BLOCK</span></td><td>Delete guard (customers, products)</td><td>file not empty; ≥ 95% of active rows; deletes ≤ 2% (override: job parameter <code>allow_mass_delete=true</code>)</td></tr><tr><td><span class="badge block">BLOCK</span></td><td>R6 active customers = snapshot</td><td>current, not deleted, not placeholder rows in gold = rows in today&#x27;s file</td></tr></tbody></table></div><p class="legend"><span class="badge block">BLOCK</span> stops the job, nothing is published <span class="badge warn">WARN</span> is recorded, the job carries on</p></div></section>
+<section class="band alt" id="functions"><div class="wrap"><h2>Every function (11)</h2><p>Read straight from the code: the name, its description, and the code itself behind "Show the code".</p><div class="fns"><article class="fn"><h3><code>customer_sk(id_column: str, from_column: str)</code></h3><p>Surrogate key of one customer VERSION: a hash of (customer_id, effective_from).</p><p class="eg"><span>Example</span> C0000016 version 2 (from 2026-12-11) → -3018557597560820382</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def customer_sk(id_column: str, from_column: str):
+    &quot;&quot;&quot;Surrogate key of one customer VERSION: a hash of (customer_id, effective_from).&quot;&quot;&quot;
+    return F.xxhash64(F.col(id_column), F.col(from_column).cast(&quot;string&quot;))</code></pre></div></details></article><article class="fn"><h3><code>check_day_order(ctx: Ctx) -&gt; None</code></h3><p>Refuse a day older than the last day loaded: SCD2 versions must be built in date order.</p><details><summary>Show the code (13 lines)</summary><div class="code"><pre><code class="language-python">def check_day_order(ctx: Ctx) -&gt; None:
+    &quot;&quot;&quot;Refuse a day older than the last day loaded: SCD2 versions must be built in date order.&quot;&quot;&quot;
+    loads = ctx.t(&quot;ops&quot;, &quot;dim_loads&quot;)
+    if not ctx.exists(loads):
+        return
+    # the newest day already loaded into the dimensions
+    last = ctx.spark.table(loads).agg(F.max(&quot;ingest_date&quot;)).first()[0]
+    # today is older than that: refuse, record why, and stop
+    if last is not None and ctx.d &lt; last:
+        record_checks(ctx, [check(&quot;gold&quot;, &quot;dim_customer&quot;, &quot;days processed in order&quot;, 0, passed=False,
+                                  detail=f&quot;last loaded {last}&quot;)])
+        raise BlockingCheckFailed(f&quot;{ctx.ds} is older than the last loaded day {last}. Restore dim_customer &quot;
+                                  &quot;to before that day, then backfill oldest first.&quot;)</code></pre></div></details></article><article class="fn"><h3><code>delete_guard(ctx: Ctx, dimension: str, active: int, snapshot_rows: int, deletes: int, checks: list) -&gt; None</code></h3><p>A half-delivered file looks like mass deletion. Stop before applying it.</p><details><summary>Show the code (19 lines)</summary><div class="code"><pre><code class="language-python">def delete_guard(ctx: Ctx, dimension: str, active: int, snapshot_rows: int, deletes: int, checks: list) -&gt; None:
+    &quot;&quot;&quot;A half-delivered file looks like mass deletion. Stop before applying it.&quot;&quot;&quot;
+    if active == 0:          # first load: nothing to protect
+        return
+    # job parameter allow_mass_delete=true lets you approve a real mass delete
+    allowed = str(ctx.options.get(&quot;allow_mass_delete&quot;, &quot;false&quot;)).lower() == &quot;true&quot;
+    # collect every rule that is broken, as readable text
+    problems = []
+    if snapshot_rows == 0:
+        problems.append(&quot;snapshot is empty&quot;)
+    if snapshot_rows &lt; 0.95 * active:
+        problems.append(f&quot;snapshot has {snapshot_rows} rows, fewer than 95% of {active} active&quot;)
+    if deletes &gt; 0.02 * active:
+        problems.append(f&quot;{deletes} deletes is more than 2% of {active} active&quot;)
+    detail = &quot;; &quot;.join(problems)
+    if problems and allowed:
+        detail = detail + &quot; (allowed by --allow-mass-delete)&quot;
+    checks.append(check(&quot;gold&quot;, dimension, &quot;delete guard&quot;, deletes, rows_checked=active,
+                        passed=(not problems) or allowed, detail=detail))</code></pre></div></details></article><article class="fn"><h3><code>save_changes(ctx: Ctx, dimension: str, changes: DataFrame, key: str) -&gt; DataFrame</code></h3><p>Save today&#x27;s I/U/D/F decisions to ops.stage_&lt;dimension&gt;_changes (replaced every run)
+and add them to the history in ops.cdc_changes. Returns the saved rows.</p><details><summary>Show the code (13 lines)</summary><div class="code"><pre><code class="language-python">def save_changes(ctx: Ctx, dimension: str, changes: DataFrame, key: str) -&gt; DataFrame:
+    &quot;&quot;&quot;Save today&#x27;s I/U/D/F decisions to ops.stage_&lt;dimension&gt;_changes (replaced every run)
+    and add them to the history in ops.cdc_changes. Returns the saved rows.&quot;&quot;&quot;
+    # 1. replace the staging table with today&#x27;s decisions, and read them back from it
+    stage = ctx.t(&quot;ops&quot;, f&quot;stage_{dimension}_changes&quot;)
+    overwrite(ctx, changes, stage)
+    saved = ctx.spark.table(stage)
+    # 2. add them to the permanent CDC log (one row per changed key)
+    log = saved.select(F.lit(ctx.run_id).alias(&quot;run_id&quot;), F.lit(ctx.ds).cast(&quot;date&quot;).alias(&quot;ingest_date&quot;),
+                       F.lit(&quot;dim_&quot; + dimension).alias(&quot;dimension&quot;), F.col(&quot;op&quot;), F.col(key).alias(&quot;business_key&quot;),
+                       F.col(&quot;old_hash&quot;), F.col(&quot;new_hash&quot;), F.current_timestamp().alias(&quot;logged_at&quot;))
+    append(ctx, log, ctx.t(&quot;ops&quot;, &quot;cdc_changes&quot;))
+    return saved</code></pre></div></details></article><article class="fn"><h3><code>count_ops(changes: DataFrame, dimension: str) -&gt; dict</code></h3><p>How many I, U, D, F today, e.g. {&quot;I&quot;: 1, &quot;U&quot;: 4, &quot;D&quot;: 1}.</p><p class="eg"><span>Example</span> prints <code>dim_customer: D=1, I=1, U=4</code></p><details><summary>Show the code (14 lines)</summary><div class="code"><pre><code class="language-python">def count_ops(changes: DataFrame, dimension: str) -&gt; dict:
+    &quot;&quot;&quot;How many I, U, D, F today, e.g. {&quot;I&quot;: 1, &quot;U&quot;: 4, &quot;D&quot;: 1}.&quot;&quot;&quot;
+    counts = {}
+    # one row per code, e.g. (U, 4)
+    for row in changes.groupBy(&quot;op&quot;).count().collect():
+        counts[row[&quot;op&quot;]] = row[&quot;count&quot;]
+    if counts:
+        parts = []
+        for op in sorted(counts):
+            parts.append(f&quot;{op}={counts[op]}&quot;)
+        print(f&quot;{dimension}: &quot; + &quot;, &quot;.join(parts))
+    else:
+        print(f&quot;{dimension}: no changes&quot;)
+    return counts</code></pre></div></details></article><article class="fn"><h3><code>load_products(ctx: Ctx, checks: list) -&gt; dict</code></h3><p>dim_product, SCD Type 1: compare today&#x27;s product file with gold, save the decisions,
+check the deletes, then apply I/U/D in one MERGE. Returns the counts, e.g. {&quot;U&quot;: 3}.</p><details><summary>Show the code (56 lines)</summary><div class="code"><pre><code class="language-python">def load_products(ctx: Ctx, checks: list) -&gt; dict:
+    &quot;&quot;&quot;dim_product, SCD Type 1: compare today&#x27;s product file with gold, save the decisions,
+    check the deletes, then apply I/U/D in one MERGE. Returns the counts, e.g. {&quot;U&quot;: 3}.&quot;&quot;&quot;
+    table = ctx.t(&quot;gold&quot;, &quot;dim_product&quot;)
+    # today&#x27;s full product list (with its record_hash)
+    snap = read_day(ctx, &quot;silver&quot;, &quot;products_snapshot&quot;).drop(&quot;ingest_date&quot;, &quot;updated_at&quot;)
+
+    if not ctx.exists(table):                          # first day: every product is new
+        first = snap.withColumn(&quot;is_deleted&quot;, F.lit(False))
+        first = first.withColumn(&quot;deleted_at&quot;, F.lit(None).cast(&quot;timestamp&quot;))
+        first = first.withColumn(&quot;first_loaded_at&quot;, F.current_timestamp())
+        first = first.withColumn(&quot;last_changed_at&quot;, F.current_timestamp())
+        create_table(ctx, first, table)
+        return {&quot;I&quot;: first.count()}
+
+    # 1. compare today&#x27;s snapshot with gold
+    # gold&#x27;s products with their stored hash; FULL OUTER JOIN keeps products on only one side
+    current = ctx.spark.table(table).select(&quot;product_id&quot;, F.col(&quot;record_hash&quot;).alias(&quot;old_hash&quot;), &quot;is_deleted&quot;)
+    compared = snap.withColumnRenamed(&quot;record_hash&quot;, &quot;new_hash&quot;).join(current, &quot;product_id&quot;, &quot;full_outer&quot;)
+    # decide I / U / D for each product (NULL = nothing to do)
+    op = (F.when(F.col(&quot;old_hash&quot;).isNull(), &quot;I&quot;)                                       # new product
+           .when(F.col(&quot;new_hash&quot;).isNull() &amp; ~F.col(&quot;is_deleted&quot;), &quot;D&quot;)                # gone from the file
+           .when(F.col(&quot;new_hash&quot;).isNotNull()
+                 &amp; (F.col(&quot;is_deleted&quot;) | (F.col(&quot;new_hash&quot;) != F.col(&quot;old_hash&quot;))), &quot;U&quot;))   # changed, or back
+    changes = compared.withColumn(&quot;op&quot;, op).where(F.col(&quot;op&quot;).isNotNull())
+
+    # 2. save the decisions, count them, check the deletes
+    # products active before today (for the delete guard)
+    active = current.where(~F.col(&quot;is_deleted&quot;)).count()
+    # save the decisions to ops.stage_product_changes and ops.cdc_changes
+    changes = save_changes(ctx, &quot;product&quot;, changes, &quot;product_id&quot;)
+    counts = count_ops(changes, &quot;dim_product&quot;)
+    delete_guard(ctx, &quot;dim_product&quot;, active, snap.count(), counts.get(&quot;D&quot;, 0), checks)
+    if failed_blocks(checks):
+        return counts
+
+    # 3. apply them in one MERGE
+    ctx.sql(f&quot;&quot;&quot;
+        MERGE INTO {table} AS t
+        USING {ctx.t(&quot;ops&quot;, &quot;stage_product_changes&quot;)} AS s
+        ON t.product_id = s.product_id
+        WHEN MATCHED AND s.op = &#x27;U&#x27; THEN UPDATE SET
+            t.product_name = s.product_name, t.category = s.category, t.sub_category = s.sub_category,
+            t.brand = s.brand, t.unit_price_inr = s.unit_price_inr, t.cost_price_inr = s.cost_price_inr,
+            t.is_active = s.is_active, t.launched_date = s.launched_date, t.record_hash = s.new_hash,
+            t.is_deleted = false, t.deleted_at = NULL, t.last_changed_at = current_timestamp()
+        WHEN MATCHED AND s.op = &#x27;D&#x27; THEN UPDATE SET
+            t.is_deleted = true, t.deleted_at = current_timestamp(), t.last_changed_at = current_timestamp()
+        WHEN NOT MATCHED AND s.op = &#x27;I&#x27; THEN INSERT
+            (product_id, product_name, category, sub_category, brand, unit_price_inr, cost_price_inr,
+             is_active, launched_date, record_hash, is_deleted, deleted_at, first_loaded_at, last_changed_at)
+            VALUES (s.product_id, s.product_name, s.category, s.sub_category, s.brand, s.unit_price_inr,
+             s.cost_price_inr, s.is_active, s.launched_date, s.new_hash, false, NULL,
+             current_timestamp(), current_timestamp())
+    &quot;&quot;&quot;)
+    return counts</code></pre></div></details></article><article class="fn"><h3><code>first_customer_load(ctx: Ctx, snap: DataFrame, table: str) -&gt; dict</code></h3><p>First day: every customer gets version 1, valid from FAR_PAST to FAR_FUTURE.</p><details><summary>Show the code (15 lines)</summary><div class="code"><pre><code class="language-python">def first_customer_load(ctx: Ctx, snap: DataFrame, table: str) -&gt; dict:
+    &quot;&quot;&quot;First day: every customer gets version 1, valid from FAR_PAST to FAR_FUTURE.&quot;&quot;&quot;
+    # the columns dim_customer has but the snapshot does not are added one by one
+    first = snap.withColumn(&quot;effective_from&quot;, F.to_timestamp(F.lit(FAR_PAST)))
+    first = first.withColumn(&quot;effective_to&quot;, F.to_timestamp(F.lit(FAR_FUTURE)))
+    first = first.withColumn(&quot;is_current&quot;, F.lit(True))
+    first = first.withColumn(&quot;is_deleted&quot;, F.lit(False))
+    first = first.withColumn(&quot;deleted_at&quot;, F.lit(None).cast(&quot;timestamp&quot;))
+    first = first.withColumn(&quot;version&quot;, F.lit(1))
+    first = first.withColumn(&quot;is_inferred&quot;, F.lit(False))
+    first = first.withColumn(&quot;loaded_at&quot;, F.current_timestamp())
+    first = first.withColumn(&quot;customer_sk&quot;, customer_sk(&quot;customer_id&quot;, &quot;effective_from&quot;))
+    first = first.select(*DIM_CUSTOMER_COLUMNS)
+    create_table(ctx, first, table, cluster_by=[&quot;customer_id&quot;])
+    return {&quot;I&quot;: first.count()}</code></pre></div></details></article><article class="fn"><h3><code>load_customers(ctx: Ctx, checks: list) -&gt; dict</code></h3><p>dim_customer, SCD Type 2 (+ Type 1 columns): compare, save, check, then apply in 4 steps.
+Returns the counts, e.g. {&quot;I&quot;: 1, &quot;U&quot;: 4, &quot;D&quot;: 1}.</p><details><summary>Show the code (86 lines)</summary><div class="code"><pre><code class="language-python">def load_customers(ctx: Ctx, checks: list) -&gt; dict:
+    &quot;&quot;&quot;dim_customer, SCD Type 2 (+ Type 1 columns): compare, save, check, then apply in 4 steps.
+    Returns the counts, e.g. {&quot;I&quot;: 1, &quot;U&quot;: 4, &quot;D&quot;: 1}.&quot;&quot;&quot;
+    table = ctx.t(&quot;gold&quot;, &quot;dim_customer&quot;)
+    # today&#x27;s full customer list, with record_hash (Type 2 columns) and type1_hash
+    snap = read_day(ctx, &quot;silver&quot;, &quot;customers_snapshot&quot;).drop(&quot;ingest_date&quot;, &quot;updated_at&quot;)
+    if not ctx.exists(table):
+        return first_customer_load(ctx, snap, table)
+    # a new version starts (and the old one ends) at midnight of the delivery day
+    today_midnight = F.to_timestamp(F.lit(f&quot;{ctx.ds} 00:00:00&quot;))
+
+    # 1. compare today&#x27;s snapshot with the CURRENT version of each customer in gold
+    dim = ctx.spark.table(table)
+    current = dim.where(&quot;is_current&quot;).select(
+        &quot;customer_id&quot;, F.col(&quot;record_hash&quot;).alias(&quot;old_hash&quot;), &quot;is_inferred&quot;, F.col(&quot;is_deleted&quot;).alias(&quot;was_deleted&quot;))
+    # the highest version number per customer: the next version is this + 1
+    last_version = dim.groupBy(&quot;customer_id&quot;).agg(F.max(&quot;version&quot;).alias(&quot;max_version&quot;))
+    compared = snap.withColumnRenamed(&quot;record_hash&quot;, &quot;new_hash&quot;).join(current, &quot;customer_id&quot;, &quot;full_outer&quot;)
+    compared = compared.join(last_version, &quot;customer_id&quot;, &quot;left&quot;)
+    # customers only in the snapshot have no gold row: treat is_inferred NULL as false
+    is_inferred = F.coalesce(F.col(&quot;is_inferred&quot;), F.lit(False))
+    op = (F.when(is_inferred &amp; F.col(&quot;new_hash&quot;).isNotNull(), &quot;F&quot;)                  # placeholder gets real values
+           .when(is_inferred, F.lit(None))                                          # placeholder still waiting
+           .when(F.col(&quot;old_hash&quot;).isNull(), &quot;I&quot;)                                   # brand-new customer
+           .when(F.col(&quot;new_hash&quot;).isNull() &amp; ~F.col(&quot;was_deleted&quot;), &quot;D&quot;)           # gone from the snapshot
+           .when(F.col(&quot;new_hash&quot;).isNotNull()
+                 &amp; ((F.col(&quot;new_hash&quot;) != F.col(&quot;old_hash&quot;)) | F.col(&quot;was_deleted&quot;)), &quot;U&quot;))   # changed, or came back
+    changes = compared.withColumn(&quot;op&quot;, op).where(F.col(&quot;op&quot;).isNotNull())
+
+    # 2. save the decisions, count them, check the deletes
+    # real, active customers before today (for the delete guard)
+    active = current.where(~F.col(&quot;is_inferred&quot;) &amp; ~F.col(&quot;was_deleted&quot;)).count()
+    changes = save_changes(ctx, &quot;customer&quot;, changes, &quot;customer_id&quot;)
+    counts = count_ops(changes, &quot;dim_customer&quot;)
+    delete_guard(ctx, &quot;dim_customer&quot;, active, snap.count(), counts.get(&quot;D&quot;, 0), checks)
+    if failed_blocks(checks):
+        return counts
+    # steps 3 and 4 read the decisions from the staging table, not from gold (which they change)
+    stage = ctx.t(&quot;ops&quot;, &quot;stage_customer_changes&quot;)
+
+    # 3. change the current rows: U = close the version, D = soft delete, F = fill the placeholder
+    ctx.sql(f&quot;&quot;&quot;
+        MERGE INTO {table} AS t
+        USING (SELECT * FROM {stage} WHERE op IN (&#x27;U&#x27;, &#x27;D&#x27;, &#x27;F&#x27;)) AS s
+        ON t.customer_id = s.customer_id AND t.is_current = true
+        WHEN MATCHED AND s.op = &#x27;U&#x27; THEN UPDATE SET
+            t.is_current = false, t.effective_to = TIMESTAMP&#x27;{ctx.ds} 00:00:00&#x27;, t.loaded_at = current_timestamp()
+        WHEN MATCHED AND s.op = &#x27;D&#x27; THEN UPDATE SET
+            t.is_deleted = true, t.deleted_at = current_timestamp(), t.loaded_at = current_timestamp()
+        WHEN MATCHED AND s.op = &#x27;F&#x27; THEN UPDATE SET
+            t.first_name = s.first_name, t.last_name = s.last_name, t.email = s.email, t.phone = s.phone,
+            t.marketing_opt_in = s.marketing_opt_in, t.city = s.city, t.state = s.state, t.country = s.country,
+            t.loyalty_tier = s.loyalty_tier, t.signup_date = s.signup_date, t.type1_hash = s.type1_hash,
+            t.record_hash = s.new_hash, t.is_inferred = false, t.loaded_at = current_timestamp()
+    &quot;&quot;&quot;)
+
+    # 4. insert the new current version for I (version 1) and U (previous version + 1)
+    # I and U rows from the staging table; the lines below fill in the SCD2 columns
+    new_rows = ctx.spark.table(stage).where(F.col(&quot;op&quot;).isin(&quot;I&quot;, &quot;U&quot;))
+    new_rows = new_rows.withColumn(&quot;effective_from&quot;, F.when(F.col(&quot;max_version&quot;).isNull(),
+                                                            F.to_timestamp(F.lit(FAR_PAST)))
+                                                      .otherwise(today_midnight))
+    new_rows = new_rows.withColumn(&quot;effective_to&quot;, F.to_timestamp(F.lit(FAR_FUTURE)))
+    new_rows = new_rows.withColumn(&quot;is_current&quot;, F.lit(True))
+    new_rows = new_rows.withColumn(&quot;is_deleted&quot;, F.lit(False))
+    new_rows = new_rows.withColumn(&quot;deleted_at&quot;, F.lit(None).cast(&quot;timestamp&quot;))
+    new_rows = new_rows.withColumn(&quot;version&quot;, F.coalesce(F.col(&quot;max_version&quot;), F.lit(0)) + 1)
+    new_rows = new_rows.withColumn(&quot;is_inferred&quot;, F.lit(False))
+    new_rows = new_rows.withColumn(&quot;loaded_at&quot;, F.current_timestamp())
+    new_rows = new_rows.withColumn(&quot;record_hash&quot;, F.col(&quot;new_hash&quot;))
+    new_rows = new_rows.withColumn(&quot;customer_sk&quot;, customer_sk(&quot;customer_id&quot;, &quot;effective_from&quot;))
+    # same column order as the table, then add the rows
+    append(ctx, new_rows.select(*DIM_CUSTOMER_COLUMNS), table)
+
+    # 5. Type 1 columns (name, email, phone, opt-in): overwrite on EVERY version of the customer
+    # give today&#x27;s Type 1 values a name SQL can use
+    snap.select(&quot;customer_id&quot;, *TYPE1_COLUMNS, &quot;type1_hash&quot;).createOrReplaceTempView(&quot;customer_type1_today&quot;)
+    ctx.sql(f&quot;&quot;&quot;
+        MERGE INTO {table} AS t
+        USING customer_type1_today AS s
+        ON t.customer_id = s.customer_id
+        WHEN MATCHED AND t.type1_hash &lt;&gt; s.type1_hash THEN UPDATE SET
+            t.first_name = s.first_name, t.last_name = s.last_name, t.email = s.email, t.phone = s.phone,
+            t.marketing_opt_in = s.marketing_opt_in, t.type1_hash = s.type1_hash
+    &quot;&quot;&quot;)
+    return counts</code></pre></div></details></article><article class="fn"><h3><code>load_small_dimensions(ctx: Ctx) -&gt; None</code></h3><p>dim_coupon and dim_warehouse: replaced with today&#x27;s lists. dim_date: made once, never changed.</p><details><summary>Show the code (17 lines)</summary><div class="code"><pre><code class="language-python">def load_small_dimensions(ctx: Ctx) -&gt; None:
+    &quot;&quot;&quot;dim_coupon and dim_warehouse: replaced with today&#x27;s lists. dim_date: made once, never changed.&quot;&quot;&quot;
+    overwrite(ctx, read_day(ctx, &quot;silver&quot;, &quot;coupons&quot;).drop(&quot;ingest_date&quot;), ctx.t(&quot;gold&quot;, &quot;dim_coupon&quot;))
+    # the warehouses are taken from today&#x27;s inventory file (one row each)
+    warehouses = read_day(ctx, &quot;silver&quot;, &quot;inventory&quot;).select(&quot;warehouse_id&quot;, &quot;warehouse_city&quot;, &quot;region&quot;).distinct()
+    overwrite(ctx, warehouses, ctx.t(&quot;gold&quot;, &quot;dim_warehouse&quot;))
+    if ctx.exists(ctx.t(&quot;gold&quot;, &quot;dim_date&quot;)):
+        return
+    rows = []
+    # one row per day: key 20261210, the date, year, month, weekday, weekend flag, holiday name
+    for i in range(730):                      # 2026-01-01 to 2027-12-31
+        d = date(2026, 1, 1) + timedelta(days=i)
+        rows.append((int(d.strftime(&quot;%Y%m%d&quot;)), d, d.year, d.month, d.strftime(&quot;%B&quot;), d.day, d.strftime(&quot;%A&quot;),
+                     d.weekday() &gt;= 5, HOLIDAYS.get(d.isoformat())))
+    df = ctx.spark.createDataFrame(rows, &quot;date_key int, date date, year int, month int, month_name string, day int, &quot;
+                                         &quot;weekday string, is_weekend boolean, holiday string&quot;)
+    overwrite(ctx, df, ctx.t(&quot;gold&quot;, &quot;dim_date&quot;))</code></pre></div></details></article><article class="fn"><h3><code>restore_gold(ctx: Ctx) -&gt; list</code></h3><p>Put every gold table back to the version saved at the start of this run.
+A table created during this run is dropped. Returns what was done.</p><details><summary>Show the code (24 lines)</summary><div class="code"><pre><code class="language-python">def restore_gold(ctx: Ctx) -&gt; list:
+    &quot;&quot;&quot;Put every gold table back to the version saved at the start of this run.
+    A table created during this run is dropped. Returns what was done.&quot;&quot;&quot;
+    # the versions task 3 saved at the start of this run: {&quot;dim_customer&quot;: 7, ...}
+    before = load_state(ctx, &quot;gold_versions_before&quot;) or {}
+    actions = []
+    for name in GOLD_TABLES:
+        table = ctx.t(&quot;gold&quot;, name)
+        if not ctx.exists(table):
+            continue
+        version = before.get(name)
+        # the table did not exist before this run: remove it
+        if version is None:
+            ctx.sql(f&quot;DROP TABLE {table}&quot;)
+            actions.append(f&quot;dropped {name}&quot;)
+        # the table changed during this run: go back to the saved version (Delta time travel)
+        elif ctx.version(table) != version:
+            ctx.sql(f&quot;RESTORE TABLE {table} TO VERSION AS OF {version}&quot;)
+            actions.append(f&quot;restored {name} to v{version}&quot;)
+    loads = ctx.t(&quot;ops&quot;, &quot;dim_loads&quot;)
+    if ctx.exists(loads):
+        # forget that this run loaded the dimensions
+        ctx.sql(f&quot;DELETE FROM {loads} WHERE run_id = &#x27;{ctx.run_id}&#x27;&quot;)
+    return actions</code></pre></div></details></article><article class="fn"><h3><code>run(ctx: Ctx) -&gt; None</code></h3><p>Task 3: save gold versions -&gt; products -&gt; customers -&gt; small dims -&gt; R6 -&gt; restore if a BLOCK check failed.</p><details><summary>Show the code (42 lines)</summary><div class="code"><pre><code class="language-python">def run(ctx: Ctx) -&gt; None:
+    &quot;&quot;&quot;Task 3: save gold versions -&gt; products -&gt; customers -&gt; small dims -&gt; R6 -&gt; restore if a BLOCK check failed.&quot;&quot;&quot;
+    start(ctx)
+    check_day_order(ctx)
+    # remember every gold table&#x27;s version now, before anything changes
+    versions = {}
+    for name in GOLD_TABLES:
+        versions[name] = ctx.version(ctx.t(&quot;gold&quot;, name))
+    save_state(ctx, &quot;gold_versions_before&quot;, versions)       # task 6 restores to these if a BLOCK check fails
+
+    checks = []
+    products = load_products(ctx, checks)
+    # customers only if the products step passed its checks
+    customers = {}
+    if not failed_blocks(checks):
+        customers = load_customers(ctx, checks)
+    if not failed_blocks(checks):
+        load_small_dimensions(ctx)
+        # write down that this day&#x27;s dimensions are loaded (used by check_day_order next time)
+        loaded = ctx.spark.createDataFrame([(&quot;dim_customer&quot;, ctx.d, ctx.run_id, datetime.utcnow())],
+                                           &quot;dimension string, ingest_date date, run_id string, loaded_at timestamp&quot;)
+        append(ctx, loaded, ctx.t(&quot;ops&quot;, &quot;dim_loads&quot;))
+    save_state(ctx, &quot;cdc_counts&quot;, {&quot;dim_product&quot;: products, &quot;dim_customer&quot;: customers})
+
+    # R6: customers that are active in gold = customers in today&#x27;s file
+    dim = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;dim_customer&quot;))
+    active_now = dim.where(&quot;is_current AND NOT is_inferred AND NOT is_deleted&quot;).count()
+    snapshot_rows = read_day(ctx, &quot;silver&quot;, &quot;customers_snapshot&quot;).count()
+    record_recon(ctx, [recon(&quot;R6&quot;, &quot;dim_customer active rows = today&#x27;s snapshot rows&quot;, snapshot_rows, active_now)])
+    checks.append(check(&quot;gold&quot;, &quot;dim_customer&quot;, &quot;R6 active customers = snapshot&quot;, abs(snapshot_rows - active_now),
+                        rows_checked=snapshot_rows, passed=snapshot_rows == active_now))
+    record_checks(ctx, checks)
+
+    # a BLOCK check failed: undo this run&#x27;s changes to gold, then stop with a clear message
+    failed = failed_blocks(checks)
+    if failed:
+        restored = restore_gold(ctx)
+        reasons = []
+        for c in failed:
+            reasons.append(f&quot;{c[&#x27;check&#x27;]} on {c[&#x27;table&#x27;]}: {c.get(&#x27;detail&#x27;, &#x27;&#x27;)}&quot;)
+        raise BlockingCheckFailed(&quot;; &quot;.join(reasons) + f&quot;. Gold restored: {&#x27;, &#x27;.join(restored) or &#x27;nothing changed&#x27;}&quot;)
+    print(f&quot;cdc_dimensions {ctx.ds}: OK&quot;)</code></pre></div></details></article></div></div></section>
+<section class="band" id="try"><div class="wrap"><h2>Prove CDC yourself</h2><p>The full set of proof queries is in <code>sql/v2_cdc_checks.sql</code>. This one recounts CDC from the two files only, without any pipeline code: every row should say matches = true.</p><div class="code"><button class="copy" type="button">Copy</button><pre><code class="language-sql">WITH prev AS (SELECT customer_id, record_hash FROM ecom_dev.silver.customers_snapshot WHERE ingest_date = DATE&#x27;2026-12-10&#x27;),
+     cur  AS (SELECT customer_id, record_hash FROM ecom_dev.silver.customers_snapshot WHERE ingest_date = DATE&#x27;2026-12-11&#x27;),
+     expected AS (
+       SELECT coalesce(c.customer_id, p.customer_id) AS customer_id,
+              CASE WHEN p.customer_id IS NULL THEN &#x27;new in file&#x27;
+                   WHEN c.customer_id IS NULL THEN &#x27;missing from file&#x27;
+                   WHEN p.record_hash &lt;&gt; c.record_hash THEN &#x27;changed&#x27; END AS what_happened
+       FROM cur c FULL OUTER JOIN prev p ON c.customer_id = p.customer_id),
+     logged AS (SELECT DISTINCT business_key AS customer_id, op FROM ecom_dev.ops.cdc_changes
+                WHERE dimension = &#x27;dim_customer&#x27; AND ingest_date = DATE&#x27;2026-12-11&#x27;)
+SELECT e.customer_id, e.what_happened, l.op,
+       (e.what_happened = &#x27;new in file&#x27; AND l.op IN (&#x27;I&#x27;, &#x27;F&#x27;))
+    OR (e.what_happened = &#x27;missing from file&#x27; AND l.op = &#x27;D&#x27;)
+    OR (e.what_happened = &#x27;changed&#x27; AND l.op = &#x27;U&#x27;) AS matches
+FROM expected e FULL OUTER JOIN logged l ON e.customer_id = l.customer_id
+WHERE e.what_happened IS NOT NULL OR l.op IS NOT NULL;</code></pre></div></div></section>
+<footer class="band"><div class="wrap"><h2>Guides for the other files</h2><nav class="series"><a href="https://claude.ai/artifact/XCWTN2w8f6adwvbiMGy2Nc">Generator</a><a href="https://claude.ai/artifact/2FjyXWg335tn6KCzTieC9S">common.py</a><a href="https://claude.ai/artifact/9xEGXXRzJRJt6qCdpPQ1Ea">1 ingest.py</a><a href="https://claude.ai/artifact/EE7DkUJA9cwsGXLyXW7bpr">2 silver.py</a><span class="here">3 cdc.py</span><a href="https://claude.ai/artifact/4rPza1K7pn4XZxqN1qsGQx">4 gold.py</a><a href="https://claude.ai/artifact/LTMnEaQsr1b6ZB5Hdk1QbE">5 marts.py</a><a href="https://claude.ai/artifact/88Jc8LQS8KAiRz1Th6y433">6 dq.py</a><a href="https://claude.ai/artifact/2ut1dHtWj1QNHVLKMJtNhg">tools/run_local.py</a><a href="https://claude.ai/artifact/Cow4KhdMxQBYKAiCii6Boa">tools/dbsql.py</a><a href="https://claude.ai/artifact/Q94p4n9RR8GKSNEpKN95F1">tools/reset_dev.py</a><a href="https://claude.ai/artifact/9XivzQii4VeGw1h11bUozK">DAG daily</a><a href="https://claude.ai/artifact/5thF5f6FBhdFxroyjsZ5GB">DAG backfill</a></nav></div></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+{
+  if (window.hljs) document.querySelectorAll('pre code').forEach(b => hljs.highlightElement(b));
+  document.querySelectorAll('button.copy').forEach(btn => btn.addEventListener('click', async () => {
+    const text = btn.parentElement.querySelector('code').textContent;
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+    catch (e) { btn.textContent = 'Select and copy'; }
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+  }));
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ingest.py code guide</title>
+<meta name="claude:search" content="Visual guide to the ingest task: Auto Loader loads the day&#x27;s S3 files into 10 bronze Delta tables as text, then row counts and money totals are reconciled with the manifest.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--card:#121d48;--card2:#19275c;--ink:#eef1fb;--mute:#aab4d8;--line:#2b3b7a;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c;--code:#070d24}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,50px);font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);font-weight:800;margin-bottom:18px}
+h3{font-size:19px;font-weight:700;margin-bottom:8px}
+p{margin:0 0 12px;max-width:72ch}
+a{color:var(--teal)}
+code{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:.92em;background:var(--card2);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.alt{background:var(--card)}
+.wrap{max-width:1240px;margin:0 auto}
+.kicker{color:var(--mute);font-size:15px;margin-bottom:10px}
+.hero h1 code{background:none;padding:0;font-size:.62em;color:var(--yel);display:block;margin-bottom:8px;font-family:"Red Hat Mono",monospace}
+.lead{font-size:clamp(18px,2vw,21px);max-width:62ch;margin:16px 0 26px}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 8px}
+.chip{padding:9px 14px;border-radius:999px;background:var(--card2);color:var(--mute);font-weight:700;font-size:15px}
+.chip.on{background:var(--yel);color:#0b1433}
+.chip.uses{background:var(--card2);color:var(--ink);box-shadow:inset 0 0 0 2px var(--teal)}
+.arr{color:var(--mute);font-weight:700}
+.stripnote{color:var(--mute);font-size:15px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:26px}
+.fact{background:var(--blue);border-radius:14px;padding:14px 16px}
+.fact span{display:block;font-size:14px;color:#dfe4ff}
+.fact b{font-family:"Red Hat Display",sans-serif;font-size:19px}
+.fact code{background:rgba(0,0,0,.25)}
+nav.toc{display:flex;gap:8px;overflow-x:auto;padding:12px max(5vw,16px);background:#0e1840;border-block:1px solid var(--line)}
+nav.toc a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:999px;background:var(--card2);font-weight:500;font-size:15px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--teal);color:#0b1433}
+.io{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:18px;align-items:stretch}
+.io .side{background:var(--card2);border-radius:16px;padding:18px 20px}
+.io .side h3{color:var(--teal)}
+.io .side.out h3{color:var(--yel)}
+.io ul{margin:0;padding-left:20px}.io li{margin:6px 0}
+.io .big{align-self:center;font-size:40px;color:var(--yel);font-weight:800}
+@media(max-width:720px){.io{grid-template-columns:1fr}.io .big{transform:rotate(90deg);justify-self:center}}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+ol.steps li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start;background:var(--card2);border-radius:14px;padding:14px 16px}
+.num{width:44px;height:44px;border-radius:50%;background:var(--teal);color:#0b1433;display:grid;place-items:center;font:800 20px "Red Hat Display",sans-serif}
+ol.steps p{margin:0;color:#d7ddf3}
+.ex{background:var(--card2);border-radius:16px;padding:20px;margin-bottom:18px}
+.ex h3{font-size:21px;margin-bottom:10px}
+.cap{color:var(--mute);font-size:14px;margin:14px 0 6px}
+.scroll{overflow-x:auto;border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--bg)}
+th{text-align:left;background:#22306a;color:#cfd6f5;font-weight:700;padding:8px 10px;white-space:nowrap}
+td{padding:7px 10px;border-top:1px solid var(--line);font-family:"Red Hat Mono",monospace;font-size:13.5px;white-space:nowrap}
+td.n{background:rgba(79,193,198,.22);color:#c9f6f7;font-weight:500}
+td.c{background:rgba(247,228,99,.2);color:#fff6b8;font-weight:500}
+td.d{background:rgba(232,69,44,.25);color:#ffd2c9;font-weight:500}
+td.k{font-weight:700;color:#fff}
+td.null{color:#6d78a6}
+.checks td{white-space:normal;font-family:"Red Hat Text",sans-serif;font-size:14.5px}
+.badge{display:inline-block;padding:3px 9px;border-radius:6px;font:700 12.5px "Red Hat Text",sans-serif}
+.badge.block{background:var(--red);color:#fff}.badge.warn{background:var(--yel);color:#0b1433}
+.legend{margin-top:12px;color:var(--mute);font-size:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.flow .box{background:var(--bg);border:2px solid var(--teal);border-radius:12px;padding:10px 12px;display:grid}
+.flow .box span{color:var(--mute);font-size:14px}
+.note{border-left:4px solid var(--yel);padding:8px 14px;background:rgba(247,228,99,.08);border-radius:0 10px 10px 0;margin-top:12px}
+.marks{display:flex;gap:8px;flex-wrap:wrap;font-size:14px;margin-bottom:18px}
+.marks span{padding:3px 10px;border-radius:6px}
+.mn{background:rgba(79,193,198,.22)}.mc{background:rgba(247,228,99,.2)}.md{background:rgba(232,69,44,.25)}
+.fns{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:14px}
+.fn{background:var(--card2);border-radius:14px;padding:16px 18px;border-top:4px solid var(--teal)}
+.fn h3 code{background:none;padding:0;color:var(--yel);font-size:15px;font-weight:500}
+.fn p{font-size:15px;color:#d7ddf3}
+.eg{background:var(--bg);border-radius:8px;padding:8px 10px}
+.eg span{color:var(--teal);font-weight:700;margin-right:4px}
+details summary{cursor:pointer;color:var(--teal);font-weight:500;padding:6px 0;min-height:32px}
+.code{position:relative;margin:10px 0}
+.code pre{margin:0;background:var(--code);border-radius:10px;padding:14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+.code pre code{background:none;padding:0;font-size:13.5px;white-space:pre}
+.hljs{background:transparent}
+button.copy{position:absolute;right:8px;top:8px;background:var(--teal);color:#0b1433;border:0;border-radius:8px;padding:8px 14px;font:700 14px "Red Hat Text",sans-serif;cursor:pointer;min-height:36px}
+button.copy:focus-visible,nav a:focus-visible,summary:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+nav.series{display:flex;flex-wrap:wrap;gap:8px}
+nav.series a,nav.series span{padding:8px 12px;border-radius:10px;background:var(--card2);color:var(--ink);text-decoration:none;font-size:15px}
+nav.series .here{background:var(--yel);color:#0b1433;font-weight:700}
+footer{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<header class="band hero"><div class="wrap">
+<p class="kicker">E-commerce data platform v2 · code guide</p>
+<h1><code>src/ecom/ingest.py</code>Task 1: files into bronze</h1>
+<p class="lead">Copies the delivered files into 10 bronze tables without changing a single value, then proves nothing was lost: row counts and money must match the manifest.</p>
+<div class="strip"><span class="chip">Generator</span><span class="arr">→</span><span class="chip">S3 landing</span><span class="arr">→</span><span class="chip on">1 ingest</span><span class="arr">→</span><span class="chip">2 silver</span><span class="arr">→</span><span class="chip">3 cdc</span><span class="arr">→</span><span class="chip">4 gold</span><span class="arr">→</span><span class="chip">5 marts</span><span class="arr">→</span><span class="chip">6 dq</span></div><p class="stripnote">First task of the Databricks job <code>ecom_daily_pipeline_dev</code>.</p>
+<div class="facts"><div class="fact"><span>Reads</span><b>S3 <code>landing/</code> + manifest</b></div><div class="fact"><span>Writes</span><b>10 tables <code>bronze.&lt;dataset&gt;_raw</code></b></div><div class="fact"><span>Loader</span><b>Auto Loader (<code>cloudFiles</code>)</b></div><div class="fact"><span>Checks</span><b>manifest, R1, R2</b></div></div>
+</div></header>
+<nav class="toc" aria-label="Sections"><a href="#io">In and out</a><a href="#steps">Step by step</a><a href="#examples">Worked examples</a><a href="#checks">Checks</a><a href="#functions">Every function</a><a href="#try">Try it</a></nav>
+<section class="band" id="io"><div class="wrap">
+<h2>What goes in, what comes out</h2>
+<div class="io"><div class="side"><h3>Reads</h3><ul><li><code>control/manifests/ingest_date=D/manifest.json</code></li><li><code>landing/&lt;dataset&gt;/</code> files (Auto Loader picks only new ones)</li></ul></div><div class="big" aria-hidden="true">→</div><div class="side out"><h3>Writes</h3><ul><li><code>bronze.orders_raw</code>, <code>bronze.customers_raw</code>, … (10 tables): every column as text + 4 audit columns</li><li>Check rows in <code>ops.dq_results</code>, R1/R2 in <code>ops.reconciliation</code></li></ul></div></div>
+<p class="note">Bronze never guesses types. A broken value (&quot;abc&quot; in a price) can never stop the load; silver deals with it.</p>
+</div></section>
+<section class="band alt" id="steps"><div class="wrap"><h2>Step by step</h2><ol class="steps"><li><div class="num">1</div><div><h3>Read the manifest</h3><p>No manifest = the delivery is not complete: stop (BLOCK). It must list all 10 datasets.</p></div></li><li><div class="num">2</div><div><h3>Load each dataset with Auto Loader</h3><p>Reads only files it has not loaded before; it remembers them in <code>ops.checkpoints/bronze_&lt;dataset&gt;</code>. New fields become new columns.</p></div></li><li><div class="num">3</div><div><h3>Clean up re-generated days</h3><p>If a day was generated again, rows of its old files are deleted (<code>drop_replaced_files</code>).</p></div></li><li><div class="num">4</div><div><h3>R1: rows match</h3><p>For each dataset, bronze rows of today = rows in the manifest.</p></div></li><li><div class="num">5</div><div><h3>R2: money matches</h3><p>Order-line money per currency (quantity × price − discount) = the manifest total, within 0.05.</p></div></li><li><div class="num">6</div><div><h3>Save and decide</h3><p>Write the results to the ops tables; stop the job if a BLOCK check failed.</p></div></li></ol></div></section>
+<section class="band" id="examples"><div class="wrap"><h2>Worked examples with real data</h2>
+<div class="marks"><span class="mn">new</span><span class="mc">changed</span><span class="md">removed / bad</span><span>long hashes are shortened to 8 characters</span></div>
+<article class="ex"><h3>The same order arrives on two days, and bronze keeps both</h3><p>Bronze is a faithful copy: one row per line of every file. <code>items</code> is still JSON text; <code>_ingest_date</code> and <code>_source_file</code> say where each row came from.</p><div class="scroll"><table><thead><tr><th>_ingest_date</th><th>order_id</th><th>status</th><th>currency</th><th>updated_at</th><th>items</th><th>_source_file</th></tr></thead><tbody><tr><td>2026-12-12</td><td>ORD-20261212-00000013</td><td>PLACED</td><td>SGD</td><td>2026-12-12 13:12:54</td><td>[{&quot;line_no&quot;:1,&quot;product_id&quot;:&quot;P00049&quot;,&quot;quantity&quot;:1,&quot;unit_price&quot;:12.68,&quot;discount&quot;:0.0}]</td><td>part-00000-tid-4169950427188379146-a9bffb75-d706-408c-a87d-74d7f5266cf2-1798-1-c000.json.gz</td></tr><tr><td>2026-12-13</td><td>ORD-20261212-00000013</td><td class="c">SHIPPED</td><td>SGD</td><td class="c">2026-12-13 14:59:44</td><td>[{&quot;line_no&quot;:1,&quot;product_id&quot;:&quot;P00049&quot;,&quot;quantity&quot;:1,&quot;unit_price&quot;:12.68,&quot;discount&quot;:0.0}]</td><td>part-00000-tid-249627224980029834-b98eaaa0-bfcd-405d-a1e8-e8b99cc84068-2498-1-c000.json.gz</td></tr></tbody></table></div></article><article class="ex"><h3>R1 and R2: bronze must match the manifest exactly</h3><div class="scroll"><table><thead><tr><th>check_id</th><th>description</th><th>expected</th><th>actual</th><th>passed</th></tr></thead><tbody><tr><td>R1</td><td>customers: bronze rows = manifest rows</td><td>101.0</td><td>101.0</td><td class="n">true</td></tr><tr><td>R1</td><td>orders: bronze rows = manifest rows</td><td>294.0</td><td>294.0</td><td class="n">true</td></tr><tr><td>R2</td><td>orders AED: line amounts = manifest control total</td><td>10753.22</td><td>10753.22</td><td class="n">true</td></tr><tr><td>R2</td><td>orders EUR: line amounts = manifest control total</td><td>1029.75</td><td>1029.75</td><td class="n">true</td></tr><tr><td>R2</td><td>orders GBP: line amounts = manifest control total</td><td>594.25</td><td>594.25</td><td class="n">true</td></tr><tr><td>R2</td><td>orders INR: line amounts = manifest control total</td><td>2525110.65</td><td>2525110.65</td><td class="n">true</td></tr><tr><td>R2</td><td>orders SGD: line amounts = manifest control total</td><td>1438.95</td><td>1438.95</td><td class="n">true</td></tr><tr><td>R2</td><td>orders USD: line amounts = manifest control total</td><td>2010.9</td><td>2010.9</td><td class="n">true</td></tr></tbody></table></div><p>12-11: all 10 R1 rows and all 6 R2 currencies passed.</p></article><article class="ex"><h3>Auto Loader&#x27;s memory: the checkpoint folder</h3><p>For every dataset there are two folders in the volume <code>ops.checkpoints</code>. Never edit them by hand.</p><div class="scroll"><table><thead><tr><th>folder</th><th>what it remembers</th></tr></thead><tbody><tr><td>bronze_orders/offsets/</td><td>&quot;I am about to process batch N&quot; (written before)</td></tr><tr><td>bronze_orders/commits/</td><td>&quot;batch N is saved in bronze&quot; (written after); offsets without a commit = redo that batch</td></tr><tr><td>bronze_orders/sources/0/</td><td>the list of every file already loaded</td></tr><tr><td>schema_orders/_schemas/</td><td>the columns seen so far; a new version when a field like gift_wrap appears</td></tr></tbody></table></div></article><p class="cap">Example rows are real: the 100-orders-a-day demo run on Databricks (catalog ecom_dev, delivery days 2026-12-10 to 2026-12-13). Customer names and products are made up by the generator.</p></div></section>
+<section class="band alt" id="checks"><div class="wrap"><h2>Checks in task 1</h2><div class="scroll"><table class="checks"><thead><tr><th>Severity</th><th>Check</th><th>Rule</th></tr></thead><tbody><tr><td><span class="badge block">BLOCK</span></td><td>Manifest present</td><td>the day&#x27;s manifest.json exists</td></tr><tr><td><span class="badge block">BLOCK</span></td><td>Manifest lists all 10 datasets</td><td>no dataset missing</td></tr><tr><td><span class="badge block">BLOCK</span></td><td>R1 rows match manifest</td><td>bronze rows of today = manifest rows, per dataset</td></tr><tr><td><span class="badge block">BLOCK</span></td><td>R2 control total per currency</td><td>order-line money = manifest total ± 0.05</td></tr><tr><td><span class="badge warn">WARN</span></td><td>Unexpected fields rescued</td><td>rows with something in <code>_rescued_data</code></td></tr></tbody></table></div><p class="legend"><span class="badge block">BLOCK</span> stops the job, nothing is published <span class="badge warn">WARN</span> is recorded, the job carries on</p></div></section>
+<section class="band alt" id="functions"><div class="wrap"><h2>Every function (8)</h2><p>Read straight from the code: the name, its description, and the code itself behind "Show the code".</p><div class="fns"><article class="fn"><h3><code>add_audit_columns(df: DataFrame) -&gt; DataFrame</code></h3><p>Add _source_file, _ingest_date (from the folder name) and _loaded_at.</p><p class="eg"><span>Example</span> <code>.../orders/ingest_date=2026-12-11/part-0000.json.gz</code> → <code>_ingest_date</code> = 2026-12-11</p><details><summary>Show the code (9 lines)</summary><div class="code"><pre><code class="language-python">def add_audit_columns(df: DataFrame) -&gt; DataFrame:
+    &quot;&quot;&quot;Add _source_file, _ingest_date (from the folder name) and _loaded_at.&quot;&quot;&quot;
+    # _metadata.file_path is a hidden column Spark gives every row: the file it came from
+    path = F.col(&quot;_metadata.file_path&quot;)
+    df = df.withColumn(&quot;_source_file&quot;, path)
+    # take the date out of the folder name .../ingest_date=2026-12-10/part-0000.json.gz
+    df = df.withColumn(&quot;_ingest_date&quot;, F.to_date(F.regexp_extract(path, r&quot;ingest_date=(\d{4}-\d{2}-\d{2})&quot;, 1)))
+    df = df.withColumn(&quot;_loaded_at&quot;, F.current_timestamp())
+    return df</code></pre></div></details></article><article class="fn"><h3><code>as_text(df: DataFrame) -&gt; DataFrame</code></h3><p>Every top-level column as text; nested columns (like items[]) as their JSON text.
+This is what Auto Loader does on Databricks, so local runs match.</p><details><summary>Show the code (17 lines)</summary><div class="code"><pre><code class="language-python">def as_text(df: DataFrame) -&gt; DataFrame:
+    &quot;&quot;&quot;Every top-level column as text; nested columns (like items[]) as their JSON text.
+    This is what Auto Loader does on Databricks, so local runs match.&quot;&quot;&quot;
+    columns = []
+    # look at every column and decide how to turn it into text
+    for field in df.schema.fields:
+        kind = field.dataType.typeName()
+        # nested column (e.g. items[]) -&gt; its JSON text
+        if kind in (&quot;struct&quot;, &quot;array&quot;, &quot;map&quot;):
+            columns.append(F.to_json(F.col(field.name)).alias(field.name))
+        # already text -&gt; keep as it is
+        elif isinstance(field.dataType, StringType):
+            columns.append(F.col(field.name))
+        else:
+            # number, boolean, ... -&gt; cast to text
+            columns.append(F.col(field.name).cast(&quot;string&quot;).alias(field.name))
+    return df.select(*columns)</code></pre></div></details></article><article class="fn"><h3><code>load_with_auto_loader(ctx: Ctx, dataset: str) -&gt; None</code></h3><p>Databricks: load every new file of the dataset (all days) into bronze, once.</p><details><summary>Show the code (33 lines)</summary><div class="code"><pre><code class="language-python">def load_with_auto_loader(ctx: Ctx, dataset: str) -&gt; None:
+    &quot;&quot;&quot;Databricks: load every new file of the dataset (all days) into bronze, once.&quot;&quot;&quot;
+    if dataset in JSON_DATASETS:
+        # orders, payments, returns, clickstream are JSON files; the rest are CSV
+        file_format = &quot;json&quot;
+    else:
+        file_format = &quot;csv&quot;
+    # Auto Loader = a stream reader with format &quot;cloudFiles&quot;
+    reader = ctx.spark.readStream.format(&quot;cloudFiles&quot;)
+    reader = reader.option(&quot;cloudFiles.format&quot;, file_format)
+    reader = reader.option(&quot;cloudFiles.schemaLocation&quot;, ctx.checkpoint(f&quot;schema_{dataset}&quot;))   # remembered columns
+    # a new field in the files becomes a new column in the table
+    reader = reader.option(&quot;cloudFiles.schemaEvolutionMode&quot;, &quot;addNewColumns&quot;)
+    reader = reader.option(&quot;cloudFiles.inferColumnTypes&quot;, &quot;false&quot;)       # bronze keeps text
+    # values that do not fit the known columns are kept here, not lost
+    reader = reader.option(&quot;rescuedDataColumn&quot;, &quot;_rescued_data&quot;)
+    # CSV: the first line is the header; keep spaces exactly as delivered
+    if file_format == &quot;csv&quot;:
+        reader = reader.option(&quot;header&quot;, &quot;true&quot;)
+        reader = reader.option(&quot;ignoreLeadingWhiteSpace&quot;, &quot;false&quot;).option(&quot;ignoreTrailingWhiteSpace&quot;, &quot;false&quot;)
+    # read the dataset&#x27;s whole folder (all days); the checkpoint skips files already loaded
+    stream = add_audit_columns(reader.load(ctx.landing_path(dataset)))
+
+    # When a new field appears (e.g. gift_wrap), addNewColumns stops the stream ONCE after saving
+    # the new schema. Running it a second time continues with the new column.
+    try:
+        write_stream(ctx, stream, dataset)
+    except Exception as error:   # noqa: BLE001
+        # any other error is a real problem: stop
+        if &quot;UNKNOWN_FIELD&quot; not in str(error).upper().replace(&quot; &quot;, &quot;_&quot;):
+            raise
+        print(f&quot;{dataset}: new field found, schema updated, running once more&quot;)
+        write_stream(ctx, stream, dataset)</code></pre></div></details></article><article class="fn"><h3><code>write_stream(ctx: Ctx, stream: DataFrame, dataset: str) -&gt; None</code></h3><p>Append the new files&#x27; rows to bronze, then stop (availableNow = what is there now).</p><details><summary>Show the code (8 lines)</summary><div class="code"><pre><code class="language-python">def write_stream(ctx: Ctx, stream: DataFrame, dataset: str) -&gt; None:
+    &quot;&quot;&quot;Append the new files&#x27; rows to bronze, then stop (availableNow = what is there now).&quot;&quot;&quot;
+    (stream.writeStream
+           .option(&quot;checkpointLocation&quot;, ctx.checkpoint(f&quot;bronze_{dataset}&quot;))   # remembered files
+           .option(&quot;mergeSchema&quot;, &quot;true&quot;)
+           .trigger(availableNow=True)
+           .toTable(ctx.t(&quot;bronze&quot;, f&quot;{dataset}_raw&quot;))
+           .awaitTermination())</code></pre></div></details></article><article class="fn"><h3><code>load_batch(ctx: Ctx, dataset: str) -&gt; None</code></h3><p>Local runs: read today&#x27;s folder and replace today&#x27;s rows in bronze.</p><details><summary>Show the code (16 lines)</summary><div class="code"><pre><code class="language-python">def load_batch(ctx: Ctx, dataset: str) -&gt; None:
+    &quot;&quot;&quot;Local runs: read today&#x27;s folder and replace today&#x27;s rows in bronze.&quot;&quot;&quot;
+    # today&#x27;s folder only, e.g. landing/orders/ingest_date=2026-12-10
+    path = ctx.day_path(dataset)
+    if dataset in JSON_DATASETS:
+        # JSON files: Spark reads the column names from the data
+        df = ctx.spark.read.json(path)
+    else:
+        df = (ctx.spark.read.option(&quot;header&quot;, &quot;true&quot;)
+              .option(&quot;ignoreLeadingWhiteSpace&quot;, &quot;false&quot;).option(&quot;ignoreTrailingWhiteSpace&quot;, &quot;false&quot;)
+              .csv(path))
+    # same shape as on Databricks: all text + audit columns + an empty _rescued_data
+    df = add_audit_columns(as_text(df))
+    df = df.withColumn(&quot;_rescued_data&quot;, F.lit(None).cast(&quot;string&quot;))
+    # replace today&#x27;s rows (a re-run does not add them twice)
+    replace_where(ctx, df, ctx.t(&quot;bronze&quot;, f&quot;{dataset}_raw&quot;), f&quot;_ingest_date = DATE&#x27;{ctx.ds}&#x27;&quot;)</code></pre></div></details></article><article class="fn"><h3><code>drop_replaced_files(ctx: Ctx, dataset: str) -&gt; None</code></h3><p>If a day was generated again, its old files are gone from S3 but their rows are
+still in bronze: delete the rows whose file is no longer in the day&#x27;s folder.</p><details><summary>Show the code (16 lines)</summary><div class="code"><pre><code class="language-python">def drop_replaced_files(ctx: Ctx, dataset: str) -&gt; None:
+    &quot;&quot;&quot;If a day was generated again, its old files are gone from S3 but their rows are
+    still in bronze: delete the rows whose file is no longer in the day&#x27;s folder.&quot;&quot;&quot;
+    # the files that are in today&#x27;s folder right now
+    current_files = list_files(ctx, ctx.day_path(dataset))
+    if not current_files:
+        return
+    # build the SQL list &#x27;part-0000.json.gz&#x27;, &#x27;part-0001.json.gz&#x27;, ...
+    names = []
+    for path in current_files:
+        file_name = path.rstrip(&quot;/&quot;).split(&quot;/&quot;)[-1].replace(&quot;&#x27;&quot;, &quot;&quot;)
+        names.append(&quot;&#x27;&quot; + file_name + &quot;&#x27;&quot;)
+    # delete today&#x27;s bronze rows whose file name is not in that list
+    ctx.sql(f&quot;DELETE FROM {ctx.t(&#x27;bronze&#x27;, dataset + &#x27;_raw&#x27;)} &quot;
+            f&quot;WHERE _ingest_date = DATE&#x27;{ctx.ds}&#x27; &quot;
+            f&quot;AND element_at(split(_source_file, &#x27;/&#x27;), -1) NOT IN ({&#x27;, &#x27;.join(names)})&quot;)</code></pre></div></details></article><article class="fn"><h3><code>order_amounts_by_currency(ctx: Ctx) -&gt; dict</code></h3><p>Sum of quantity x unit_price - discount over all order lines of the day, per currency.</p><details><summary>Show the code (12 lines)</summary><div class="code"><pre><code class="language-python">def order_amounts_by_currency(ctx: Ctx) -&gt; dict:
+    &quot;&quot;&quot;Sum of quantity x unit_price - discount over all order lines of the day, per currency.&quot;&quot;&quot;
+    orders = read_day(ctx, &quot;bronze&quot;, &quot;orders_raw&quot;, &quot;_ingest_date&quot;)
+    # JSON text -&gt; array of lines -&gt; one row per line (explode)
+    lines = orders.select(&quot;currency&quot;, F.explode(F.from_json(&quot;items&quot;, ITEMS_SCHEMA)).alias(&quot;i&quot;))
+    # money of one line, in the order&#x27;s own currency
+    amount = F.col(&quot;i.quantity&quot;) * F.col(&quot;i.unit_price&quot;) - F.col(&quot;i.discount&quot;)
+    sums = {}
+    # total per currency; NULL currency is stored under the key &quot;NULL&quot;
+    for row in lines.groupBy(&quot;currency&quot;).agg(F.round(F.sum(amount), 2).alias(&quot;s&quot;)).collect():
+        sums[row[&quot;currency&quot;] or &quot;NULL&quot;] = float(row[&quot;s&quot;] or 0)
+    return sums</code></pre></div></details></article><article class="fn"><h3><code>run(ctx: Ctx) -&gt; None</code></h3><p>Task 1: manifest check -&gt; load 10 datasets into bronze -&gt; R1 and R2 -&gt; save results.</p><details><summary>Show the code (60 lines)</summary><div class="code"><pre><code class="language-python">def run(ctx: Ctx) -&gt; None:
+    &quot;&quot;&quot;Task 1: manifest check -&gt; load 10 datasets into bronze -&gt; R1 and R2 -&gt; save results.&quot;&quot;&quot;
+    start(ctx)
+    checks = []
+    recons = []
+
+    # 1. the manifest says the delivery is complete, and what it contains
+    try:
+        manifest = read_manifest(ctx)
+    except Exception as error:   # noqa: BLE001
+        record_checks(ctx, [check(&quot;landing&quot;, &quot;manifest&quot;, &quot;manifest present&quot;, 0, passed=False, detail=str(error)[:300])])
+        raise BlockingCheckFailed(f&quot;No manifest for {ctx.ds}: the delivery is not complete&quot;) from error
+    # dataset name -&gt; its manifest entry (rows, files, money totals)
+    listed = {}
+    for entry in manifest[&quot;datasets&quot;]:
+        listed[entry[&quot;dataset&quot;]] = entry
+    # datasets we expect but the manifest does not list
+    missing = sorted(set(DATASETS) - set(listed))
+    checks.append(check(&quot;landing&quot;, &quot;manifest&quot;, &quot;manifest lists all 10 datasets&quot;, len(missing),
+                        rows_checked=len(listed), passed=set(listed) == set(DATASETS), detail=&quot;,&quot;.join(missing)))
+
+    # 2. load the files into bronze
+    for dataset in DATASETS:
+        if ON_DATABRICKS:
+            # Databricks: Auto Loader, then clean up rows of re-generated files
+            load_with_auto_loader(ctx, dataset)
+            drop_replaced_files(ctx, dataset)
+        else:
+            # laptop: plain batch read of today&#x27;s folder
+            load_batch(ctx, dataset)
+        print(f&quot;bronze {dataset}: loaded&quot;)
+
+    # 3. R1: bronze has exactly the rows the manifest lists
+    for dataset in DATASETS:
+        n = read_day(ctx, &quot;bronze&quot;, f&quot;{dataset}_raw&quot;, &quot;_ingest_date&quot;).count()
+        # -1 if the manifest does not list it, so the check fails
+        expected = listed.get(dataset, {}).get(&quot;rows&quot;, -1)
+        recons.append(recon(&quot;R1&quot;, f&quot;{dataset}: bronze rows = manifest rows&quot;, expected, n))
+        checks.append(check(&quot;bronze&quot;, f&quot;{dataset}_raw&quot;, &quot;R1 rows match manifest&quot;, abs(n - expected),
+                            rows_checked=n, passed=n == expected))
+
+    # 4. R2: the money in the order lines matches the manifest&#x27;s control totals
+    sums = order_amounts_by_currency(ctx)
+    for currency, expected in listed[&quot;orders&quot;].get(&quot;line_amount_by_currency&quot;, {}).items():
+        actual = sums.get(currency, 0.0)
+        # allow 5 paise of rounding difference
+        ok = abs(actual - expected) &lt;= 0.05
+        recons.append(recon(&quot;R2&quot;, f&quot;orders {currency}: line amounts = manifest control total&quot;, expected, actual, 0.05))
+        checks.append(check(&quot;bronze&quot;, &quot;orders_raw&quot;, f&quot;R2 control total {currency}&quot;, 0 if ok else 1, rows_checked=1))
+
+    # 5. fields Auto Loader could not place (a warning, not a stop)
+    orders = read_day(ctx, &quot;bronze&quot;, &quot;orders_raw&quot;, &quot;_ingest_date&quot;)
+    rescued = orders.where(F.col(&quot;_rescued_data&quot;).isNotNull()).count()
+    checks.append(check(&quot;bronze&quot;, &quot;orders_raw&quot;, &quot;unexpected fields rescued&quot;, rescued, &quot;WARN&quot;))
+
+    # save everything to the ops tables, then stop if a BLOCK check failed
+    record_recon(ctx, recons)
+    record_checks(ctx, checks)
+    stop_if_blocked(checks)
+    print(f&quot;ingest_bronze {ctx.ds}: OK&quot;)</code></pre></div></details></article></div></div></section>
+<section class="band" id="try"><div class="wrap"><h2>Look at today&#x27;s bronze and its reconciliation</h2><p>Change the date to the day you want.</p><div class="code"><button class="copy" type="button">Copy</button><pre><code class="language-sql">SELECT _ingest_date, count(*) AS rows FROM ecom_dev.bronze.orders_raw GROUP BY 1 ORDER BY 1;
+
+SELECT check_id, description, expected, actual, passed
+FROM ecom_dev.ops.reconciliation
+WHERE ingest_date = &#x27;2026-12-11&#x27; AND check_id IN (&#x27;R1&#x27;, &#x27;R2&#x27;);</code></pre></div></div></section>
+<footer class="band"><div class="wrap"><h2>Guides for the other files</h2><nav class="series"><a href="https://claude.ai/artifact/XCWTN2w8f6adwvbiMGy2Nc">Generator</a><a href="https://claude.ai/artifact/2FjyXWg335tn6KCzTieC9S">common.py</a><span class="here">1 ingest.py</span><a href="https://claude.ai/artifact/EE7DkUJA9cwsGXLyXW7bpr">2 silver.py</a><a href="https://claude.ai/artifact/5QKDHvSvzhQpJTjw6UMWoe">3 cdc.py</a><a href="https://claude.ai/artifact/4rPza1K7pn4XZxqN1qsGQx">4 gold.py</a><a href="https://claude.ai/artifact/LTMnEaQsr1b6ZB5Hdk1QbE">5 marts.py</a><a href="https://claude.ai/artifact/88Jc8LQS8KAiRz1Th6y433">6 dq.py</a><a href="https://claude.ai/artifact/2ut1dHtWj1QNHVLKMJtNhg">tools/run_local.py</a><a href="https://claude.ai/artifact/Cow4KhdMxQBYKAiCii6Boa">tools/dbsql.py</a><a href="https://claude.ai/artifact/Q94p4n9RR8GKSNEpKN95F1">tools/reset_dev.py</a><a href="https://claude.ai/artifact/9XivzQii4VeGw1h11bUozK">DAG daily</a><a href="https://claude.ai/artifact/5thF5f6FBhdFxroyjsZ5GB">DAG backfill</a></nav></div></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+{
+  if (window.hljs) document.querySelectorAll('pre code').forEach(b => hljs.highlightElement(b));
+  document.querySelectorAll('button.copy').forEach(btn => btn.addEventListener('click', async () => {
+    const text = btn.parentElement.querySelector('code').textContent;
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+    catch (e) { btn.textContent = 'Select and copy'; }
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+  }));
+}
+</script>
+</body>
+</html>

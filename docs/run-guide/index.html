@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run the pipeline yourself</title>
+<meta name="claude:search" content="Click-by-click guide with screenshots for running the e-commerce data pipeline by hand on Databricks: generate demo data, run the daily pipeline job one day at a time, read task output, repair a failed run, and check results with SQL. Includes a day-by-day checklist.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--card:#121d48;--card2:#19275c;--ink:#eef1fb;--mute:#aab4d8;--line:#2b3b7a;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c;--code:#070d24}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+html{scroll-padding-top:72px}
+body{font:16.5px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(34px,5vw,52px);font-weight:800}
+h2{font-size:clamp(26px,3vw,34px);font-weight:800;margin-bottom:8px}
+h3{font-size:19px;font-weight:700;margin-bottom:6px}
+p{margin:0 0 12px;max-width:72ch}
+a{color:var(--teal)}
+code{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:.92em;background:var(--card2);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+b.k{background:var(--yel);color:#0b1433;padding:0 6px;border-radius:5px}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.alt{background:var(--card)}
+.wrap{max-width:1180px;margin:0 auto}
+.kicker{color:var(--mute);font-size:15px;margin-bottom:10px}
+.lead{font-size:clamp(18px,2vw,21px);max-width:62ch;margin:16px 0 24px}
+.route{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.route a{display:block;text-decoration:none;color:var(--ink);background:var(--card2);border-radius:14px;padding:14px;border-top:5px solid var(--teal)}
+.route a.opt{border-top-color:#56638f}
+.route a.main{border-top-color:var(--yel)}
+.route b{display:block;font:800 26px "Red Hat Display",sans-serif;color:var(--yel)}
+.route a.opt b{color:var(--mute)}
+.route span{display:block;font-weight:700}
+.route small{color:var(--mute);font-size:14px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:22px}
+.fact{background:var(--blue);border-radius:14px;padding:14px 16px}
+.fact span{display:block;font-size:14px;color:#dfe4ff}
+.fact b{font:800 20px "Red Hat Display",sans-serif}
+nav.toc{display:flex;gap:8px;overflow-x:auto;padding:12px max(5vw,16px);background:#0e1840;border-block:1px solid var(--line);position:sticky;top:0;z-index:2}
+nav.toc a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:999px;background:var(--card2);font-weight:500;font-size:15px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--teal);color:#0b1433}
+@media(max-width:900px){nav.toc{position:static}}
+.tag{display:inline-block;font:700 13px "Red Hat Text",sans-serif;padding:3px 9px;border-radius:6px;margin-left:8px;vertical-align:middle}
+.tag.ui{background:var(--teal);color:#0b1433}.tag.term{background:#56638f;color:#fff}.tag.opt{background:transparent;border:1px solid var(--mute);color:var(--mute)}
+.why{color:var(--mute);margin-bottom:22px}
+ol.do{list-style:none;margin:0;padding:0;display:grid;gap:18px}
+ol.do>li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start}
+.num{width:44px;height:44px;border-radius:50%;background:var(--teal);color:#0b1433;display:grid;place-items:center;font:800 20px "Red Hat Display",sans-serif}
+.body p{margin-bottom:8px}
+figure{margin:10px 0 4px;background:#060b1f;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+figure img{display:block;width:100%;height:auto}
+figcaption{padding:8px 12px;color:var(--mute);font-size:14px}
+.callout{border-radius:12px;padding:12px 16px;margin:12px 0;max-width:80ch}
+.callout.warn{background:rgba(232,69,44,.16);border-left:5px solid var(--red)}
+.callout.tip{background:rgba(79,193,198,.12);border-left:5px solid var(--teal)}
+.callout.note{background:rgba(247,228,99,.1);border-left:5px solid var(--yel)}
+.callout p:last-child{margin-bottom:0}
+.code{position:relative;margin:10px 0}
+.code pre{margin:0;background:var(--code);border-radius:10px;padding:14px 14px 14px;overflow-x:auto;font:13.5px/1.55 "Red Hat Mono",monospace}
+.code pre code{background:none;padding:0;white-space:pre}
+.out pre{color:#9fe6e8}
+button.copy{position:absolute;right:8px;top:8px;background:var(--teal);color:#0b1433;border:0;border-radius:8px;padding:8px 14px;font:700 14px "Red Hat Text",sans-serif;cursor:pointer;min-height:36px}
+button.copy:focus-visible,nav a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.scroll{overflow-x:auto;border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14.5px;background:var(--bg)}
+th{text-align:left;background:#22306a;color:#cfd6f5;font-weight:700;padding:8px 10px;white-space:nowrap}
+td{padding:8px 10px;border-top:1px solid var(--line)}
+td.m{font-family:"Red Hat Mono",monospace;font-size:13.5px;white-space:nowrap}
+td.ok{color:#9fe6e8;font-weight:700}
+.days{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:14px 0}
+.day{display:flex;gap:12px;align-items:center;background:var(--card2);border-radius:12px;padding:12px 14px;cursor:pointer;min-height:56px}
+.day input{width:24px;height:24px;accent-color:var(--teal);flex:none}
+.day b{font-family:"Red Hat Mono",monospace;font-size:17px;white-space:nowrap}
+.day small{display:block;color:var(--mute)}
+.day:has(input:checked){background:rgba(79,193,198,.2)}
+.day:has(input:checked) b{text-decoration:line-through;text-decoration-color:var(--teal)}
+.progress{height:10px;background:var(--card2);border-radius:99px;overflow:hidden}
+.progress div{height:100%;width:0;background:var(--teal);transition:width .3s}
+@media(prefers-reduced-motion:reduce){.progress div{transition:none}}
+details{background:var(--card2);border-radius:12px;padding:10px 16px;margin-top:12px}
+details summary{cursor:pointer;color:var(--teal);font-weight:700;min-height:32px;padding-top:4px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+footer{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<p class="kicker">E-commerce data platform v2 · hands-on guide</p>
+<h1>Run the pipeline yourself</h1>
+<p class="lead">Generate 4 days of demo data, then run the Databricks pipeline for each day, oldest first, and check the results. Everything happens in the Databricks web page. You need the Terminal only to deploy new code or to reset.</p>
+<div class="route">
+<a class="opt" href="#a"><b>A</b><span>Deploy code</span><small>Terminal · only after code changes</small></a>
+<a class="opt" href="#b"><b>B</b><span>Reset</span><small>Terminal · only for a fresh start</small></a>
+<a class="main" href="#c"><b>C</b><span>Generate data</span><small>Databricks · about 2.5 min</small></a>
+<a href="#d"><b>D</b><span>Check the files</span><small>AWS or Terminal · 1 min</small></a>
+<a class="main" href="#e"><b>E</b><span>Run each day</span><small>Databricks · 4–8 min per day</small></a>
+<a href="#f"><b>F</b><span>Check results</span><small>SQL Editor · 5 min</small></a>
+</div>
+<div class="facts">
+<div class="fact"><span>Total time for 4 days</span><b>about 30–40 minutes</b></div>
+<div class="fact"><span>Golden rule</span><b>oldest day first, one at a time</b></div>
+<div class="fact"><span>Always use</span><b>Run now with different settings</b></div>
+</div>
+</div></header>
+
+<nav class="toc" aria-label="Steps"><a href="#before">Before you start</a><a href="#a">A Deploy</a><a href="#b">B Reset</a><a href="#c">C Generate</a><a href="#d">D Check files</a><a href="#e">E Run each day</a><a href="#fail">If a task fails</a><a href="#f">F Check results</a><a href="#cli">Terminal way</a></nav>
+
+<section class="band" id="before"><div class="wrap">
+<h2>Before you start</h2>
+<p class="why">Check these once. The screenshots come from a working workspace; your email shows where they say "your-email".</p>
+<div class="two">
+<div>
+<h3>You need</h3>
+<ul>
+<li>Access to the Databricks workspace (the trial workspace) in your browser.</li>
+<li>The two jobs already deployed: <code>ecom_generate_source_data_dev</code> and <code>ecom_daily_pipeline_dev</code>. If you can't see them, do step A first.</li>
+<li>For steps A, B and D only: the project folder on your laptop, the Databricks CLI (<code>databricks auth login</code> done) and the AWS CLI (<code>aws login</code> done).</li>
+</ul>
+</div>
+<div>
+<h3>Words used on this page</h3>
+<ul>
+<li><b>Job</b>: a saved recipe in Databricks (which Python files, in which order).</li>
+<li><b>Run</b>: one execution of a job. Green ✓ = Succeeded, red = Failed.</li>
+<li><b>Task</b>: one step of a job. The pipeline job has 6 tasks.</li>
+<li><b>Parameter</b>: a value you give the run, e.g. <code>ingest_date = 2026-12-10</code>.</li>
+</ul>
+</div>
+</div>
+</div></section>
+
+<section class="band alt" id="a"><div class="wrap">
+<h2>A. Deploy the code <span class="tag term">Terminal</span><span class="tag opt">only after code changes</span></h2>
+<p class="why">Copies the latest Python files and job settings from your laptop into Databricks. Skip it if nobody changed the code.</p>
+<ol class="do">
+<li><div class="num">1</div><div class="body"><p>Open Terminal in the project folder and run:</p>
+<div class="code"><button class="copy" type="button">Copy</button><pre><code>cd ~/AWS_project/aws-ecommerce-data-pipeline
+databricks bundle deploy -t dev --var landing_root=s3://ecom-landing-dev-4821</code></pre></div>
+<p>You should see something like this (real output):</p>
+<div class="code out"><pre><code>Uploading bundle files to /Workspace/Users/your-email/.bundle/ecom_platform_v2/dev/files...
+Files: 8 uploaded, 1 deleted
+Resources: 0 created, 0 changed, 0 deleted, 2 unchanged</code></pre></div></div></li>
+</ol>
+</div></section>
+
+<section class="band" id="b"><div class="wrap">
+<h2>B. Reset to zero <span class="tag term">Terminal</span><span class="tag opt">only for a fresh start</span></h2>
+<p class="why">Deletes all pipeline tables, Auto Loader's memory and the raw files, so day 1 loads like the first time. Keeps the bucket, catalog, schemas and jobs.</p>
+<ol class="do">
+<li><div class="num">1</div><div class="body"><div class="code"><button class="copy" type="button">Copy</button><pre><code>python3 tools/reset_dev.py --catalog ecom_dev --bucket ecom-landing-dev-4821</code></pre></div>
+<p>It lists what it will delete and asks you to type <code>ecom_dev</code> to continue. Real output of the reset on 2026-12-30 (run with <code>--yes</code>, which skips that question):</p>
+<div class="code out"><pre><code>Will DROP 44 tables, empty 20 checkpoint folders, and delete
+s3://ecom-landing-dev-4821/landing/ and s3://ecom-landing-dev-4821/control/.
+  dropped ecom_dev.bronze.clickstream_raw
+  ...
+Reset done. Next: run the generator job, then the pipeline for each day, oldest first.</code></pre></div>
+<div class="callout tip"><p>Not resetting is also fine: running the same days again does not create duplicates. Reset when you want to watch everything happen from an empty start.</p></div></div></li>
+</ol>
+</div></section>
+
+<section class="band alt" id="c"><div class="wrap">
+<h2>C. Generate the data <span class="tag ui">Databricks</span></h2>
+<p class="why">The generator job plays the shop: it writes 10 files per day plus a manifest into S3. In demo mode that is about 100 orders and 100 customers a day.</p>
+<ol class="do">
+<li><div class="num">1</div><div class="body"><p>In the left menu click <b class="k">Jobs &amp; Pipelines</b>. You see the two jobs. Click the name <b class="k">ecom_generate_source_data_dev</b>.</p>
+<figure><img src="img/01-jobs-list.jpg" alt="Jobs & Pipelines page listing ecom_daily_pipeline_dev and ecom_generate_source_data_dev" loading="lazy"><figcaption>Jobs &amp; Pipelines. Click the job NAME, not the ▶ button on the right.</figcaption></figure>
+<div class="callout warn"><p><b>Don't click the ▶ button</b> at the end of the row. It runs the job straight away with its default settings, which means 100,000 orders a day: big data and real cost.</p></div></div></li>
+<li><div class="num">2</div><div class="body"><p>On the job page, find the blue <b class="k">Run now</b> button at the top right. <b>Do not click "Run now" itself.</b> Click the <b>small arrow</b> on its right side.</p>
+<figure><img src="img/02-generator-job.jpg" alt="Job page of ecom_generate_source_data_dev with the Run now button top right and the list of past runs" loading="lazy"><figcaption>The job page: past runs in the middle, job details and parameters on the right.</figcaption></figure></div></li>
+<li><div class="num">3</div><div class="body"><p>In the menu, choose <b class="k">Run now with different settings</b>.</p>
+<figure style="max-width:620px"><img src="img/03-run-menu.png" alt="Menu under the Run now arrow with Run now with different settings and Run backfill" loading="lazy"><figcaption>The arrow menu.</figcaption></figure></div></li>
+<li><div class="num">4</div><div class="body"><p>A panel opens. On the right, under <b>Parameters</b>, you see the default values. Three of them must change.</p>
+<figure><img src="img/04-generator-dialog-defaults.jpg" alt="Run now with different settings panel showing parameters demo false, end_date 2026-12-12, orders_per_day 100000, start_date 2026-12-10" loading="lazy"><figcaption>Before: the defaults, with demo false and 100,000 orders a day.</figcaption></figure>
+<p>Click the <b>pencil icon</b> next to a value, select the text and type the new value:</p>
+<div class="scroll"><table><thead><tr><th>Key</th><th>Default</th><th>Type this</th></tr></thead><tbody>
+<tr><td class="m">demo</td><td class="m">false</td><td class="m ok">true</td></tr>
+<tr><td class="m">end_date</td><td class="m">2026-12-12</td><td class="m ok">2026-12-13</td></tr>
+<tr><td class="m">orders_per_day</td><td class="m">100000</td><td class="m ok">100</td></tr>
+<tr><td class="m">start_date</td><td class="m">2026-12-10</td><td class="m">leave it</td></tr>
+</tbody></table></div>
+<figure><img src="img/05-generator-dialog-filled.jpg" alt="Same panel after editing: demo true, end_date 2026-12-13, orders_per_day 100" loading="lazy"><figcaption>After: ready to run. Leave "Performance optimized" as it is.</figcaption></figure></div></li>
+<li><div class="num">5</div><div class="body"><p>Click the blue <b class="k">Run</b> button at the bottom right. The panel closes and a new run appears at the top of the <b>Runs</b> list.</p>
+<p>Wait until its <b>Status</b> shows a green ✓ <b>Succeeded</b>. It takes about <b>2.5 minutes</b>; the page updates by itself.</p></div></li>
+</ol>
+</div></section>
+
+<section class="band" id="d"><div class="wrap">
+<h2>D. Check the files arrived <span class="tag ui">AWS console</span> <span class="tag term">or Terminal</span></h2>
+<p class="why">The manifest is written last, so if all 4 manifests are there, all 4 days are complete.</p>
+<ol class="do">
+<li><div class="num">1</div><div class="body"><p><b>In the AWS console:</b> S3 → bucket <code>ecom-landing-dev-4821</code> → folder <code>control/</code> → <code>manifests/</code>. You should see 4 folders:</p>
+<div class="code out"><pre><code>ingest_date=2026-12-10/
+ingest_date=2026-12-11/
+ingest_date=2026-12-12/
+ingest_date=2026-12-13/</code></pre></div>
+<p>Each holds one <code>manifest.json</code>. The raw files are under <code>landing/orders/</code>, <code>landing/customers/</code> and so on.</p>
+<p><b>Or in Terminal:</b></p>
+<div class="code"><button class="copy" type="button">Copy</button><pre><code>aws s3 ls s3://ecom-landing-dev-4821/control/manifests/</code></pre></div></div></li>
+</ol>
+</div></section>
+
+<section class="band alt" id="e"><div class="wrap">
+<h2>E. Run the pipeline, one day at a time <span class="tag ui">Databricks</span></h2>
+<p class="why">Each run processes one delivery day through 6 tasks: bronze → silver → CDC/SCD → gold facts → marts → final checks.</p>
+<div class="callout warn"><p><b>Oldest day first, and wait for each run to finish.</b> Customer history (SCD Type 2) must be built in date order. If you run 12-12 before 12-11, task 3 stops the run on purpose.</p></div>
+<ol class="do">
+<li><div class="num">1</div><div class="body"><p><b class="k">Jobs &amp; Pipelines</b> → click <b class="k">ecom_daily_pipeline_dev</b>. The grid shows each past run as a column of 6 green squares, one per task.</p>
+<figure><img src="img/06-pipeline-job.jpg" alt="Job page of ecom_daily_pipeline_dev with a duration chart and a green square per task per run" loading="lazy"><figcaption>The pipeline job: each bar is one run, each green square one task.</figcaption></figure></div></li>
+<li><div class="num">2</div><div class="body"><p>Arrow next to <b class="k">Run now</b> → <b class="k">Run now with different settings</b>. Click the pencil next to <code>ingest_date</code> and type the day. Leave <code>allow_mass_delete</code> = <code>false</code>.</p>
+<figure><img src="img/07-pipeline-dialog-filled.jpg" alt="Run now with different settings panel of the pipeline job with ingest_date set to 2026-12-11 and the 6 tasks shown in a row" loading="lazy"><figcaption>Example for the second day: ingest_date = 2026-12-11. The 6 tasks show on the left.</figcaption></figure>
+<p>Click <b class="k">Run</b>.</p></div></li>
+<li><div class="num">3</div><div class="body"><p>Click the new run's start time in the Runs list. Open the <b>Timeline</b> tab to watch the tasks run one after another. When all 6 bars are green and Status says <b>Succeeded</b>, this day is done.</p>
+<figure><img src="img/08-run-timeline.jpg" alt="Run page in Timeline view: six green bars from ingest_bronze to dq_and_reconcile, status Succeeded, duration 3m 57s" loading="lazy"><figcaption>A finished day (12-13): 6 green tasks in 3 min 57 s.</figcaption></figure>
+<div class="callout note"><p>The small red <b>lightbulb badges</b> (1+, 2+, 8+) are not errors. Databricks says so when you hover: "Queries in this task run contain performance insights".</p></div>
+<figure style="max-width:620px"><img src="img/09-insights-tooltip.png" alt="Tooltip: Queries in this task run contain performance insights" loading="lazy"><figcaption>Hover a lightbulb to see this.</figcaption></figure></div></li>
+<li><div class="num">4</div><div class="body"><p>Want to see what a task did? Click its name, for example <b>dq_and_reconcile</b>. Its output shows every check with PASS or FAIL.</p>
+<figure><img src="img/10-task-output.jpg" alt="Task run page of dq_and_reconcile showing PASS lines for every BLOCK and WARN check and the final OK line" loading="lazy"><figcaption>Task 6 output for 12-13: every check passed, last line "dq_and_reconcile 2026-12-13: OK".</figcaption></figure></div></li>
+<li><div class="num">5</div><div class="body"><p>Repeat steps 2 to 4 with each <code>ingest_date</code> below. Tick a day when its run is green (the ticks are saved in this browser):</p>
+<div class="progress" aria-hidden="true"><div id="bar"></div></div>
+<div class="days" id="days"></div>
+<p id="next" class="why"></p></div></li>
+</ol>
+</div></section>
+
+<section class="band" id="fail"><div class="wrap">
+<h2>If a task fails</h2>
+<p class="why">Red means a task stopped, and the tasks after it do not run. If the stop came from a blocking check in task 3 or task 6, gold has already been put back to how it was before the run. A failure in task 1 or 2 happens before gold changes. A crash in task 4 or 5 is the one case that can leave gold half-updated: repairing the run (step 3) finishes it, because every write there is safe to repeat.</p>
+<ol class="do">
+<li><div class="num">1</div><div class="body"><p>Open the run and click the <b>red task</b>. Read the output: the last lines say what went wrong, for example <code>BlockingCheckFailed: quarantine rate &lt;= 1% on orders</code>.</p></div></li>
+<li><div class="num">2</div><div class="body"><p>Decide what kind of problem it is:</p>
+<div class="scroll"><table><thead><tr><th>Message says</th><th>Meaning</th><th>What to do</th></tr></thead><tbody>
+<tr><td><code>No manifest for …</code></td><td>The day's files are not complete</td><td>Run the generator for that day first (step C)</td></tr>
+<tr><td><code>… is older than the last loaded day …</code></td><td>Days ran out of order</td><td>Run the missing days oldest first, or reset (step B) and start again</td></tr>
+<tr><td><code>delete guard on dim_customer</code></td><td>The customer file looks half-delivered</td><td>Check the file; only if the deletes are real, run again with <code>allow_mass_delete = true</code></td></tr>
+<tr><td>Another check name (R1, R3, quarantine …)</td><td>The data broke a rule</td><td>Look in <code>ops.dq_results</code> for that day and fix the cause</td></tr>
+<tr><td>A Python error (Traceback)</td><td>A code or set-up problem</td><td>Fix the code, deploy (step A), then repair</td></tr>
+</tbody></table></div></div></li>
+<li><div class="num">3</div><div class="body"><p>After the fix, open the failed run and click the blue <b class="k">Repair run</b> button at the top right. It reruns only the failed task and the ones after it.</p></div></li>
+</ol>
+</div></section>
+
+<section class="band alt" id="f"><div class="wrap">
+<h2>F. Check the results <span class="tag ui">SQL Editor</span></h2>
+<p class="why">Left menu → <b>SQL Editor</b>. Paste a query, click <b>Run</b>. Below each query is the result from the real demo run, so you know what to expect.</p>
+<ol class="do">
+<li><div class="num">1</div><div class="body"><h3>Did every day succeed?</h3>
+<div class="code"><button class="copy" type="button">Copy</button><pre><code>SELECT ingest_date, status FROM ecom_dev.ops.pipeline_runs ORDER BY ingest_date;</code></pre></div>
+<div class="scroll"><table><thead><tr><th>ingest_date</th><th>status</th></tr></thead><tbody>
+<tr><td class="m">2026-12-10</td><td class="m ok">SUCCESS</td></tr><tr><td class="m">2026-12-11</td><td class="m ok">SUCCESS</td></tr>
+<tr><td class="m">2026-12-12</td><td class="m ok">SUCCESS</td></tr><tr><td class="m">2026-12-13</td><td class="m ok">SUCCESS</td></tr></tbody></table></div></div></li>
+<li><div class="num">2</div><div class="body"><h3>What did CDC decide each day?</h3>
+<div class="code"><button class="copy" type="button">Copy</button><pre><code>SELECT ingest_date, dimension, op, count(*) AS changes
+FROM ecom_dev.ops.cdc_changes GROUP BY 1, 2, 3 ORDER BY 1, 2, 3;</code></pre></div>
+<div class="scroll"><table><thead><tr><th>day</th><th>dim_customer</th><th>dim_product</th></tr></thead><tbody>
+<tr><td class="m">2026-12-11</td><td class="m">I 1 · U 4 · D 1</td><td class="m">I 1 · D 1</td></tr>
+<tr><td class="m">2026-12-12</td><td class="m">U 3 · D 1 · F 1</td><td class="m">I 1 · U 3 · D 1</td></tr>
+<tr><td class="m">2026-12-13</td><td class="m">U 6 · D 1 · F 1</td><td class="m">I 1 · U 3 · D 1</td></tr></tbody></table></div>
+<p class="why">Shown as one line per day. The query returns one row per code. 12-10 is the first load, so it has no changes logged. I = new, U = changed, D = deleted, F = late customer filled in.</p></div></li>
+<li><div class="num">3</div><div class="body"><h3>See customer history (SCD Type 2)</h3>
+<div class="code"><button class="copy" type="button">Copy</button><pre><code>SELECT customer_id, version, city, effective_from, effective_to, is_current
+FROM ecom_dev.gold.dim_customer WHERE customer_id = 'C0000016' ORDER BY version;</code></pre></div>
+<div class="scroll"><table><thead><tr><th>customer_id</th><th>version</th><th>city</th><th>effective_from</th><th>effective_to</th><th>is_current</th></tr></thead><tbody>
+<tr><td class="m">C0000016</td><td class="m">1</td><td class="m">Chennai</td><td class="m">1900-01-01 00:00</td><td class="m">2026-12-11 00:00</td><td class="m">false</td></tr>
+<tr><td class="m">C0000016</td><td class="m">2</td><td class="m ok">Mumbai</td><td class="m">2026-12-11 00:00</td><td class="m">9999-12-31 00:00</td><td class="m ok">true</td></tr></tbody></table></div>
+<p class="why">The customer moved on 12-11: the old row was closed and a new version added.</p></div></li>
+<li><div class="num">4</div><div class="body"><h3>Prove CDC is correct</h3>
+<p>Open <code>sql/v2_cdc_checks.sql</code> from the project and run each query. Query 1 recounts the changes from the two daily files without using the pipeline; every row must say <code>matches = true</code>. Queries 2 to 6 must return 0 rows.</p></div></li>
+</ol>
+</div></section>
+
+<section class="band" id="cli"><div class="wrap">
+<h2>The Terminal way</h2>
+<p class="why">The same steps C and E as commands, with the same values. Useful once you know the clicks.</p>
+<details><summary>Show the commands</summary>
+<div class="code"><button class="copy" type="button">Copy</button><pre><code># C. generate 4 demo days
+databricks jobs run-now --json '{"job_id": 823994733638736, "job_parameters": {"start_date": "2026-12-10", "end_date": "2026-12-13", "orders_per_day": "100", "demo": "true"}}'
+
+# E. one day (the command waits until the run finishes); repeat for 12-11, 12-12, 12-13
+databricks jobs run-now --json '{"job_id": 217272730845158, "job_parameters": {"ingest_date": "2026-12-10"}}'
+
+# F. check
+python3 tools/dbsql.py "SELECT ingest_date, status FROM ecom_dev.ops.pipeline_runs ORDER BY 1"</code></pre></div>
+<p class="why">The job ids are for this workspace. In another workspace, find them on each job's page under Job details → Job ID.</p>
+</details>
+</div></section>
+
+<footer class="band"><div class="wrap"><p>Screenshots and results: Databricks trial workspace, demo run of 2026-12-10 to 2026-12-13 (100 orders a day). Email addresses in screenshots are replaced with "your-email".</p></div></footer>
+
+<script>
+{
+  const days = [["2026-12-10", "first load: everything is new"], ["2026-12-11", "first CDC changes"], ["2026-12-12", "a late customer is filled in"], ["2026-12-13", "last demo day"]];
+  const key = "ecom-run-guide-days";
+  let done = {};
+  try { done = JSON.parse(localStorage.getItem(key) || "{}"); } catch (e) { done = {}; }
+  const box = document.getElementById("days");
+  box.innerHTML = days.map(([d, note], i) =>
+    `<label class="day"><input type="checkbox" id="day-${i}" ${done[d] ? "checked" : ""}><span><b>${d}</b><small>${note}</small></span></label>`).join("");
+  const render = () => {
+    const n = days.filter(([d]) => done[d]).length;
+    document.getElementById("bar").style.width = (n / days.length * 100) + "%";
+    const next = days.find(([d]) => !done[d]);
+    document.getElementById("next").textContent = next ? `Next: run ingest_date = ${next[0]}.` : "All 4 days done. Go to step F and check the results.";
+  };
+  days.forEach(([d], i) => document.getElementById(`day-${i}`).addEventListener("change", e => {
+    done[d] = e.target.checked;
+    try { localStorage.setItem(key, JSON.stringify(done)); } catch (err) {}
+    render();
+  }));
+  render();
+  document.querySelectorAll("button.copy").forEach(btn => btn.addEventListener("click", async () => {
+    const text = btn.parentElement.querySelector("code").textContent;
+    try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; }
+    catch (e) { btn.textContent = "Select and copy"; }
+    setTimeout(() => { btn.textContent = "Copy"; }, 1600);
+  }));
+}
+</script>
+</body>
+</html>

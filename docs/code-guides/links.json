@@ -1,0 +1,13 @@
+{"generator": "https://claude.ai/artifact/XCWTN2w8f6adwvbiMGy2Nc",
+ "common": "https://claude.ai/artifact/2FjyXWg335tn6KCzTieC9S",
+ "ingest": "https://claude.ai/artifact/9xEGXXRzJRJt6qCdpPQ1Ea",
+ "silver": "https://claude.ai/artifact/EE7DkUJA9cwsGXLyXW7bpr",
+ "cdc": "https://claude.ai/artifact/5QKDHvSvzhQpJTjw6UMWoe",
+ "gold": "https://claude.ai/artifact/4rPza1K7pn4XZxqN1qsGQx",
+ "marts": "https://claude.ai/artifact/LTMnEaQsr1b6ZB5Hdk1QbE",
+ "dq": "https://claude.ai/artifact/88Jc8LQS8KAiRz1Th6y433",
+ "run_local": "https://claude.ai/artifact/2ut1dHtWj1QNHVLKMJtNhg",
+ "dbsql": "https://claude.ai/artifact/Cow4KhdMxQBYKAiCii6Boa",
+ "reset_dev": "https://claude.ai/artifact/Q94p4n9RR8GKSNEpKN95F1",
+ "dag_daily": "https://claude.ai/artifact/9XivzQii4VeGw1h11bUozK",
+ "dag_backfill": "https://claude.ai/artifact/5thF5f6FBhdFxroyjsZ5GB"}

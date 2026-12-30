@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>reset_dev.py code guide</title>
+<meta name="claude:search" content="Visual guide to the dev reset tool: dropping all pipeline tables, emptying Auto Loader checkpoints and deleting raw S3 files of a dev catalog, with confirmation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--card:#121d48;--card2:#19275c;--ink:#eef1fb;--mute:#aab4d8;--line:#2b3b7a;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c;--code:#070d24}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,50px);font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);font-weight:800;margin-bottom:18px}
+h3{font-size:19px;font-weight:700;margin-bottom:8px}
+p{margin:0 0 12px;max-width:72ch}
+a{color:var(--teal)}
+code{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:.92em;background:var(--card2);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.alt{background:var(--card)}
+.wrap{max-width:1240px;margin:0 auto}
+.kicker{color:var(--mute);font-size:15px;margin-bottom:10px}
+.hero h1 code{background:none;padding:0;font-size:.62em;color:var(--yel);display:block;margin-bottom:8px;font-family:"Red Hat Mono",monospace}
+.lead{font-size:clamp(18px,2vw,21px);max-width:62ch;margin:16px 0 26px}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 8px}
+.chip{padding:9px 14px;border-radius:999px;background:var(--card2);color:var(--mute);font-weight:700;font-size:15px}
+.chip.on{background:var(--yel);color:#0b1433}
+.chip.uses{background:var(--card2);color:var(--ink);box-shadow:inset 0 0 0 2px var(--teal)}
+.arr{color:var(--mute);font-weight:700}
+.stripnote{color:var(--mute);font-size:15px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:26px}
+.fact{background:var(--blue);border-radius:14px;padding:14px 16px}
+.fact span{display:block;font-size:14px;color:#dfe4ff}
+.fact b{font-family:"Red Hat Display",sans-serif;font-size:19px}
+.fact code{background:rgba(0,0,0,.25)}
+nav.toc{display:flex;gap:8px;overflow-x:auto;padding:12px max(5vw,16px);background:#0e1840;border-block:1px solid var(--line)}
+nav.toc a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:999px;background:var(--card2);font-weight:500;font-size:15px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--teal);color:#0b1433}
+.io{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:18px;align-items:stretch}
+.io .side{background:var(--card2);border-radius:16px;padding:18px 20px}
+.io .side h3{color:var(--teal)}
+.io .side.out h3{color:var(--yel)}
+.io ul{margin:0;padding-left:20px}.io li{margin:6px 0}
+.io .big{align-self:center;font-size:40px;color:var(--yel);font-weight:800}
+@media(max-width:720px){.io{grid-template-columns:1fr}.io .big{transform:rotate(90deg);justify-self:center}}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+ol.steps li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start;background:var(--card2);border-radius:14px;padding:14px 16px}
+.num{width:44px;height:44px;border-radius:50%;background:var(--teal);color:#0b1433;display:grid;place-items:center;font:800 20px "Red Hat Display",sans-serif}
+ol.steps p{margin:0;color:#d7ddf3}
+.ex{background:var(--card2);border-radius:16px;padding:20px;margin-bottom:18px}
+.ex h3{font-size:21px;margin-bottom:10px}
+.cap{color:var(--mute);font-size:14px;margin:14px 0 6px}
+.scroll{overflow-x:auto;border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--bg)}
+th{text-align:left;background:#22306a;color:#cfd6f5;font-weight:700;padding:8px 10px;white-space:nowrap}
+td{padding:7px 10px;border-top:1px solid var(--line);font-family:"Red Hat Mono",monospace;font-size:13.5px;white-space:nowrap}
+td.n{background:rgba(79,193,198,.22);color:#c9f6f7;font-weight:500}
+td.c{background:rgba(247,228,99,.2);color:#fff6b8;font-weight:500}
+td.d{background:rgba(232,69,44,.25);color:#ffd2c9;font-weight:500}
+td.k{font-weight:700;color:#fff}
+td.null{color:#6d78a6}
+.checks td{white-space:normal;font-family:"Red Hat Text",sans-serif;font-size:14.5px}
+.badge{display:inline-block;padding:3px 9px;border-radius:6px;font:700 12.5px "Red Hat Text",sans-serif}
+.badge.block{background:var(--red);color:#fff}.badge.warn{background:var(--yel);color:#0b1433}
+.legend{margin-top:12px;color:var(--mute);font-size:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.flow .box{background:var(--bg);border:2px solid var(--teal);border-radius:12px;padding:10px 12px;display:grid}
+.flow .box span{color:var(--mute);font-size:14px}
+.note{border-left:4px solid var(--yel);padding:8px 14px;background:rgba(247,228,99,.08);border-radius:0 10px 10px 0;margin-top:12px}
+.marks{display:flex;gap:8px;flex-wrap:wrap;font-size:14px;margin-bottom:18px}
+.marks span{padding:3px 10px;border-radius:6px}
+.mn{background:rgba(79,193,198,.22)}.mc{background:rgba(247,228,99,.2)}.md{background:rgba(232,69,44,.25)}
+.fns{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:14px}
+.fn{background:var(--card2);border-radius:14px;padding:16px 18px;border-top:4px solid var(--teal)}
+.fn h3 code{background:none;padding:0;color:var(--yel);font-size:15px;font-weight:500}
+.fn p{font-size:15px;color:#d7ddf3}
+.eg{background:var(--bg);border-radius:8px;padding:8px 10px}
+.eg span{color:var(--teal);font-weight:700;margin-right:4px}
+details summary{cursor:pointer;color:var(--teal);font-weight:500;padding:6px 0;min-height:32px}
+.code{position:relative;margin:10px 0}
+.code pre{margin:0;background:var(--code);border-radius:10px;padding:14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+.code pre code{background:none;padding:0;font-size:13.5px;white-space:pre}
+.hljs{background:transparent}
+button.copy{position:absolute;right:8px;top:8px;background:var(--teal);color:#0b1433;border:0;border-radius:8px;padding:8px 14px;font:700 14px "Red Hat Text",sans-serif;cursor:pointer;min-height:36px}
+button.copy:focus-visible,nav a:focus-visible,summary:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+nav.series{display:flex;flex-wrap:wrap;gap:8px}
+nav.series a,nav.series span{padding:8px 12px;border-radius:10px;background:var(--card2);color:var(--ink);text-decoration:none;font-size:15px}
+nav.series .here{background:var(--yel);color:#0b1433;font-weight:700}
+footer{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<header class="band hero"><div class="wrap">
+<p class="kicker">E-commerce data platform v2 · code guide</p>
+<h1><code>tools/reset_dev.py</code>Start dev again from zero</h1>
+<p class="lead">Deletes all pipeline data of a <code>_dev</code> catalog so you can run history again from day 1. Keeps the set-up: bucket, IAM role, catalog, schemas, volume and jobs.</p>
+<div class="strip"><span class="chip uses">Generator</span><span class="arr">→</span><span class="chip uses">S3 landing</span><span class="arr">→</span><span class="chip uses">1 ingest</span><span class="arr">→</span><span class="chip uses">2 silver</span><span class="arr">→</span><span class="chip uses">3 cdc</span><span class="arr">→</span><span class="chip uses">4 gold</span><span class="arr">→</span><span class="chip uses">5 marts</span><span class="arr">→</span><span class="chip uses">6 dq</span></div><p class="stripnote">Not part of the daily job. Asks you to type the catalog name before deleting.</p>
+<div class="facts"><div class="fact"><span>Drops</span><b>every table in bronze, silver, gold, ops</b></div><div class="fact"><span>Empties</span><b><code>ops.checkpoints</code> volume</b></div><div class="fact"><span>Deletes</span><b>S3 <code>landing/</code> and <code>control/</code></b></div><div class="fact"><span>Refuses</span><b>any catalog not ending in <code>_dev</code></b></div></div>
+</div></header>
+<nav class="toc" aria-label="Sections"><a href="#io">In and out</a><a href="#steps">Step by step</a><a href="#examples">Worked examples</a><a href="#functions">Every function</a></nav>
+<section class="band" id="io"><div class="wrap">
+<h2>What goes in, what comes out</h2>
+<div class="io"><div class="side"><h3>Reads</h3><ul><li><code>--catalog ecom_dev --bucket ecom-landing-dev-4821</code></li></ul></div><div class="big" aria-hidden="true">→</div><div class="side out"><h3>Writes</h3><ul><li>Empty schemas, empty checkpoints, no raw files</li></ul></div></div>
+<p class="note">Dropped tables can be brought back with UNDROP for 7 days. Raw files cannot: generate them again.</p>
+</div></section>
+<section class="band alt" id="steps"><div class="wrap"><h2>Step by step</h2><ol class="steps"><li><div class="num">1</div><div><h3>List what will be deleted</h3><p>Tables (SHOW TABLES), checkpoint folders, S3 prefixes, with counts.</p></div></li><li><div class="num">2</div><div><h3>Ask</h3><p>Type the catalog name to continue (or <code>--yes</code>).</p></div></li><li><div class="num">3</div><div><h3>Delete in 3 steps</h3><p>DROP TABLE each table → remove each checkpoint folder → <code>aws s3 rm</code> landing/ and control/.</p></div></li></ol></div></section>
+<section class="band" id="examples"><div class="wrap"><h2>Worked examples with real data</h2>
+<div class="marks"><span class="mn">new</span><span class="mc">changed</span><span class="md">removed / bad</span><span>long hashes are shortened to 8 characters</span></div>
+<article class="ex"><h3>Why all three must go together</h3><div class="scroll"><table><thead><tr><th>you delete only…</th><th>what happens next run</th></tr></thead><tbody><tr><td class="d">the tables</td><td>Auto Loader&#x27;s checkpoint still says &quot;already loaded&quot;: bronze stays empty</td></tr><tr><td class="d">the checkpoints</td><td>every file is loaded again: bronze gets duplicates</td></tr><tr><td class="n">all three</td><td>a clean start: day 1 loads like the first time</td></tr></tbody></table></div></article><article class="ex"><h3>The real run on 2026-12-30</h3><div class="code"><pre><code class="language-text">Will DROP 44 tables, empty 20 checkpoint folders, and delete
+s3://ecom-landing-dev-4821/landing/ and s3://ecom-landing-dev-4821/control/.
+  dropped ecom_dev.bronze.clickstream_raw
+  ...
+  dropped ecom_dev.ops.run_state
+Reset done. Next: run the generator job, then the pipeline for each day, oldest first.</code></pre></div></article><p class="cap">Example rows are real: the 100-orders-a-day demo run on Databricks (catalog ecom_dev, delivery days 2026-12-10 to 2026-12-13). Customer names and products are made up by the generator.</p></div></section>
+
+<section class="band alt" id="functions"><div class="wrap"><h2>Every function (2)</h2><p>Read straight from the code: the name, its description, and the code itself behind "Show the code".</p><div class="fns"><article class="fn"><h3><code>run(cmd: list) -&gt; str</code></h3><p>Run a command line tool (databricks / aws), print it, stop if it fails, return its output.</p><details><summary>Show the code (7 lines)</summary><div class="code"><pre><code class="language-python">def run(cmd: list) -&gt; str:
+    &quot;&quot;&quot;Run a command line tool (databricks / aws), print it, stop if it fails, return its output.&quot;&quot;&quot;
+    print(&quot;  $ &quot; + &quot; &quot;.join(cmd))
+    out = subprocess.run(cmd, capture_output=True, text=True)
+    if out.returncode:
+        sys.exit(out.stderr.strip())
+    return out.stdout</code></pre></div></details></article><article class="fn"><h3><code>main() -&gt; None</code></h3><p>List what will be deleted, ask for confirmation, then delete it in 3 steps.</p><details><summary>Show the code (39 lines)</summary><div class="code"><pre><code class="language-python">def main() -&gt; None:
+    &quot;&quot;&quot;List what will be deleted, ask for confirmation, then delete it in 3 steps.&quot;&quot;&quot;
+    p = argparse.ArgumentParser()
+    p.add_argument(&quot;--catalog&quot;, required=True)
+    p.add_argument(&quot;--bucket&quot;, required=True)
+    p.add_argument(&quot;--yes&quot;, action=&quot;store_true&quot;, help=&quot;do not ask for confirmation&quot;)
+    a = p.parse_args()
+    if not a.catalog.endswith(&quot;_dev&quot;):
+        sys.exit(f&quot;Refusing: {a.catalog} is not a _dev catalog.&quot;)
+
+    # what will be deleted
+    tables = []
+    for schema in SCHEMAS:
+        for row in query(f&quot;SHOW TABLES IN {a.catalog}.{schema}&quot;):
+            tables.append(f&quot;{a.catalog}.{schema}.{row[1]}&quot;)
+    volume = f&quot;dbfs:/Volumes/{a.catalog}/ops/checkpoints&quot;
+    text = run([&quot;databricks&quot;, &quot;fs&quot;, &quot;ls&quot;, volume, &quot;-o&quot;, &quot;json&quot;])
+    listing = json.loads(text[text.find(&quot;[&quot;):] or &quot;[]&quot;)       # skip any tip line the CLI prints first
+    folders = []
+    for item in listing:
+        folders.append(item[&quot;name&quot;] if isinstance(item, dict) else str(item))
+    print(f&quot;\nWill DROP {len(tables)} tables, empty {len(folders)} checkpoint folders, and delete &quot;
+          f&quot;s3://{a.bucket}/landing/ and s3://{a.bucket}/control/.&quot;)
+    if not a.yes:
+        typed = input(f&quot;Type the catalog name ({a.catalog}) to continue: &quot;)
+        if typed.strip() != a.catalog:
+            sys.exit(&quot;Stopped: nothing was deleted.&quot;)
+
+    # 1. tables
+    for table in tables:
+        query(f&quot;DROP TABLE IF EXISTS {table}&quot;)
+        print(f&quot;  dropped {table}&quot;)
+    # 2. checkpoints
+    for name in folders:
+        run([&quot;databricks&quot;, &quot;fs&quot;, &quot;rm&quot;, &quot;-r&quot;, f&quot;{volume}/{name.strip(&#x27;/&#x27;)}&quot;])
+    # 3. raw files and manifests
+    run([&quot;aws&quot;, &quot;s3&quot;, &quot;rm&quot;, f&quot;s3://{a.bucket}/landing/&quot;, &quot;--recursive&quot;, &quot;--only-show-errors&quot;])
+    run([&quot;aws&quot;, &quot;s3&quot;, &quot;rm&quot;, f&quot;s3://{a.bucket}/control/&quot;, &quot;--recursive&quot;, &quot;--only-show-errors&quot;])
+    print(&quot;\nReset done. Next: run the generator job, then the pipeline for each day, oldest first.&quot;)</code></pre></div></details></article></div></div></section>
+
+<footer class="band"><div class="wrap"><h2>Guides for the other files</h2><nav class="series"><a href="https://claude.ai/artifact/XCWTN2w8f6adwvbiMGy2Nc">Generator</a><a href="https://claude.ai/artifact/2FjyXWg335tn6KCzTieC9S">common.py</a><a href="https://claude.ai/artifact/9xEGXXRzJRJt6qCdpPQ1Ea">1 ingest.py</a><a href="https://claude.ai/artifact/EE7DkUJA9cwsGXLyXW7bpr">2 silver.py</a><a href="https://claude.ai/artifact/5QKDHvSvzhQpJTjw6UMWoe">3 cdc.py</a><a href="https://claude.ai/artifact/4rPza1K7pn4XZxqN1qsGQx">4 gold.py</a><a href="https://claude.ai/artifact/LTMnEaQsr1b6ZB5Hdk1QbE">5 marts.py</a><a href="https://claude.ai/artifact/88Jc8LQS8KAiRz1Th6y433">6 dq.py</a><a href="https://claude.ai/artifact/2ut1dHtWj1QNHVLKMJtNhg">tools/run_local.py</a><a href="https://claude.ai/artifact/Cow4KhdMxQBYKAiCii6Boa">tools/dbsql.py</a><span class="here">tools/reset_dev.py</span><a href="https://claude.ai/artifact/9XivzQii4VeGw1h11bUozK">DAG daily</a><a href="https://claude.ai/artifact/5thF5f6FBhdFxroyjsZ5GB">DAG backfill</a></nav></div></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+{
+  if (window.hljs) document.querySelectorAll('pre code').forEach(b => hljs.highlightElement(b));
+  document.querySelectorAll('button.copy').forEach(btn => btn.addEventListener('click', async () => {
+    const text = btn.parentElement.querySelector('code').textContent;
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+    catch (e) { btn.textContent = 'Select and copy'; }
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+  }));
+}
+</script>
+</body>
+</html>

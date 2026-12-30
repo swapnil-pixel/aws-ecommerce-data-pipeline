@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gold.py code guide</title>
+<meta name="claude:search" content="Visual guide to the gold facts task: point-in-time join to customer versions, FX as-of conversion to INR, coupon range join, MERGE upserts, shipment events across days and sessionization of clicks, with real rows.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--card:#121d48;--card2:#19275c;--ink:#eef1fb;--mute:#aab4d8;--line:#2b3b7a;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c;--code:#070d24}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,50px);font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);font-weight:800;margin-bottom:18px}
+h3{font-size:19px;font-weight:700;margin-bottom:8px}
+p{margin:0 0 12px;max-width:72ch}
+a{color:var(--teal)}
+code{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:.92em;background:var(--card2);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.alt{background:var(--card)}
+.wrap{max-width:1240px;margin:0 auto}
+.kicker{color:var(--mute);font-size:15px;margin-bottom:10px}
+.hero h1 code{background:none;padding:0;font-size:.62em;color:var(--yel);display:block;margin-bottom:8px;font-family:"Red Hat Mono",monospace}
+.lead{font-size:clamp(18px,2vw,21px);max-width:62ch;margin:16px 0 26px}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 8px}
+.chip{padding:9px 14px;border-radius:999px;background:var(--card2);color:var(--mute);font-weight:700;font-size:15px}
+.chip.on{background:var(--yel);color:#0b1433}
+.chip.uses{background:var(--card2);color:var(--ink);box-shadow:inset 0 0 0 2px var(--teal)}
+.arr{color:var(--mute);font-weight:700}
+.stripnote{color:var(--mute);font-size:15px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:26px}
+.fact{background:var(--blue);border-radius:14px;padding:14px 16px}
+.fact span{display:block;font-size:14px;color:#dfe4ff}
+.fact b{font-family:"Red Hat Display",sans-serif;font-size:19px}
+.fact code{background:rgba(0,0,0,.25)}
+nav.toc{display:flex;gap:8px;overflow-x:auto;padding:12px max(5vw,16px);background:#0e1840;border-block:1px solid var(--line)}
+nav.toc a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:999px;background:var(--card2);font-weight:500;font-size:15px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--teal);color:#0b1433}
+.io{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:18px;align-items:stretch}
+.io .side{background:var(--card2);border-radius:16px;padding:18px 20px}
+.io .side h3{color:var(--teal)}
+.io .side.out h3{color:var(--yel)}
+.io ul{margin:0;padding-left:20px}.io li{margin:6px 0}
+.io .big{align-self:center;font-size:40px;color:var(--yel);font-weight:800}
+@media(max-width:720px){.io{grid-template-columns:1fr}.io .big{transform:rotate(90deg);justify-self:center}}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+ol.steps li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start;background:var(--card2);border-radius:14px;padding:14px 16px}
+.num{width:44px;height:44px;border-radius:50%;background:var(--teal);color:#0b1433;display:grid;place-items:center;font:800 20px "Red Hat Display",sans-serif}
+ol.steps p{margin:0;color:#d7ddf3}
+.ex{background:var(--card2);border-radius:16px;padding:20px;margin-bottom:18px}
+.ex h3{font-size:21px;margin-bottom:10px}
+.cap{color:var(--mute);font-size:14px;margin:14px 0 6px}
+.scroll{overflow-x:auto;border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--bg)}
+th{text-align:left;background:#22306a;color:#cfd6f5;font-weight:700;padding:8px 10px;white-space:nowrap}
+td{padding:7px 10px;border-top:1px solid var(--line);font-family:"Red Hat Mono",monospace;font-size:13.5px;white-space:nowrap}
+td.n{background:rgba(79,193,198,.22);color:#c9f6f7;font-weight:500}
+td.c{background:rgba(247,228,99,.2);color:#fff6b8;font-weight:500}
+td.d{background:rgba(232,69,44,.25);color:#ffd2c9;font-weight:500}
+td.k{font-weight:700;color:#fff}
+td.null{color:#6d78a6}
+.checks td{white-space:normal;font-family:"Red Hat Text",sans-serif;font-size:14.5px}
+.badge{display:inline-block;padding:3px 9px;border-radius:6px;font:700 12.5px "Red Hat Text",sans-serif}
+.badge.block{background:var(--red);color:#fff}.badge.warn{background:var(--yel);color:#0b1433}
+.legend{margin-top:12px;color:var(--mute);font-size:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.flow .box{background:var(--bg);border:2px solid var(--teal);border-radius:12px;padding:10px 12px;display:grid}
+.flow .box span{color:var(--mute);font-size:14px}
+.note{border-left:4px solid var(--yel);padding:8px 14px;background:rgba(247,228,99,.08);border-radius:0 10px 10px 0;margin-top:12px}
+.marks{display:flex;gap:8px;flex-wrap:wrap;font-size:14px;margin-bottom:18px}
+.marks span{padding:3px 10px;border-radius:6px}
+.mn{background:rgba(79,193,198,.22)}.mc{background:rgba(247,228,99,.2)}.md{background:rgba(232,69,44,.25)}
+.fns{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:14px}
+.fn{background:var(--card2);border-radius:14px;padding:16px 18px;border-top:4px solid var(--teal)}
+.fn h3 code{background:none;padding:0;color:var(--yel);font-size:15px;font-weight:500}
+.fn p{font-size:15px;color:#d7ddf3}
+.eg{background:var(--bg);border-radius:8px;padding:8px 10px}
+.eg span{color:var(--teal);font-weight:700;margin-right:4px}
+details summary{cursor:pointer;color:var(--teal);font-weight:500;padding:6px 0;min-height:32px}
+.code{position:relative;margin:10px 0}
+.code pre{margin:0;background:var(--code);border-radius:10px;padding:14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+.code pre code{background:none;padding:0;font-size:13.5px;white-space:pre}
+.hljs{background:transparent}
+button.copy{position:absolute;right:8px;top:8px;background:var(--teal);color:#0b1433;border:0;border-radius:8px;padding:8px 14px;font:700 14px "Red Hat Text",sans-serif;cursor:pointer;min-height:36px}
+button.copy:focus-visible,nav a:focus-visible,summary:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+nav.series{display:flex;flex-wrap:wrap;gap:8px}
+nav.series a,nav.series span{padding:8px 12px;border-radius:10px;background:var(--card2);color:var(--ink);text-decoration:none;font-size:15px}
+nav.series .here{background:var(--yel);color:#0b1433;font-weight:700}
+footer{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<header class="band hero"><div class="wrap">
+<p class="kicker">E-commerce data platform v2 · code guide</p>
+<h1><code>src/ecom/gold.py</code>Task 4: the fact tables</h1>
+<p class="lead">Joins today&#x27;s silver events to the dimensions, converts every amount to INR and MERGEs them into 6 fact tables. A late, older version can never overwrite a newer row.</p>
+<div class="strip"><span class="chip">Generator</span><span class="arr">→</span><span class="chip">S3 landing</span><span class="arr">→</span><span class="chip">1 ingest</span><span class="arr">→</span><span class="chip">2 silver</span><span class="arr">→</span><span class="chip">3 cdc</span><span class="arr">→</span><span class="chip on">4 gold</span><span class="arr">→</span><span class="chip">5 marts</span><span class="arr">→</span><span class="chip">6 dq</span></div><p class="stripnote">Fourth task. The marts (task 5) are built from these facts.</p>
+<div class="facts"><div class="fact"><span>Writes</span><b>6 fact tables</b></div><div class="fact"><span>Joins</span><b>point-in-time, FX as-of, coupon range</b></div><div class="fact"><span>Upsert</span><b>MERGE, newer version wins</b></div><div class="fact"><span>Sessions</span><b>30-minute gap rule</b></div></div>
+</div></header>
+<nav class="toc" aria-label="Sections"><a href="#io">In and out</a><a href="#steps">Step by step</a><a href="#examples">Worked examples</a><a href="#functions">Every function</a><a href="#try">Try it</a></nav>
+<section class="band" id="io"><div class="wrap">
+<h2>What goes in, what comes out</h2>
+<div class="io"><div class="side"><h3>Reads</h3><ul><li>Today&#x27;s <code>silver.order_items</code>, <code>payments</code>, <code>shipments</code>, <code>returns</code>, <code>web_events</code>, <code>inventory</code></li><li><code>gold.dim_customer</code>, <code>dim_product</code>, <code>dim_coupon</code>; <code>silver.fx_rates</code> (all days)</li></ul></div><div class="big" aria-hidden="true">→</div><div class="side out"><h3>Writes</h3><ul><li><code>fact_order_item</code>, <code>fact_payment</code>, <code>fact_shipment</code>, <code>fact_return</code>, <code>fact_web_session</code>, <code>fact_inventory_daily</code></li><li>Placeholder rows in <code>dim_customer</code> for unknown customers</li><li><code>ops.run_state</code>: the order dates touched (for task 5)</li></ul></div></div>
+<p class="note">Money stays in its own currency AND gets an INR column, so you can always check the conversion.</p>
+</div></section>
+<section class="band alt" id="steps"><div class="wrap"><h2>Step by step</h2><ol class="steps"><li><div class="num">1</div><div><h3>Placeholders for unknown customers</h3><p>A customer on today&#x27;s orders who is not in <code>dim_customer</code> gets a row with city &quot;Unknown&quot; and <code>is_inferred = true</code>.</p></div></li><li><div class="num">2</div><div><h3>Point-in-time join</h3><p>Each order line joins the customer version whose validity contains the order time: <code>order_ts &gt;= effective_from AND order_ts &lt; effective_to</code>.</p></div></li><li><div class="num">3</div><div><h3>FX as-of join</h3><p>The rate of the order&#x27;s currency on the order&#x27;s date. A day without a rate uses the latest earlier rate.</p></div></li><li><div class="num">4</div><div><h3>Coupon range join</h3><p>A coupon counts only if the order date is between <code>valid_from</code> and <code>valid_to</code> and the order reaches the minimum value.</p></div></li><li><div class="num">5</div><div><h3>Money</h3><p>INR amount, coupon discount, net, cost and margin per line.</p></div></li><li><div class="num">6</div><div><h3>Upsert</h3><p>MERGE by key: insert new rows, replace an existing row only if the incoming one is newer.</p></div></li><li><div class="num">7</div><div><h3>Shipments and sessions</h3><p>Shipment times from different days are combined in one row; clicks become sessions.</p></div></li></ol></div></section>
+<section class="band" id="examples"><div class="wrap"><h2>Worked examples with real data</h2>
+<div class="marks"><span class="mn">new</span><span class="mc">changed</span><span class="md">removed / bad</span><span>long hashes are shortened to 8 characters</span></div>
+<article class="ex"><h3>Point in time: each order keeps the city the customer had WHEN they ordered</h3><p>C0000016 moved from Chennai to Mumbai on 2026-12-11 00:00. The order of 12-10 points to version 1, every later order to version 2.</p><div class="scroll"><table><thead><tr><th>order_id</th><th>order_ts</th><th>version</th><th>city</th><th>customer_sk</th></tr></thead><tbody><tr><td>ORD-20261210-00000085</td><td>2026-12-10 09:21:56</td><td>1</td><td>Chennai</td><td>5529005827735374822</td></tr><tr><td>ORD-20261210-00000065</td><td>2026-12-10 18:46:50</td><td>1</td><td>Chennai</td><td>5529005827735374822</td></tr><tr><td>ORD-20261211-00000013</td><td>2026-12-11 08:18:13</td><td class="c">2</td><td class="c">Mumbai</td><td>-3018557597560820382</td></tr><tr><td>ORD-20261211-00000090</td><td>2026-12-11 21:28:05</td><td class="c">2</td><td class="c">Mumbai</td><td>-3018557597560820382</td></tr><tr><td>ORD-20261212-00000013</td><td>2026-12-12 12:52:22</td><td class="c">2</td><td class="c">Mumbai</td><td>-3018557597560820382</td></tr><tr><td>ORD-20261212-00000031</td><td>2026-12-12 21:03:24</td><td class="c">2</td><td class="c">Mumbai</td><td>-3018557597560820382</td></tr><tr><td>ORD-20261213-00000044</td><td>2026-12-13 13:50:10</td><td class="c">2</td><td class="c">Mumbai</td><td>-3018557597560820382</td></tr></tbody></table></div></article><article class="ex"><h3>FX: 12.68 SGD becomes 789.19 INR</h3><p class="cap">silver.fx_rates for SGD</p><div class="scroll"><table><thead><tr><th>rate_date</th><th>currency</th><th>inr_per_unit</th></tr></thead><tbody><tr><td>2026-12-10</td><td>SGD</td><td>61.8938</td></tr><tr><td>2026-12-11</td><td>SGD</td><td>62.2075</td></tr><tr><td>2026-12-12</td><td>SGD</td><td class="c">62.2389</td></tr><tr><td>2026-12-13</td><td>SGD</td><td>61.8639</td></tr></tbody></table></div><p class="cap">gold.fact_order_item: 12.68 × 62.2389 = 789.19; margin = 789.19 − 478.63 = 310.56</p><div class="scroll"><table><thead><tr><th>order_id</th><th>currency</th><th>line_amount</th><th>fx_rate</th><th>line_amount_inr</th><th>cost_inr</th><th>margin_inr</th></tr></thead><tbody><tr><td>ORD-20261212-00000013</td><td>SGD</td><td>12.68</td><td>62.2389</td><td class="n">789.19</td><td>478.63</td><td class="n">310.56</td></tr></tbody></table></div></article><article class="ex"><h3>Coupon range join: valid dates AND minimum order value</h3><div class="scroll"><table><thead><tr><th>coupon</th><th>discount</th><th>minimum order</th><th>valid from</th><th>valid to</th></tr></thead><tbody><tr><td>APP5</td><td>5%</td><td>0</td><td>2026-11-01</td><td>2027-06-30</td></tr><tr><td>FLASH09</td><td>16%</td><td>2,250</td><td>2026-12-16</td><td>2026-12-21</td></tr></tbody></table></div><div class="scroll"><table><thead><tr><th>order_id</th><th>order_date</th><th>coupon_code</th><th>coupon_valid</th><th>line_amount_inr</th><th>coupon_discount_inr</th></tr></thead><tbody><tr><td>ORD-20261207-00000028</td><td>2026-12-07</td><td>APP5</td><td class="n">true</td><td>2269.00</td><td class="n">113.45</td></tr><tr><td>ORD-20261211-00000013</td><td>2026-12-11</td><td>FLASH09</td><td class="d">false</td><td>13118.00</td><td class="d">0.00</td></tr></tbody></table></div><p>FLASH09 was used on 12-11, before its start date 12-16, so no discount. APP5: 5% of 2,269.00 = 113.45.</p></article><article class="ex"><h3>Shipments: two days of events become one gold row</h3><p class="cap">silver.shipments: PACKED and SHIPPED on 12-11, DELIVERED on 12-12</p><div class="scroll"><table><thead><tr><th>ingest_date</th><th>shipment_id</th><th>packed_ts</th><th>shipped_ts</th><th>delivered_ts</th></tr></thead><tbody><tr><td>2026-12-11</td><td>SHP-20261210-00000065</td><td>2026-12-11 05:08:02</td><td>2026-12-11 09:19:09</td><td class="null">NULL</td></tr><tr><td>2026-12-12</td><td>SHP-20261210-00000065</td><td class="null">NULL</td><td class="null">NULL</td><td>2026-12-12 10:16:29</td></tr></tbody></table></div><p class="cap">gold.fact_shipment after both runs: coalesce(new time, old time) keeps every known time</p><div class="scroll"><table><thead><tr><th>shipment_id</th><th>packed_ts</th><th>shipped_ts</th><th>delivered_ts</th><th>promised_delivery_date</th><th>on_time</th></tr></thead><tbody><tr><td>SHP-20261210-00000065</td><td>2026-12-11 05:08:02</td><td>2026-12-11 09:19:09</td><td class="n">2026-12-12 10:16:29</td><td>2026-12-14</td><td class="n">true</td></tr></tbody></table></div></article><article class="ex"><h3>Sessions: a gap of more than 30 minutes starts a new visit</h3><p>Visitor V000000002 on 12-12: three clicks around 18:17, then nothing for almost 2 hours, then six clicks ending in a purchase. That is 2 sessions.</p><div class="scroll"><table><thead><tr><th>event_ts</th><th>event_type</th><th>gap to previous click</th><th>new_session</th><th>session_no</th></tr></thead><tbody><tr><td>2026-12-12 18:17:34</td><td>page_view</td><td>– (first)</td><td class="n">1</td><td>1</td></tr><tr><td>2026-12-12 18:19:01</td><td>page_view</td><td>87 s</td><td>0</td><td>1</td></tr><tr><td>2026-12-12 18:20:28</td><td>add_to_cart</td><td>87 s</td><td>0</td><td>1</td></tr><tr><td>2026-12-12 20:13:30</td><td>page_view</td><td class="c">6,782 s (&gt; 1,800)</td><td class="n">1</td><td class="c">2</td></tr><tr><td>2026-12-12 20:15:15</td><td>page_view</td><td>105 s</td><td>0</td><td>2</td></tr><tr><td>2026-12-12 20:17:00</td><td>page_view</td><td>105 s</td><td>0</td><td>2</td></tr><tr><td>2026-12-12 20:18:45</td><td>add_to_cart</td><td>105 s</td><td>0</td><td>2</td></tr><tr><td>2026-12-12 20:20:30</td><td>checkout_start</td><td>105 s</td><td>0</td><td>2</td></tr><tr><td>2026-12-12 20:22:15</td><td>purchase</td><td>105 s</td><td>0</td><td>2</td></tr></tbody></table></div><p class="cap">gold.fact_web_session: session 2 of V000000002</p><div class="scroll"><table><thead><tr><th>session_id</th><th>visitor_id</th><th>session_start</th><th>session_end</th><th>duration_sec</th><th>events</th><th>page_views</th><th>reached_cart</th><th>reached_checkout</th><th>purchased</th></tr></thead><tbody><tr><td>V000000002-20261212201330</td><td>V000000002</td><td>2026-12-12 20:13:30</td><td>2026-12-12 20:22:15</td><td>525</td><td>6</td><td>3</td><td>true</td><td>true</td><td>true</td></tr></tbody></table></div><p><code>lag()</code> gives the previous click&#x27;s time; a running <code>sum(new_session)</code> numbers the sessions.</p></article><p class="cap">Example rows are real: the 100-orders-a-day demo run on Databricks (catalog ecom_dev, delivery days 2026-12-10 to 2026-12-13). Customer names and products are made up by the generator.</p></div></section>
+
+<section class="band alt" id="functions"><div class="wrap"><h2>Every function (11)</h2><p>Read straight from the code: the name, its description, and the code itself behind "Show the code".</p><div class="fns"><article class="fn"><h3><code>date_key(column) -&gt; F.Column</code></h3><p>2026-12-10 -&gt; 20261210 (the key of dim_date).</p><p class="eg"><span>Example</span> <code>date_key(2026-12-10)</code> → 20261210</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def date_key(column) -&gt; F.Column:
+    &quot;&quot;&quot;2026-12-10 -&gt; 20261210 (the key of dim_date).&quot;&quot;&quot;
+    return F.date_format(column, &quot;yyyyMMdd&quot;).cast(&quot;int&quot;)</code></pre></div></details></article><article class="fn"><h3><code>upsert(ctx: Ctx, df: DataFrame, table: str, keys: list, newer: str = None, cluster_by: list = None) -&gt; None</code></h3><p>MERGE df into table on <code>keys</code>: insert new rows; replace an existing row only if the
+incoming row is newer (its <code>newer</code> column is greater).</p><details><summary>Show the code (22 lines)</summary><div class="code"><pre><code class="language-python">def upsert(ctx: Ctx, df: DataFrame, table: str, keys: list, newer: str = None, cluster_by: list = None) -&gt; None:
+    &quot;&quot;&quot;MERGE df into table on `keys`: insert new rows; replace an existing row only if the
+    incoming row is newer (its `newer` column is greater).&quot;&quot;&quot;
+    # build the three parts of the MERGE SQL from the column names:
+    # ON t.k1 = s.k1 AND ... / SET t.c = s.c, ... / INSERT (c, ...) VALUES (s.c, ...)
+    on_parts = []
+    for k in keys:
+        on_parts.append(f&quot;t.{k} = s.{k}&quot;)
+    set_parts = []
+    for c in df.columns:
+        set_parts.append(f&quot;t.{c} = s.{c}&quot;)
+    value_parts = []
+    for c in df.columns:
+        value_parts.append(f&quot;s.{c}&quot;)
+    # with `newer`, an older version arriving late never overwrites a newer row
+    when_matched = &quot;WHEN MATCHED&quot;
+    if newer:
+        when_matched = f&quot;WHEN MATCHED AND s.{newer} &gt; t.{newer}&quot;
+    merge(ctx, df, table, &quot; AND &quot;.join(on_parts),
+          f&quot;{when_matched} THEN UPDATE SET {&#x27;, &#x27;.join(set_parts)}&quot;,
+          f&quot;WHEN NOT MATCHED THEN INSERT ({&#x27;, &#x27;.join(df.columns)}) VALUES ({&#x27;, &#x27;.join(value_parts)})&quot;,
+          cluster_by)</code></pre></div></details></article><article class="fn"><h3><code>fx_calendar(ctx: Ctx, dates: DataFrame) -&gt; DataFrame</code></h3><p>One rate per currency per DAY (columns fx_date, currency, fx_rate), for every day
+from the earliest to the latest date we need. A day with no rate takes the latest
+earlier rate (carried forward); days before the first known rate take the first rate.</p><p class="eg"><span>Example</span> SGD has rates for 12-10 to 12-13 → one row per day; a missing day copies the day before</p><details><summary>Show the code (32 lines)</summary><div class="code"><pre><code class="language-python">def fx_calendar(ctx: Ctx, dates: DataFrame) -&gt; DataFrame:
+    &quot;&quot;&quot;One rate per currency per DAY (columns fx_date, currency, fx_rate), for every day
+    from the earliest to the latest date we need. A day with no rate takes the latest
+    earlier rate (carried forward); days before the first known rate take the first rate.&quot;&quot;&quot;
+    # all rates we have, up to today (never use a rate from the future)
+    fx = ctx.spark.table(ctx.t(&quot;silver&quot;, &quot;fx_rates&quot;)).select(&quot;rate_date&quot;, &quot;currency&quot;, &quot;inr_per_unit&quot;)
+    fx = fx.where(F.col(&quot;rate_date&quot;) &lt;= F.lit(ctx.ds).cast(&quot;date&quot;))
+
+    # the range of days: from the earliest needed date (or first rate) to the latest (or today)
+    # work out the first and last day the calendar must cover
+    first_rate_day = fx.agg(F.min(&quot;rate_date&quot;)).first()[0]
+    date_column = dates.columns[0]
+    lowest, highest = dates.agg(F.min(date_column), F.max(date_column)).first()
+    start_day = first_rate_day
+    if lowest is not None and (start_day is None or lowest &lt; start_day):
+        start_day = lowest
+    end_day = ctx.d
+    if highest is not None and highest &gt; end_day:
+        end_day = highest
+
+    # every (day, currency) pair, with the rate where one exists that day (else NULL)
+    days = ctx.spark.sql(f&quot;SELECT explode(sequence(DATE&#x27;{start_day}&#x27;, DATE&#x27;{end_day}&#x27;)) AS day&quot;)
+    grid = days.crossJoin(fx.select(&quot;currency&quot;).distinct())
+    grid = grid.join(fx.withColumnRenamed(&quot;rate_date&quot;, &quot;day&quot;), [&quot;day&quot;, &quot;currency&quot;], &quot;left&quot;)
+
+    # fill the NULLs: last known rate up to this day; if none yet, the first rate after it
+    up_to_today = Window.partitionBy(&quot;currency&quot;).orderBy(&quot;day&quot;).rowsBetween(Window.unboundedPreceding, 0)
+    from_today = Window.partitionBy(&quot;currency&quot;).orderBy(&quot;day&quot;).rowsBetween(0, Window.unboundedFollowing)
+    last_known = F.last(&quot;inr_per_unit&quot;, ignorenulls=True).over(up_to_today)
+    next_known = F.first(&quot;inr_per_unit&quot;, ignorenulls=True).over(from_today)
+    grid = grid.withColumn(&quot;rate&quot;, F.coalesce(last_known, next_known))
+    return grid.select(F.col(&quot;day&quot;).alias(&quot;fx_date&quot;), &quot;currency&quot;, F.col(&quot;rate&quot;).alias(&quot;fx_rate&quot;))</code></pre></div></details></article><article class="fn"><h3><code>add_inferred_customers(ctx: Ctx, lines: DataFrame) -&gt; int</code></h3><p>Customers on today&#x27;s orders who are not in dim_customer yet get a placeholder row.</p><details><summary>Show the code (38 lines)</summary><div class="code"><pre><code class="language-python">def add_inferred_customers(ctx: Ctx, lines: DataFrame) -&gt; int:
+    &quot;&quot;&quot;Customers on today&#x27;s orders who are not in dim_customer yet get a placeholder row.&quot;&quot;&quot;
+    dim_table = ctx.t(&quot;gold&quot;, &quot;dim_customer&quot;)
+    # customers on today&#x27;s orders that dim_customer does not have (left_anti = no match)
+    known = ctx.spark.table(dim_table).select(&quot;customer_id&quot;).distinct()
+    missing = lines.select(&quot;customer_id&quot;).distinct().join(known, &quot;customer_id&quot;, &quot;left_anti&quot;)
+    n = missing.count()
+    # one placeholder row per missing customer: city etc. &quot;Unknown&quot;, is_inferred = true, version 1
+    if n:
+        rows = missing.withColumn(&quot;effective_from&quot;, F.to_timestamp(F.lit(FAR_PAST)))
+        rows = rows.withColumn(&quot;customer_sk&quot;, customer_sk(&quot;customer_id&quot;, &quot;effective_from&quot;))
+        rows = rows.select(
+            &quot;customer_sk&quot;,
+            &quot;customer_id&quot;,
+            F.lit(None).cast(&quot;string&quot;).alias(&quot;first_name&quot;),
+            F.lit(None).cast(&quot;string&quot;).alias(&quot;last_name&quot;),
+            F.lit(None).cast(&quot;string&quot;).alias(&quot;email&quot;),
+            F.lit(None).cast(&quot;string&quot;).alias(&quot;phone&quot;),
+            F.lit(None).cast(&quot;boolean&quot;).alias(&quot;marketing_opt_in&quot;),
+            F.lit(&quot;Unknown&quot;).alias(&quot;city&quot;),
+            F.lit(&quot;Unknown&quot;).alias(&quot;state&quot;),
+            F.lit(&quot;Unknown&quot;).alias(&quot;country&quot;),
+            F.lit(&quot;Unknown&quot;).alias(&quot;loyalty_tier&quot;),
+            F.lit(None).cast(&quot;date&quot;).alias(&quot;signup_date&quot;),
+            &quot;effective_from&quot;,
+            F.to_timestamp(F.lit(FAR_FUTURE)).alias(&quot;effective_to&quot;),
+            F.lit(True).alias(&quot;is_current&quot;),
+            F.lit(False).alias(&quot;is_deleted&quot;),
+            F.lit(None).cast(&quot;timestamp&quot;).alias(&quot;deleted_at&quot;),
+            F.lit(None).cast(&quot;string&quot;).alias(&quot;record_hash&quot;),
+            F.lit(None).cast(&quot;string&quot;).alias(&quot;type1_hash&quot;),
+            F.lit(1).alias(&quot;version&quot;),
+            F.lit(True).alias(&quot;is_inferred&quot;),
+            F.current_timestamp().alias(&quot;loaded_at&quot;))
+        # add the placeholders to dim_customer
+        rows.select(*DIM_CUSTOMER_COLUMNS).write.format(&quot;delta&quot;).mode(&quot;append&quot;).saveAsTable(dim_table)
+    print(f&quot;inferred customers added: {n}&quot;)
+    return n</code></pre></div></details></article><article class="fn"><h3><code>build_order_items(ctx: Ctx) -&gt; list</code></h3><p>fact_order_item: one row per order line, in INR, with the customer version, cost,
+coupon and margin. Returns the order dates this delivery touched.</p><details><summary>Show the code (62 lines)</summary><div class="code"><pre><code class="language-python">def build_order_items(ctx: Ctx) -&gt; list:
+    &quot;&quot;&quot;fact_order_item: one row per order line, in INR, with the customer version, cost,
+    coupon and margin. Returns the order dates this delivery touched.&quot;&quot;&quot;
+    # today&#x27;s order lines from silver
+    lines = read_day(ctx, &quot;silver&quot;, &quot;order_items&quot;)
+    inferred = add_inferred_customers(ctx, lines)
+    # the 4 tables we join to: customer versions, product cost, coupons, FX calendar
+    customers = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;dim_customer&quot;)).select(
+        F.col(&quot;customer_id&quot;).alias(&quot;c_id&quot;), &quot;customer_sk&quot;, &quot;effective_from&quot;, &quot;effective_to&quot;)
+    products = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;dim_product&quot;)).select(&quot;product_id&quot;, &quot;cost_price_inr&quot;)
+    coupons = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;dim_coupon&quot;)).select(
+        &quot;coupon_code&quot;, &quot;discount_pct&quot;, &quot;min_order_value_inr&quot;, &quot;valid_from&quot;, &quot;valid_to&quot;)
+    fx = F.broadcast(fx_calendar(ctx, lines.select(&quot;order_date&quot;)))      # small table: send it to every worker
+
+    # point in time: the customer version whose validity period contains the order time
+    same_customer = lines[&quot;customer_id&quot;] == customers[&quot;c_id&quot;]
+    valid_at_order_time = (lines[&quot;order_ts&quot;] &gt;= customers[&quot;effective_from&quot;]) &amp; (lines[&quot;order_ts&quot;] &lt; customers[&quot;effective_to&quot;])
+    j = lines.join(customers, same_customer &amp; valid_at_order_time, &quot;left&quot;)
+    # product cost (left join: a line with an unknown product is kept)
+    j = j.join(products, &quot;product_id&quot;, &quot;left&quot;)
+    # the rate of the order&#x27;s currency on the order&#x27;s date
+    j = j.join(fx, (lines[&quot;currency&quot;] == fx[&quot;currency&quot;]) &amp; (lines[&quot;order_date&quot;] == fx[&quot;fx_date&quot;]), &quot;left&quot;)
+    j = j.drop(fx[&quot;currency&quot;])
+    # money in INR = money in the order currency x rate
+    j = j.withColumn(&quot;line_amount_inr&quot;, (F.col(&quot;line_amount&quot;) * F.col(&quot;fx_rate&quot;)).cast(MONEY))
+
+    # coupon: valid on the order date (range join) and the whole order reaches the minimum
+    j = j.join(F.broadcast(coupons), &quot;coupon_code&quot;, &quot;left&quot;)
+    # order total = sum of all lines of the same order (a window keeps one row per line)
+    j = j.withColumn(&quot;order_amount_inr&quot;, F.sum(&quot;line_amount_inr&quot;).over(Window.partitionBy(&quot;order_id&quot;)))
+    j = j.withColumn(&quot;coupon_valid&quot;, F.col(&quot;coupon_code&quot;).isNotNull()
+                     &amp; F.col(&quot;order_date&quot;).between(F.col(&quot;valid_from&quot;), F.col(&quot;valid_to&quot;))
+                     &amp; (F.col(&quot;order_amount_inr&quot;) &gt;= F.col(&quot;min_order_value_inr&quot;)))
+    # the coupon&#x27;s % off each line; 0 if the coupon is not valid
+    discount = F.when(F.col(&quot;coupon_valid&quot;), F.col(&quot;line_amount_inr&quot;) * F.col(&quot;discount_pct&quot;) / 100).otherwise(0)
+    j = j.withColumn(&quot;coupon_discount_inr&quot;, discount.cast(MONEY))
+    j = j.withColumn(&quot;net_amount_inr&quot;, (F.col(&quot;line_amount_inr&quot;) - F.col(&quot;coupon_discount_inr&quot;)).cast(MONEY))
+    # cost and margin (profit) of the line
+    j = j.withColumn(&quot;cost_inr&quot;, (F.col(&quot;cost_price_inr&quot;) * F.col(&quot;quantity&quot;)).cast(MONEY))
+    j = j.withColumn(&quot;margin_inr&quot;, (F.col(&quot;net_amount_inr&quot;) - F.col(&quot;cost_inr&quot;)).cast(MONEY))
+
+    fact = j.select(
+        # the final columns of fact_order_item, in order
+        &quot;order_id&quot;, &quot;line_no&quot;, &quot;customer_id&quot;, &quot;customer_sk&quot;, &quot;product_id&quot;,
+        date_key(&quot;order_date&quot;).alias(&quot;date_key&quot;), &quot;order_date&quot;, &quot;order_ts&quot;, &quot;channel&quot;, &quot;currency&quot;,
+        &quot;quantity&quot;, &quot;unit_price&quot;, &quot;discount&quot;, &quot;line_amount&quot;,
+        F.col(&quot;fx_rate&quot;).cast(&quot;decimal(12,4)&quot;).alias(&quot;fx_rate&quot;), &quot;line_amount_inr&quot;, &quot;coupon_code&quot;,
+        F.coalesce(&quot;coupon_valid&quot;, F.lit(False)).alias(&quot;coupon_valid&quot;), &quot;coupon_discount_inr&quot;,
+        &quot;net_amount_inr&quot;, &quot;cost_inr&quot;, &quot;margin_inr&quot;, &quot;status&quot;, &quot;updated_at&quot;,
+        F.lit(ctx.ds).cast(&quot;date&quot;).alias(&quot;ingest_date&quot;))
+    # insert new lines; replace a line only with a newer version (updated_at)
+    upsert(ctx, fact, ctx.t(&quot;gold&quot;, &quot;fact_order_item&quot;), [&quot;order_id&quot;, &quot;line_no&quot;], newer=&quot;updated_at&quot;,
+           cluster_by=[&quot;order_date&quot;, &quot;product_id&quot;])
+
+    # the order dates of today&#x27;s lines: task 5 rebuilds the marts for exactly these dates
+    touched = []
+    for row in lines.select(&quot;order_date&quot;).distinct().collect():
+        touched.append(row[0].isoformat())
+    touched = sorted(touched)
+    save_state(ctx, &quot;touched_order_dates&quot;, touched)       # task 5 rebuilds these dates
+    save_state(ctx, &quot;inferred_customers&quot;, inferred)
+    return touched</code></pre></div></details></article><article class="fn"><h3><code>build_payments(ctx: Ctx) -&gt; None</code></h3><p>fact_payment: today&#x27;s payment events converted to INR, MERGEd by payment_id (newer event wins).</p><details><summary>Show the code (13 lines)</summary><div class="code"><pre><code class="language-python">def build_payments(ctx: Ctx) -&gt; None:
+    &quot;&quot;&quot;fact_payment: today&#x27;s payment events converted to INR, MERGEd by payment_id (newer event wins).&quot;&quot;&quot;
+    # today&#x27;s payment events + the rate of their currency on their date
+    pay = read_day(ctx, &quot;silver&quot;, &quot;payments&quot;)
+    fx = F.broadcast(fx_calendar(ctx, pay.select(&quot;event_date&quot;)))
+    j = pay.join(fx, (pay[&quot;currency&quot;] == fx[&quot;currency&quot;]) &amp; (pay[&quot;event_date&quot;] == fx[&quot;fx_date&quot;]), &quot;left&quot;)
+    j = j.drop(fx[&quot;currency&quot;])
+    fact = j.select(
+        &quot;payment_id&quot;, &quot;order_id&quot;, &quot;attempt_no&quot;, &quot;method&quot;, &quot;amount&quot;, &quot;currency&quot;,
+        (F.col(&quot;amount&quot;) * F.col(&quot;fx_rate&quot;)).cast(MONEY).alias(&quot;amount_inr&quot;), &quot;status&quot;, &quot;failure_reason&quot;,
+        &quot;event_ts&quot;, &quot;event_date&quot;, date_key(&quot;event_date&quot;).alias(&quot;date_key&quot;),
+        F.lit(ctx.ds).cast(&quot;date&quot;).alias(&quot;ingest_date&quot;))
+    upsert(ctx, fact, ctx.t(&quot;gold&quot;, &quot;fact_payment&quot;), [&quot;payment_id&quot;], newer=&quot;event_ts&quot;)</code></pre></div></details></article><article class="fn"><h3><code>build_shipments(ctx: Ctx) -&gt; None</code></h3><p>One row per shipment. A time that is already known is never overwritten with NULL:
+coalesce(new value, old value).</p><details><summary>Show the code (26 lines)</summary><div class="code"><pre><code class="language-python">def build_shipments(ctx: Ctx) -&gt; None:
+    &quot;&quot;&quot;One row per shipment. A time that is already known is never overwritten with NULL:
+    coalesce(new value, old value).&quot;&quot;&quot;
+    s = read_day(ctx, &quot;silver&quot;, &quot;shipments&quot;).drop(&quot;ingest_date&quot;)
+    table = ctx.t(&quot;gold&quot;, &quot;fact_shipment&quot;)
+    if not ctx.exists(table):
+        # first run: create the table, with the delivery date and on-time flag
+        first = s.withColumn(&quot;delivered_date&quot;, F.to_date(&quot;delivered_ts&quot;))
+        first = first.withColumn(&quot;on_time&quot;, F.col(&quot;delivered_date&quot;) &lt;= F.col(&quot;promised_delivery_date&quot;))
+        first = first.withColumn(&quot;last_ingest_date&quot;, F.lit(ctx.ds).cast(&quot;date&quot;))
+        first.write.format(&quot;delta&quot;).saveAsTable(table)
+        return
+    # later runs: fill in the times that arrived today, keep the ones already known
+    merge(ctx, s, table, &quot;t.shipment_id = s.shipment_id&quot;,
+          &quot;WHEN MATCHED THEN UPDATE SET &quot;
+          &quot;t.packed_ts = coalesce(s.packed_ts, t.packed_ts), &quot;
+          &quot;t.shipped_ts = coalesce(s.shipped_ts, t.shipped_ts), &quot;
+          &quot;t.delivered_ts = coalesce(s.delivered_ts, t.delivered_ts), &quot;
+          &quot;t.delivered_date = to_date(coalesce(s.delivered_ts, t.delivered_ts)), &quot;
+          &quot;t.on_time = to_date(coalesce(s.delivered_ts, t.delivered_ts)) &lt;= t.promised_delivery_date, &quot;
+          f&quot;t.last_ingest_date = DATE&#x27;{ctx.ds}&#x27;&quot;,
+          &quot;WHEN NOT MATCHED THEN INSERT (shipment_id, order_id, warehouse_id, carrier, promised_delivery_date, &quot;
+          &quot;packed_ts, shipped_ts, delivered_ts, delivered_date, on_time, last_ingest_date) &quot;
+          &quot;VALUES (s.shipment_id, s.order_id, s.warehouse_id, s.carrier, s.promised_delivery_date, &quot;
+          &quot;s.packed_ts, s.shipped_ts, s.delivered_ts, to_date(s.delivered_ts), &quot;
+          f&quot;to_date(s.delivered_ts) &lt;= s.promised_delivery_date, DATE&#x27;{ctx.ds}&#x27;)&quot;)</code></pre></div></details></article><article class="fn"><h3><code>build_returns(ctx: Ctx) -&gt; None</code></h3><p>fact_return: today&#x27;s returns, refund converted to INR, MERGEd by return_id (newer wins).</p><details><summary>Show the code (13 lines)</summary><div class="code"><pre><code class="language-python">def build_returns(ctx: Ctx) -&gt; None:
+    &quot;&quot;&quot;fact_return: today&#x27;s returns, refund converted to INR, MERGEd by return_id (newer wins).&quot;&quot;&quot;
+    # today&#x27;s returns + the rate of their currency on the return date
+    r = read_day(ctx, &quot;silver&quot;, &quot;returns&quot;)
+    fx = F.broadcast(fx_calendar(ctx, r.select(&quot;return_date&quot;)))
+    j = r.join(fx, (r[&quot;currency&quot;] == fx[&quot;currency&quot;]) &amp; (r[&quot;return_date&quot;] == fx[&quot;fx_date&quot;]), &quot;left&quot;)
+    j = j.drop(fx[&quot;currency&quot;])
+    fact = j.select(
+        &quot;return_id&quot;, &quot;order_id&quot;, &quot;line_no&quot;, &quot;product_id&quot;, &quot;quantity_returned&quot;, &quot;reason&quot;, &quot;refund_amount&quot;,
+        &quot;currency&quot;, (F.col(&quot;refund_amount&quot;) * F.col(&quot;fx_rate&quot;)).cast(MONEY).alias(&quot;refund_inr&quot;),
+        &quot;return_ts&quot;, &quot;return_date&quot;, date_key(&quot;return_date&quot;).alias(&quot;date_key&quot;),
+        F.lit(ctx.ds).cast(&quot;date&quot;).alias(&quot;ingest_date&quot;))
+    upsert(ctx, fact, ctx.t(&quot;gold&quot;, &quot;fact_return&quot;), [&quot;return_id&quot;], newer=&quot;return_ts&quot;)</code></pre></div></details></article><article class="fn"><h3><code>build_sessions(ctx: Ctx) -&gt; None</code></h3><p>Clicks -&gt; sessions. A visitor&#x27;s clicks are sorted by time; a click more than 30 minutes
+after the previous one starts a new session.</p><details><summary>Show the code (38 lines)</summary><div class="code"><pre><code class="language-python">def build_sessions(ctx: Ctx) -&gt; None:
+    &quot;&quot;&quot;Clicks -&gt; sessions. A visitor&#x27;s clicks are sorted by time; a click more than 30 minutes
+    after the previous one starts a new session.&quot;&quot;&quot;
+    # today&#x27;s clicks
+    events = read_day(ctx, &quot;silver&quot;, &quot;web_events&quot;)
+    # each visitor&#x27;s clicks in time order; lag() = the previous click&#x27;s time
+    by_visitor = Window.partitionBy(&quot;visitor_id&quot;).orderBy(&quot;event_ts&quot;, &quot;event_id&quot;)
+    seconds_since_previous = F.col(&quot;event_ts&quot;).cast(&quot;long&quot;) - F.lag(&quot;event_ts&quot;).over(by_visitor).cast(&quot;long&quot;)
+    starts_session = seconds_since_previous.isNull() | (seconds_since_previous &gt; SESSION_GAP_SECONDS)
+    events = events.withColumn(&quot;new_session&quot;, F.when(starts_session, 1).otherwise(0))
+    # running total of new_session = the session number of each click (1, 1, 1, 2, 2, ...)
+    running = by_visitor.rowsBetween(Window.unboundedPreceding, 0)
+    events = events.withColumn(&quot;session_no&quot;, F.sum(&quot;new_session&quot;).over(running))
+
+    # one row per (visitor, session): when, how many clicks, how far down the funnel
+    sessions = events.groupBy(&quot;visitor_id&quot;, &quot;session_no&quot;).agg(
+        F.min(&quot;event_ts&quot;).alias(&quot;session_start&quot;),
+        F.max(&quot;event_ts&quot;).alias(&quot;session_end&quot;),
+        F.max(&quot;customer_id&quot;).alias(&quot;customer_id&quot;),
+        F.first(&quot;device&quot;, ignorenulls=True).alias(&quot;device&quot;),
+        F.max(F.col(&quot;is_bot&quot;).cast(&quot;int&quot;)).cast(&quot;boolean&quot;).alias(&quot;is_bot&quot;),
+        F.count(&quot;*&quot;).alias(&quot;events&quot;),
+        F.sum((F.col(&quot;event_type&quot;) == &quot;page_view&quot;).cast(&quot;int&quot;)).alias(&quot;page_views&quot;),
+        F.max((F.col(&quot;event_type&quot;) == &quot;add_to_cart&quot;).cast(&quot;int&quot;)).cast(&quot;boolean&quot;).alias(&quot;reached_cart&quot;),
+        F.max((F.col(&quot;event_type&quot;) == &quot;checkout_start&quot;).cast(&quot;int&quot;)).cast(&quot;boolean&quot;).alias(&quot;reached_checkout&quot;),
+        F.max((F.col(&quot;event_type&quot;) == &quot;purchase&quot;).cast(&quot;int&quot;)).cast(&quot;boolean&quot;).alias(&quot;purchased&quot;),
+        F.max(&quot;order_id&quot;).alias(&quot;order_id&quot;))
+    fact = sessions.select(
+        # session_id = visitor id + start time, e.g. V000000042-20261210184650
+        F.concat_ws(&quot;-&quot;, &quot;visitor_id&quot;, F.date_format(&quot;session_start&quot;, &quot;yyyyMMddHHmmss&quot;)).alias(&quot;session_id&quot;),
+        &quot;visitor_id&quot;, &quot;customer_id&quot;, &quot;device&quot;, &quot;is_bot&quot;, &quot;session_start&quot;, &quot;session_end&quot;,
+        (F.col(&quot;session_end&quot;).cast(&quot;long&quot;) - F.col(&quot;session_start&quot;).cast(&quot;long&quot;)).alias(&quot;duration_sec&quot;),
+        &quot;events&quot;, &quot;page_views&quot;, &quot;reached_cart&quot;, &quot;reached_checkout&quot;, &quot;purchased&quot;, &quot;order_id&quot;,
+        F.to_date(&quot;session_start&quot;).alias(&quot;session_date&quot;),
+        date_key(F.to_date(&quot;session_start&quot;)).alias(&quot;date_key&quot;),
+        F.lit(ctx.ds).cast(&quot;date&quot;).alias(&quot;ingest_date&quot;))
+    # replace today&#x27;s sessions (a re-run does not add them twice)
+    replace_where(ctx, fact, ctx.t(&quot;gold&quot;, &quot;fact_web_session&quot;), f&quot;ingest_date = DATE&#x27;{ctx.ds}&#x27;&quot;, [&quot;session_date&quot;])</code></pre></div></details></article><article class="fn"><h3><code>build_inventory(ctx: Ctx) -&gt; None</code></h3><p>fact_inventory_daily: today&#x27;s stock per product and warehouse, with stock-out flags.</p><details><summary>Show the code (9 lines)</summary><div class="code"><pre><code class="language-python">def build_inventory(ctx: Ctx) -&gt; None:
+    &quot;&quot;&quot;fact_inventory_daily: today&#x27;s stock per product and warehouse, with stock-out flags.&quot;&quot;&quot;
+    inv = read_day(ctx, &quot;silver&quot;, &quot;inventory&quot;).select(
+        &quot;snapshot_date&quot;, date_key(&quot;snapshot_date&quot;).alias(&quot;date_key&quot;), &quot;product_id&quot;, &quot;warehouse_id&quot;,
+        &quot;stock_on_hand&quot;, &quot;reorder_level&quot;,
+        (F.col(&quot;stock_on_hand&quot;) &lt;= 0).alias(&quot;stock_out&quot;),
+        (F.col(&quot;stock_on_hand&quot;) &lt; F.col(&quot;reorder_level&quot;)).alias(&quot;below_reorder&quot;),
+        &quot;is_suspect&quot;)
+    replace_where(ctx, inv, ctx.t(&quot;gold&quot;, &quot;fact_inventory_daily&quot;), f&quot;snapshot_date = DATE&#x27;{ctx.ds}&#x27;&quot;)</code></pre></div></details></article><article class="fn"><h3><code>run(ctx: Ctx) -&gt; None</code></h3><p>Task 4: build all 6 fact tables for today.</p><details><summary>Show the code (10 lines)</summary><div class="code"><pre><code class="language-python">def run(ctx: Ctx) -&gt; None:
+    &quot;&quot;&quot;Task 4: build all 6 fact tables for today.&quot;&quot;&quot;
+    start(ctx)
+    touched = build_order_items(ctx)
+    build_payments(ctx)
+    build_shipments(ctx)
+    build_returns(ctx)
+    build_sessions(ctx)
+    build_inventory(ctx)
+    print(f&quot;build_gold_facts {ctx.ds}: OK (order dates touched: {&#x27;, &#x27;.join(touched)})&quot;)</code></pre></div></details></article></div></div></section>
+<section class="band" id="try"><div class="wrap"><h2>Check the point-in-time join yourself</h2><p>Every order line must point to the customer version valid at its order time: this returns 0 rows.</p><div class="code"><button class="copy" type="button">Copy</button><pre><code class="language-sql">SELECT f.order_id, f.line_no, f.order_ts, d.effective_from, d.effective_to
+FROM ecom_dev.gold.fact_order_item f
+JOIN ecom_dev.gold.dim_customer d ON f.customer_sk = d.customer_sk
+WHERE NOT (f.order_ts &gt;= d.effective_from AND f.order_ts &lt; d.effective_to);</code></pre></div></div></section>
+<footer class="band"><div class="wrap"><h2>Guides for the other files</h2><nav class="series"><a href="https://claude.ai/artifact/XCWTN2w8f6adwvbiMGy2Nc">Generator</a><a href="https://claude.ai/artifact/2FjyXWg335tn6KCzTieC9S">common.py</a><a href="https://claude.ai/artifact/9xEGXXRzJRJt6qCdpPQ1Ea">1 ingest.py</a><a href="https://claude.ai/artifact/EE7DkUJA9cwsGXLyXW7bpr">2 silver.py</a><a href="https://claude.ai/artifact/5QKDHvSvzhQpJTjw6UMWoe">3 cdc.py</a><span class="here">4 gold.py</span><a href="https://claude.ai/artifact/LTMnEaQsr1b6ZB5Hdk1QbE">5 marts.py</a><a href="https://claude.ai/artifact/88Jc8LQS8KAiRz1Th6y433">6 dq.py</a><a href="https://claude.ai/artifact/2ut1dHtWj1QNHVLKMJtNhg">tools/run_local.py</a><a href="https://claude.ai/artifact/Cow4KhdMxQBYKAiCii6Boa">tools/dbsql.py</a><a href="https://claude.ai/artifact/Q94p4n9RR8GKSNEpKN95F1">tools/reset_dev.py</a><a href="https://claude.ai/artifact/9XivzQii4VeGw1h11bUozK">DAG daily</a><a href="https://claude.ai/artifact/5thF5f6FBhdFxroyjsZ5GB">DAG backfill</a></nav></div></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+{
+  if (window.hljs) document.querySelectorAll('pre code').forEach(b => hljs.highlightElement(b));
+  document.querySelectorAll('button.copy').forEach(btn => btn.addEventListener('click', async () => {
+    const text = btn.parentElement.querySelector('code').textContent;
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+    catch (e) { btn.textContent = 'Select and copy'; }
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+  }));
+}
+</script>
+</body>
+</html>

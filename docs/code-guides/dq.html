@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dq.py code guide</title>
+<meta name="claude:search" content="Visual guide to the data quality task: unique keys, SCD2 shape, reconciliations R4 R5 R7, warnings, the pipeline run log, and the automatic Delta restore of gold when a blocking check fails.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--card:#121d48;--card2:#19275c;--ink:#eef1fb;--mute:#aab4d8;--line:#2b3b7a;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c;--code:#070d24}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,50px);font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);font-weight:800;margin-bottom:18px}
+h3{font-size:19px;font-weight:700;margin-bottom:8px}
+p{margin:0 0 12px;max-width:72ch}
+a{color:var(--teal)}
+code{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:.92em;background:var(--card2);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.alt{background:var(--card)}
+.wrap{max-width:1240px;margin:0 auto}
+.kicker{color:var(--mute);font-size:15px;margin-bottom:10px}
+.hero h1 code{background:none;padding:0;font-size:.62em;color:var(--yel);display:block;margin-bottom:8px;font-family:"Red Hat Mono",monospace}
+.lead{font-size:clamp(18px,2vw,21px);max-width:62ch;margin:16px 0 26px}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 8px}
+.chip{padding:9px 14px;border-radius:999px;background:var(--card2);color:var(--mute);font-weight:700;font-size:15px}
+.chip.on{background:var(--yel);color:#0b1433}
+.chip.uses{background:var(--card2);color:var(--ink);box-shadow:inset 0 0 0 2px var(--teal)}
+.arr{color:var(--mute);font-weight:700}
+.stripnote{color:var(--mute);font-size:15px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:26px}
+.fact{background:var(--blue);border-radius:14px;padding:14px 16px}
+.fact span{display:block;font-size:14px;color:#dfe4ff}
+.fact b{font-family:"Red Hat Display",sans-serif;font-size:19px}
+.fact code{background:rgba(0,0,0,.25)}
+nav.toc{display:flex;gap:8px;overflow-x:auto;padding:12px max(5vw,16px);background:#0e1840;border-block:1px solid var(--line)}
+nav.toc a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:999px;background:var(--card2);font-weight:500;font-size:15px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--teal);color:#0b1433}
+.io{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:18px;align-items:stretch}
+.io .side{background:var(--card2);border-radius:16px;padding:18px 20px}
+.io .side h3{color:var(--teal)}
+.io .side.out h3{color:var(--yel)}
+.io ul{margin:0;padding-left:20px}.io li{margin:6px 0}
+.io .big{align-self:center;font-size:40px;color:var(--yel);font-weight:800}
+@media(max-width:720px){.io{grid-template-columns:1fr}.io .big{transform:rotate(90deg);justify-self:center}}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+ol.steps li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start;background:var(--card2);border-radius:14px;padding:14px 16px}
+.num{width:44px;height:44px;border-radius:50%;background:var(--teal);color:#0b1433;display:grid;place-items:center;font:800 20px "Red Hat Display",sans-serif}
+ol.steps p{margin:0;color:#d7ddf3}
+.ex{background:var(--card2);border-radius:16px;padding:20px;margin-bottom:18px}
+.ex h3{font-size:21px;margin-bottom:10px}
+.cap{color:var(--mute);font-size:14px;margin:14px 0 6px}
+.scroll{overflow-x:auto;border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--bg)}
+th{text-align:left;background:#22306a;color:#cfd6f5;font-weight:700;padding:8px 10px;white-space:nowrap}
+td{padding:7px 10px;border-top:1px solid var(--line);font-family:"Red Hat Mono",monospace;font-size:13.5px;white-space:nowrap}
+td.n{background:rgba(79,193,198,.22);color:#c9f6f7;font-weight:500}
+td.c{background:rgba(247,228,99,.2);color:#fff6b8;font-weight:500}
+td.d{background:rgba(232,69,44,.25);color:#ffd2c9;font-weight:500}
+td.k{font-weight:700;color:#fff}
+td.null{color:#6d78a6}
+.checks td{white-space:normal;font-family:"Red Hat Text",sans-serif;font-size:14.5px}
+.badge{display:inline-block;padding:3px 9px;border-radius:6px;font:700 12.5px "Red Hat Text",sans-serif}
+.badge.block{background:var(--red);color:#fff}.badge.warn{background:var(--yel);color:#0b1433}
+.legend{margin-top:12px;color:var(--mute);font-size:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.flow .box{background:var(--bg);border:2px solid var(--teal);border-radius:12px;padding:10px 12px;display:grid}
+.flow .box span{color:var(--mute);font-size:14px}
+.note{border-left:4px solid var(--yel);padding:8px 14px;background:rgba(247,228,99,.08);border-radius:0 10px 10px 0;margin-top:12px}
+.marks{display:flex;gap:8px;flex-wrap:wrap;font-size:14px;margin-bottom:18px}
+.marks span{padding:3px 10px;border-radius:6px}
+.mn{background:rgba(79,193,198,.22)}.mc{background:rgba(247,228,99,.2)}.md{background:rgba(232,69,44,.25)}
+.fns{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:14px}
+.fn{background:var(--card2);border-radius:14px;padding:16px 18px;border-top:4px solid var(--teal)}
+.fn h3 code{background:none;padding:0;color:var(--yel);font-size:15px;font-weight:500}
+.fn p{font-size:15px;color:#d7ddf3}
+.eg{background:var(--bg);border-radius:8px;padding:8px 10px}
+.eg span{color:var(--teal);font-weight:700;margin-right:4px}
+details summary{cursor:pointer;color:var(--teal);font-weight:500;padding:6px 0;min-height:32px}
+.code{position:relative;margin:10px 0}
+.code pre{margin:0;background:var(--code);border-radius:10px;padding:14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+.code pre code{background:none;padding:0;font-size:13.5px;white-space:pre}
+.hljs{background:transparent}
+button.copy{position:absolute;right:8px;top:8px;background:var(--teal);color:#0b1433;border:0;border-radius:8px;padding:8px 14px;font:700 14px "Red Hat Text",sans-serif;cursor:pointer;min-height:36px}
+button.copy:focus-visible,nav a:focus-visible,summary:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+nav.series{display:flex;flex-wrap:wrap;gap:8px}
+nav.series a,nav.series span{padding:8px 12px;border-radius:10px;background:var(--card2);color:var(--ink);text-decoration:none;font-size:15px}
+nav.series .here{background:var(--yel);color:#0b1433;font-weight:700}
+footer{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<header class="band hero"><div class="wrap">
+<p class="kicker">E-commerce data platform v2 · code guide</p>
+<h1><code>src/ecom/dq.py</code>Task 6: final checks and restore</h1>
+<p class="lead">Runs the last checks on gold and reconciles it with silver. If any BLOCK check fails, every gold table goes back to its version from before the run, so the dashboard keeps yesterday&#x27;s correct numbers.</p>
+<div class="strip"><span class="chip">Generator</span><span class="arr">→</span><span class="chip">S3 landing</span><span class="arr">→</span><span class="chip">1 ingest</span><span class="arr">→</span><span class="chip">2 silver</span><span class="arr">→</span><span class="chip">3 cdc</span><span class="arr">→</span><span class="chip">4 gold</span><span class="arr">→</span><span class="chip">5 marts</span><span class="arr">→</span><span class="chip on">6 dq</span></div><p class="stripnote">Last task. Writes one summary row per run to <code>ops.pipeline_runs</code>.</p>
+<div class="facts"><div class="fact"><span>Demo run</span><b>199 / 199 BLOCK checks passed</b></div><div class="fact"><span>Reconciliations</span><b>R4, R5, R7 (+ R6 in task 3)</b></div><div class="fact"><span>On failure</span><b>Delta RESTORE of all gold tables</b></div><div class="fact"><span>Run log</span><b><code>ops.pipeline_runs</code></b></div></div>
+</div></header>
+<nav class="toc" aria-label="Sections"><a href="#io">In and out</a><a href="#steps">Step by step</a><a href="#examples">Worked examples</a><a href="#checks">Checks</a><a href="#functions">Every function</a><a href="#try">Try it</a></nav>
+<section class="band" id="io"><div class="wrap">
+<h2>What goes in, what comes out</h2>
+<div class="io"><div class="side"><h3>Reads</h3><ul><li>All gold tables</li><li><code>silver.order_items</code>, <code>silver.orders</code>, <code>silver.payments</code> of today</li><li><code>ops.run_state</code>: gold versions before the run, dates rebuilt</li></ul></div><div class="big" aria-hidden="true">→</div><div class="side out"><h3>Writes</h3><ul><li><code>ops.dq_results</code>, <code>ops.reconciliation</code></li><li><code>ops.pipeline_runs</code>: SUCCESS or FAILED_DQ + summary</li></ul></div></div>
+<p class="note">Write-audit-publish: task 3 saved every gold table&#x27;s version; task 6 audits; on failure it restores those versions.</p>
+</div></section>
+<section class="band alt" id="steps"><div class="wrap"><h2>Step by step</h2><ol class="steps"><li><div class="num">1</div><div><h3>Keys are unique</h3><p>7 tables: no key value appears twice.</p></div></li><li><div class="num">2</div><div><h3>SCD2 shape</h3><p>One current row per customer; each version ends exactly where the next one starts (<code>lead()</code>).</p></div></li><li><div class="num">3</div><div><h3>Today&#x27;s order lines are complete</h3><p>Each has a customer version, a date in dim_date and an FX rate, and no negative net amount. Known product is a WARN.</p></div></li><li><div class="num">4</div><div><h3>Reconcile</h3><p>R4: every silver line of the day is in gold. R5: same money. R7: mart net = facts net for the rebuilt dates.</p></div></li><li><div class="num">5</div><div><h3>Warnings</h3><p>New orders within ±40% of the 7-day average; captured payment = order amount.</p></div></li><li><div class="num">6</div><div><h3>Record, restore if needed, log the run</h3><p>Save everything; on a BLOCK failure run <code>RESTORE TABLE … TO VERSION AS OF</code>; write the run row; fail the task.</p></div></li></ol></div></section>
+<section class="band" id="examples"><div class="wrap"><h2>Worked examples with real data</h2>
+<div class="marks"><span class="mn">new</span><span class="mc">changed</span><span class="md">removed / bad</span><span>long hashes are shortened to 8 characters</span></div>
+<article class="ex"><h3>All checks of the demo run, 4 days</h3><div class="scroll"><table><thead><tr><th>severity</th><th>passed</th><th>checks</th></tr></thead><tbody><tr><td>BLOCK</td><td class="n">true</td><td>199</td></tr><tr><td>WARN</td><td class="c">false</td><td>5</td></tr><tr><td>WARN</td><td class="n">true</td><td>46</td></tr></tbody></table></div><p>The 5 WARNs are expected: planted negative stock, and orders for discontinued products still being shipped.</p></article><article class="ex"><h3>Task 6&#x27;s checks on 12-13</h3><div class="scroll"><table><thead><tr><th>table_name</th><th>check_name</th><th>severity</th><th>rows_checked</th><th>rows_failed</th><th>passed</th></tr></thead><tbody><tr><td>dim_customer</td><td>R6 active customers = snapshot</td><td>BLOCK</td><td>99</td><td>0</td><td class="n">true</td></tr><tr><td>dim_customer</td><td>SCD2 versions do not overlap or leave gaps</td><td>BLOCK</td><td>0</td><td>0</td><td class="n">true</td></tr><tr><td>dim_customer</td><td>delete guard</td><td>BLOCK</td><td>99</td><td>1</td><td class="n">true</td></tr><tr><td>dim_customer</td><td>one current row per customer</td><td>BLOCK</td><td>0</td><td>0</td><td class="n">true</td></tr><tr><td>dim_customer</td><td>unique key customer_sk</td><td>BLOCK</td><td>0</td><td>0</td><td class="n">true</td></tr><tr><td>dim_product</td><td>delete guard</td><td>BLOCK</td><td>50</td><td>1</td><td class="n">true</td></tr><tr><td>dim_product</td><td>unique key product_id</td><td>BLOCK</td><td>0</td><td>0</td><td class="n">true</td></tr><tr><td>fact_order_item</td><td>R4 order lines reached gold</td><td>BLOCK</td><td>695</td><td>0</td><td class="n">true</td></tr><tr><td>fact_order_item</td><td>R5 money silver = gold</td><td>BLOCK</td><td>0</td><td>0</td><td class="n">true</td></tr><tr><td>fact_order_item</td><td>every order line has an FX rate</td><td>BLOCK</td><td>695</td><td>0</td><td class="n">true</td></tr><tr><td>fact_order_item</td><td>no negative net amounts</td><td>BLOCK</td><td>695</td><td>0</td><td class="n">true</td></tr><tr><td>fact_order_item</td><td>order lines have a customer version</td><td>BLOCK</td><td>695</td><td>0</td><td class="n">true</td></tr><tr><td>fact_order_item</td><td>order lines have a date in dim_date</td><td>BLOCK</td><td>695</td><td>0</td><td class="n">true</td></tr><tr><td>fact_order_item</td><td>unique key order_id+line_no</td><td>BLOCK</td><td>0</td><td>0</td><td class="n">true</td></tr><tr><td>fact_payment</td><td>unique key payment_id</td><td>BLOCK</td><td>0</td><td>0</td><td class="n">true</td></tr><tr><td>fact_return</td><td>unique key return_id</td><td>BLOCK</td><td>0</td><td>0</td><td class="n">true</td></tr><tr><td>fact_shipment</td><td>unique key shipment_id</td><td>BLOCK</td><td>0</td><td>0</td><td class="n">true</td></tr><tr><td>fact_web_session</td><td>unique key session_id</td><td>BLOCK</td><td>0</td><td>0</td><td class="n">true</td></tr><tr><td>mart_daily_sales</td><td>R7 mart = facts</td><td>BLOCK</td><td>0</td><td>0</td><td class="n">true</td></tr><tr><td>fact_order_item</td><td>order lines have a known product</td><td>WARN</td><td>695</td><td>0</td><td class="n">true</td></tr><tr><td>fact_payment</td><td>captured payment = order amount</td><td>WARN</td><td>0</td><td>0</td><td class="n">true</td></tr><tr><td>silver.orders</td><td>new orders within 40% of 7-day average</td><td>WARN</td><td>89</td><td>0</td><td class="n">true</td></tr></tbody></table></div></article><article class="ex"><h3>Reconciliations on 12-13: the same number from two layers</h3><div class="scroll"><table><thead><tr><th>check_id</th><th>description</th><th>expected</th><th>actual</th><th>difference</th><th>passed</th></tr></thead><tbody><tr><td>R4</td><td>order lines of the day present in fact_order_item</td><td>695.0</td><td>695.0</td><td class="n">0.0</td><td>true</td></tr><tr><td>R5</td><td>order line amounts (local currency): silver = gold</td><td>3523758.71</td><td>3523758.71</td><td class="n">0.0</td><td>true</td></tr><tr><td>R6</td><td>dim_customer active rows = today&#x27;s snapshot rows</td><td>99.0</td><td>99.0</td><td class="n">0.0</td><td>true</td></tr><tr><td>R7</td><td>mart_daily_sales net = facts net for rebuilt dates</td><td>8026085.14</td><td>8026085.14</td><td class="n">0.0</td><td>true</td></tr></tbody></table></div></article><article class="ex"><h3>One row per run in ops.pipeline_runs</h3><div class="scroll"><table><thead><tr><th>ingest_date</th><th>status</th><th>summary</th></tr></thead><tbody><tr><td>2026-12-10</td><td class="n">SUCCESS</td><td>{&quot;cdc&quot;: {&quot;dim_product&quot;: {&quot;I&quot;: 50}, &quot;dim_customer&quot;: {&quot;I&quot;: 99}}, &quot;inferred_customers&quot;: 0, &quot;sales_dates&quot;: [&quot;2026-12-04&quot;, &quot;2026-12-05&quot;, &quot;2026-12-06&quot;, &quot;2026-12-07&quot;, &quot;2026-12-08&quot;, &quot;2026-12-09&quot;, &quot;2026-12-10&quot;], &quot;restored&quot;: [], &quot;warnings_failed&quot;: []}</td></tr><tr><td>2026-12-11</td><td class="n">SUCCESS</td><td>{&quot;cdc&quot;: {&quot;dim_product&quot;: {&quot;I&quot;: 1, &quot;D&quot;: 1}, &quot;dim_customer&quot;: {&quot;U&quot;: 4, &quot;I&quot;: 1, &quot;D&quot;: 1}}, &quot;inferred_customers&quot;: 1, &quot;sales_dates&quot;: [&quot;2026-12-05&quot;, &quot;2026-12-06&quot;, &quot;2026-12-07&quot;, &quot;2026-12-08&quot;, &quot;2026-12-09&quot;, &quot;2026-12-10&quot;, &quot;2026-12-11&quot;], &quot;restored&quot;: [], &quot;warnings_failed&quot;: []}</td></tr><tr><td>2026-12-12</td><td class="n">SUCCESS</td><td>{&quot;cdc&quot;: {&quot;dim_product&quot;: {&quot;I&quot;: 1, &quot;U&quot;: 3, &quot;D&quot;: 1}, &quot;dim_customer&quot;: {&quot;U&quot;: 3, &quot;F&quot;: 1, &quot;D&quot;: 1}}, &quot;inferred_customers&quot;: 1, &quot;sales_dates&quot;: [&quot;2026-12-06&quot;, &quot;2026-12-07&quot;, &quot;2026-12-08&quot;, &quot;2026-12-09&quot;, &quot;2026-12-10&quot;, &quot;2026-12-11&quot;, &quot;2026-12-12&quot;], &quot;restored&quot;: [], &quot;warnings_failed&quot;: []}</td></tr><tr><td>2026-12-13</td><td class="n">SUCCESS</td><td>{&quot;cdc&quot;: {&quot;dim_product&quot;: {&quot;U&quot;: 3, &quot;I&quot;: 1, &quot;D&quot;: 1}, &quot;dim_customer&quot;: {&quot;U&quot;: 6, &quot;F&quot;: 1, &quot;D&quot;: 1}}, &quot;inferred_customers&quot;: 1, &quot;sales_dates&quot;: [&quot;2026-12-05&quot;, &quot;2026-12-07&quot;, &quot;2026-12-08&quot;, &quot;2026-12-09&quot;, &quot;2026-12-10&quot;, &quot;2026-12-11&quot;, &quot;2026-12-12&quot;, &quot;2026-12-13&quot;], &quot;restored&quot;: [], &quot;warnings_failed&quot;: []}</td></tr></tbody></table></div></article><article class="ex"><h3>What happens when a BLOCK check fails</h3><div class="flow"><div class="box"><b>Task 3 starts</b><span>saves versions: dim_customer v7, fact_order_item v12, …</span></div><span class="arr">→</span><div class="box"><b>Tasks 3-5</b><span>change gold</span></div><span class="arr">→</span><div class="box"><b>Task 6: a BLOCK check fails</b><span>e.g. R5 money differs</span></div><span class="arr">→</span><div class="box"><b>restore_gold()</b><span>RESTORE each table to its saved version; drop new tables</span></div><span class="arr">→</span><div class="box"><b>Job fails</b><span>status FAILED_DQ, dashboard shows yesterday</span></div></div></article><p class="cap">Example rows are real: the 100-orders-a-day demo run on Databricks (catalog ecom_dev, delivery days 2026-12-10 to 2026-12-13). Customer names and products are made up by the generator.</p></div></section>
+<section class="band alt" id="checks"><div class="wrap"><h2>Checks in task 6</h2><div class="scroll"><table class="checks"><thead><tr><th>Severity</th><th>Check</th><th>Rule</th></tr></thead><tbody><tr><td><span class="badge block">BLOCK</span></td><td>Unique key (7 tables)</td><td>dim_customer.customer_sk, dim_product.product_id, fact_order_item (order_id, line_no), payment_id, shipment_id, return_id, session_id</td></tr><tr><td><span class="badge block">BLOCK</span></td><td>One current row per customer</td><td>no customer with 2 current versions</td></tr><tr><td><span class="badge block">BLOCK</span></td><td>SCD2 no overlap or gap</td><td>effective_to = next version&#x27;s effective_from</td></tr><tr><td><span class="badge block">BLOCK</span></td><td>Order lines have a customer version / a date / an FX rate</td><td>today&#x27;s lines</td></tr><tr><td><span class="badge block">BLOCK</span></td><td>No negative net amounts</td><td>today&#x27;s lines</td></tr><tr><td><span class="badge block">BLOCK</span></td><td>R4 order lines reached gold</td><td>silver lines of the day found in gold</td></tr><tr><td><span class="badge block">BLOCK</span></td><td>R5 money silver = gold</td><td>local-currency amount, ± 0.01</td></tr><tr><td><span class="badge block">BLOCK</span></td><td>R7 mart = facts</td><td>net sales of every rebuilt date, ± 1</td></tr><tr><td><span class="badge warn">WARN</span></td><td>Order lines have a known product</td><td>product in dim_product</td></tr><tr><td><span class="badge warn">WARN</span></td><td>New orders within 40% of the 7-day average</td><td>volume check</td></tr><tr><td><span class="badge warn">WARN</span></td><td>Captured payment = order amount</td><td>difference over 1</td></tr></tbody></table></div><p class="legend"><span class="badge block">BLOCK</span> stops the job, nothing is published <span class="badge warn">WARN</span> is recorded, the job carries on</p></div></section>
+<section class="band alt" id="functions"><div class="wrap"><h2>Every function (5)</h2><p>Read straight from the code: the name, its description, and the code itself behind "Show the code".</p><div class="fns"><article class="fn"><h3><code>count_duplicate_keys(ctx: Ctx, table: str, keys: list) -&gt; int</code></h3><p>How many key values appear more than once.</p><details><summary>Show the code (4 lines)</summary><div class="code"><pre><code class="language-python">def count_duplicate_keys(ctx: Ctx, table: str, keys: list) -&gt; int:
+    &quot;&quot;&quot;How many key values appear more than once.&quot;&quot;&quot;
+    t = ctx.spark.table(ctx.t(&quot;gold&quot;, table))
+    return t.groupBy(*keys).count().where(&quot;count &gt; 1&quot;).count()</code></pre></div></details></article><article class="fn"><h3><code>gold_checks(ctx: Ctx) -&gt; list</code></h3><p>The BLOCK and WARN checks on the gold tables. Returns a list of check results.</p><details><summary>Show the code (51 lines)</summary><div class="code"><pre><code class="language-python">def gold_checks(ctx: Ctx) -&gt; list:
+    &quot;&quot;&quot;The BLOCK and WARN checks on the gold tables. Returns a list of check results.&quot;&quot;&quot;
+    results = []
+
+    # 1. keys are unique
+    # table -&gt; the column(s) that must be unique
+    key_columns = [(&quot;dim_customer&quot;, [&quot;customer_sk&quot;]), (&quot;dim_product&quot;, [&quot;product_id&quot;]),
+                   (&quot;fact_order_item&quot;, [&quot;order_id&quot;, &quot;line_no&quot;]), (&quot;fact_payment&quot;, [&quot;payment_id&quot;]),
+                   (&quot;fact_shipment&quot;, [&quot;shipment_id&quot;]), (&quot;fact_return&quot;, [&quot;return_id&quot;]),
+                   (&quot;fact_web_session&quot;, [&quot;session_id&quot;])]
+    for table, keys in key_columns:
+        duplicates = count_duplicate_keys(ctx, table, keys)
+        results.append(check(&quot;gold&quot;, table, &quot;unique key &quot; + &quot;+&quot;.join(keys), duplicates))
+
+    # 2. SCD2 history is consistent
+    dim = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;dim_customer&quot;))
+    # customers with more than one current row
+    two_current = dim.where(&quot;is_current&quot;).groupBy(&quot;customer_id&quot;).count().where(&quot;count &gt; 1&quot;).count()
+    results.append(check(&quot;gold&quot;, &quot;dim_customer&quot;, &quot;one current row per customer&quot;, two_current))
+    # each version must end exactly where the next one starts (no gap, no overlap)
+    by_customer = Window.partitionBy(&quot;customer_id&quot;).orderBy(&quot;effective_from&quot;)
+    # lead() = the next version&#x27;s start; it must equal this version&#x27;s end
+    with_next = dim.withColumn(&quot;next_from&quot;, F.lead(&quot;effective_from&quot;).over(by_customer))
+    broken = with_next.where(F.col(&quot;next_from&quot;).isNotNull() &amp; (F.col(&quot;effective_to&quot;) != F.col(&quot;next_from&quot;))).count()
+    results.append(check(&quot;gold&quot;, &quot;dim_customer&quot;, &quot;SCD2 versions do not overlap or leave gaps&quot;, broken))
+
+    # 3. today&#x27;s order lines are complete
+    # today&#x27;s order lines in gold
+    items = read_day(ctx, &quot;gold&quot;, &quot;fact_order_item&quot;)
+    n_items = items.count()
+    # the point-in-time join found no customer version
+    no_customer = items.where(F.col(&quot;customer_sk&quot;).isNull()).count()
+    results.append(check(&quot;gold&quot;, &quot;fact_order_item&quot;, &quot;order lines have a customer version&quot;, no_customer,
+                         rows_checked=n_items))
+    products = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;dim_product&quot;))
+    # product not in dim_product (left_anti keeps rows with no match)
+    unknown_product = items.join(products, &quot;product_id&quot;, &quot;left_anti&quot;).count()
+    results.append(check(&quot;gold&quot;, &quot;fact_order_item&quot;, &quot;order lines have a known product&quot;, unknown_product, &quot;WARN&quot;,
+                         rows_checked=n_items))
+    dates = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;dim_date&quot;)).select(&quot;date_key&quot;)
+    # date_key not in dim_date
+    unknown_date = items.join(dates, &quot;date_key&quot;, &quot;left_anti&quot;).count()
+    results.append(check(&quot;gold&quot;, &quot;fact_order_item&quot;, &quot;order lines have a date in dim_date&quot;, unknown_date,
+                         rows_checked=n_items))
+    # no FX rate found
+    no_rate = items.where(F.col(&quot;fx_rate&quot;).isNull()).count()
+    results.append(check(&quot;gold&quot;, &quot;fact_order_item&quot;, &quot;every order line has an FX rate&quot;, no_rate, rows_checked=n_items))
+    # coupon bigger than the line amount
+    negative = items.where(F.col(&quot;net_amount_inr&quot;) &lt; 0).count()
+    results.append(check(&quot;gold&quot;, &quot;fact_order_item&quot;, &quot;no negative net amounts&quot;, negative, rows_checked=n_items))
+    return results</code></pre></div></details></article><article class="fn"><h3><code>reconciliations(ctx: Ctx, checks: list) -&gt; list</code></h3><p>R4, R5, R7: the same numbers seen from two layers must agree.</p><details><summary>Show the code (38 lines)</summary><div class="code"><pre><code class="language-python">def reconciliations(ctx: Ctx, checks: list) -&gt; list:
+    &quot;&quot;&quot;R4, R5, R7: the same numbers seen from two layers must agree.&quot;&quot;&quot;
+    silver = read_day(ctx, &quot;silver&quot;, &quot;order_items&quot;)
+    fact = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;fact_order_item&quot;))
+
+    # R4: every silver order line of the day is in gold
+    # R4: count today&#x27;s silver order lines, and how many of them exist in gold
+    n_silver = silver.count()
+    found = silver.join(fact.select(&quot;order_id&quot;, &quot;line_no&quot;), [&quot;order_id&quot;, &quot;line_no&quot;]).count()
+
+    # R5: same money. Compare only where gold holds this version or a newer one.
+    same_version = silver.alias(&quot;s&quot;).join(fact.alias(&quot;f&quot;), [&quot;order_id&quot;, &quot;line_no&quot;])
+    same_version = same_version.where(F.col(&quot;f.updated_at&quot;) &gt;= F.col(&quot;s.updated_at&quot;))
+    silver_amount = float(silver.agg(F.sum(&quot;line_amount&quot;)).first()[0] or 0)
+    gold_amount = float(same_version.agg(F.sum(&quot;f.line_amount&quot;)).first()[0] or 0)
+
+    results = [
+        # the reconciliation rows (saved to ops.reconciliation)
+        recon(&quot;R4&quot;, &quot;order lines of the day present in fact_order_item&quot;, n_silver, found),
+        recon(&quot;R5&quot;, &quot;order line amounts (local currency): silver = gold&quot;, silver_amount, gold_amount, 0.01),
+    ]
+    checks.append(check(&quot;gold&quot;, &quot;fact_order_item&quot;, &quot;R4 order lines reached gold&quot;, n_silver - found,
+                        rows_checked=n_silver))
+    r5_ok = abs(silver_amount - gold_amount) &lt;= 0.01
+    checks.append(check(&quot;gold&quot;, &quot;fact_order_item&quot;, &quot;R5 money silver = gold&quot;, 0 if r5_ok else 1))
+
+    # R7: the mart&#x27;s net sales = the facts&#x27; net sales, for every date the mart rebuilt
+    # the dates task 5 rebuilt
+    dates = load_state(ctx, &quot;mart_sales_dates&quot;) or []
+    if dates:
+        mart = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;mart_daily_sales&quot;)).where(in_dates(&quot;order_date&quot;, dates))
+        mart_net = float(mart.agg(F.sum(&quot;net_inr&quot;)).first()[0] or 0)
+        sold = fact.where(in_dates(&quot;order_date&quot;, dates)).where(F.col(&quot;status&quot;) != &quot;CANCELLED&quot;)
+        fact_net = float(sold.agg(F.sum(&quot;net_amount_inr&quot;)).first()[0] or 0)
+        results.append(recon(&quot;R7&quot;, &quot;mart_daily_sales net = facts net for rebuilt dates&quot;, fact_net, mart_net, 1.0))
+        r7_ok = abs(mart_net - fact_net) &lt;= 1.0
+        checks.append(check(&quot;gold&quot;, &quot;mart_daily_sales&quot;, &quot;R7 mart = facts&quot;, 0 if r7_ok else 1))
+    return results</code></pre></div></details></article><article class="fn"><h3><code>warnings(ctx: Ctx) -&gt; list</code></h3><p>Checks that only warn: unusual order volume, payment amount different from the order.</p><details><summary>Show the code (29 lines)</summary><div class="code"><pre><code class="language-python">def warnings(ctx: Ctx) -&gt; list:
+    &quot;&quot;&quot;Checks that only warn: unusual order volume, payment amount different from the order.&quot;&quot;&quot;
+    results = []
+    # new orders today vs the average of the previous 7 days
+    placed = ctx.spark.table(ctx.t(&quot;silver&quot;, &quot;orders&quot;)).where(F.col(&quot;status&quot;) == &quot;PLACED&quot;)
+    per_day = {}
+    for row in placed.groupBy(&quot;ingest_date&quot;).count().collect():
+        per_day[row[&quot;ingest_date&quot;].isoformat()] = row[&quot;count&quot;]
+    # today&#x27;s count, and the counts of earlier days
+    today = per_day.pop(ctx.ds, 0)
+    previous = []
+    for day in sorted(per_day):              # oldest first, so [-7:] = the 7 most recent days
+        if day &lt; ctx.ds:
+            previous.append(per_day[day])
+    previous = previous[-7:]
+    if previous:
+        average = sum(previous) / len(previous)
+        ok = abs(today - average) &lt;= 0.4 * average
+        results.append(check(&quot;gold&quot;, &quot;silver.orders&quot;, &quot;new orders within 40% of 7-day average&quot;, 0 if ok else 1,
+                             &quot;WARN&quot;, today, detail=f&quot;today {today}, average {average:.0f}&quot;))
+
+    # money captured for an order = the order amount
+    # money captured per order today vs the order amount (more than 1 apart = mismatch)
+    paid = read_day(ctx, &quot;silver&quot;, &quot;payments&quot;).where(F.col(&quot;status&quot;) == &quot;CAPTURED&quot;)
+    paid = paid.groupBy(&quot;order_id&quot;).agg(F.sum(&quot;amount&quot;).alias(&quot;paid&quot;))
+    amounts = ctx.spark.table(ctx.t(&quot;silver&quot;, &quot;orders&quot;)).select(&quot;order_id&quot;, &quot;order_amount&quot;)
+    mismatch = paid.join(amounts, &quot;order_id&quot;).where(F.abs(F.col(&quot;paid&quot;) - F.col(&quot;order_amount&quot;)) &gt; 1).count()
+    results.append(check(&quot;gold&quot;, &quot;fact_payment&quot;, &quot;captured payment = order amount&quot;, mismatch, &quot;WARN&quot;))
+    return results</code></pre></div></details></article><article class="fn"><h3><code>run(ctx: Ctx) -&gt; None</code></h3><p>Task 6: run all checks, save them, restore gold if a BLOCK check failed, log the run.</p><details><summary>Show the code (44 lines)</summary><div class="code"><pre><code class="language-python">def run(ctx: Ctx) -&gt; None:
+    &quot;&quot;&quot;Task 6: run all checks, save them, restore gold if a BLOCK check failed, log the run.&quot;&quot;&quot;
+    start(ctx)
+    # 1. run every check and reconciliation, and save the results
+    checks = gold_checks(ctx)
+    recons = reconciliations(ctx, checks)
+    checks = checks + warnings(ctx)
+    record_recon(ctx, recons)
+    record_checks(ctx, checks)
+
+    # 2. any BLOCK check failed? then put gold back to how it was before this run
+    failed = failed_blocks(checks)
+    status = &quot;SUCCESS&quot;
+    message = &quot;&quot;
+    restored = []
+    if failed:
+        status = &quot;FAILED_DQ&quot;
+        reasons = []
+        for c in failed:
+            reasons.append(f&quot;{c[&#x27;check&#x27;]} on {c[&#x27;table&#x27;]} ({c[&#x27;rows_failed&#x27;]} rows)&quot;)
+        message = &quot;; &quot;.join(reasons)
+        restored = restore_gold(ctx)
+
+    # 3. one summary row for this run in ops.pipeline_runs
+    failed_warnings = []
+    for c in checks:
+        if c[&quot;severity&quot;] == &quot;WARN&quot; and not c[&quot;passed&quot;]:
+            failed_warnings.append(c[&quot;check&quot;])
+    summary = {&quot;cdc&quot;: load_state(ctx, &quot;cdc_counts&quot;), &quot;inferred_customers&quot;: load_state(ctx, &quot;inferred_customers&quot;),
+               &quot;sales_dates&quot;: load_state(ctx, &quot;mart_sales_dates&quot;), &quot;restored&quot;: restored,
+               &quot;warnings_failed&quot;: failed_warnings}
+    run_row = ctx.spark.createDataFrame(
+        [(ctx.run_id, ctx.ds, status, message, json.dumps(summary), datetime.utcnow())],
+        &quot;run_id string, ingest_date string, status string, message string, summary string, finished_at timestamp&quot;)
+    append(ctx, run_row, ctx.t(&quot;ops&quot;, &quot;pipeline_runs&quot;))
+
+    for c in checks:
+        # 4. print every check in the job log, e.g. [PASS] BLOCK dim_customer: unique key customer_sk
+        result = &quot;PASS&quot; if c[&quot;passed&quot;] else &quot;FAIL&quot;
+        extra = &quot;&quot; if c[&quot;passed&quot;] else f&quot; ({c[&#x27;rows_failed&#x27;]} rows)&quot;
+        print(f&quot;[{result}] {c[&#x27;severity&#x27;]:&lt;5} {c[&#x27;table&#x27;]}: {c[&#x27;check&#x27;]}{extra}&quot;)
+    if failed:
+        raise BlockingCheckFailed(f&quot;{message}. Gold restored: {&#x27;, &#x27;.join(restored) or &#x27;nothing to restore&#x27;}&quot;)
+    print(f&quot;dq_and_reconcile {ctx.ds}: OK&quot;)</code></pre></div></details></article></div></div></section>
+<section class="band" id="try"><div class="wrap"><h2>Read the run log</h2><p>Paste into the Databricks SQL editor.</p><div class="code"><button class="copy" type="button">Copy</button><pre><code class="language-sql">SELECT ingest_date, status, message, summary
+FROM ecom_dev.ops.pipeline_runs ORDER BY finished_at DESC;
+
+SELECT * FROM ecom_dev.ops.dq_results WHERE NOT passed ORDER BY ingest_date DESC;</code></pre></div></div></section>
+<footer class="band"><div class="wrap"><h2>Guides for the other files</h2><nav class="series"><a href="https://claude.ai/artifact/XCWTN2w8f6adwvbiMGy2Nc">Generator</a><a href="https://claude.ai/artifact/2FjyXWg335tn6KCzTieC9S">common.py</a><a href="https://claude.ai/artifact/9xEGXXRzJRJt6qCdpPQ1Ea">1 ingest.py</a><a href="https://claude.ai/artifact/EE7DkUJA9cwsGXLyXW7bpr">2 silver.py</a><a href="https://claude.ai/artifact/5QKDHvSvzhQpJTjw6UMWoe">3 cdc.py</a><a href="https://claude.ai/artifact/4rPza1K7pn4XZxqN1qsGQx">4 gold.py</a><a href="https://claude.ai/artifact/LTMnEaQsr1b6ZB5Hdk1QbE">5 marts.py</a><span class="here">6 dq.py</span><a href="https://claude.ai/artifact/2ut1dHtWj1QNHVLKMJtNhg">tools/run_local.py</a><a href="https://claude.ai/artifact/Cow4KhdMxQBYKAiCii6Boa">tools/dbsql.py</a><a href="https://claude.ai/artifact/Q94p4n9RR8GKSNEpKN95F1">tools/reset_dev.py</a><a href="https://claude.ai/artifact/9XivzQii4VeGw1h11bUozK">DAG daily</a><a href="https://claude.ai/artifact/5thF5f6FBhdFxroyjsZ5GB">DAG backfill</a></nav></div></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+{
+  if (window.hljs) document.querySelectorAll('pre code').forEach(b => hljs.highlightElement(b));
+  document.querySelectorAll('button.copy').forEach(btn => btn.addEventListener('click', async () => {
+    const text = btn.parentElement.querySelector('code').textContent;
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+    catch (e) { btn.textContent = 'Select and copy'; }
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+  }));
+}
+</script>
+</body>
+</html>

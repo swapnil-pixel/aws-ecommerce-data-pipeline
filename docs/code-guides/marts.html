@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>marts.py code guide</title>
+<meta name="claude:search" content="Visual guide to the marts task: daily sales, customer 360 with RFM segments, conversion funnel, delivery SLA and inventory health tables built from the facts, with real rows from the demo run.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--card:#121d48;--card2:#19275c;--ink:#eef1fb;--mute:#aab4d8;--line:#2b3b7a;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c;--code:#070d24}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,50px);font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);font-weight:800;margin-bottom:18px}
+h3{font-size:19px;font-weight:700;margin-bottom:8px}
+p{margin:0 0 12px;max-width:72ch}
+a{color:var(--teal)}
+code{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:.92em;background:var(--card2);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.alt{background:var(--card)}
+.wrap{max-width:1240px;margin:0 auto}
+.kicker{color:var(--mute);font-size:15px;margin-bottom:10px}
+.hero h1 code{background:none;padding:0;font-size:.62em;color:var(--yel);display:block;margin-bottom:8px;font-family:"Red Hat Mono",monospace}
+.lead{font-size:clamp(18px,2vw,21px);max-width:62ch;margin:16px 0 26px}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 8px}
+.chip{padding:9px 14px;border-radius:999px;background:var(--card2);color:var(--mute);font-weight:700;font-size:15px}
+.chip.on{background:var(--yel);color:#0b1433}
+.chip.uses{background:var(--card2);color:var(--ink);box-shadow:inset 0 0 0 2px var(--teal)}
+.arr{color:var(--mute);font-weight:700}
+.stripnote{color:var(--mute);font-size:15px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:26px}
+.fact{background:var(--blue);border-radius:14px;padding:14px 16px}
+.fact span{display:block;font-size:14px;color:#dfe4ff}
+.fact b{font-family:"Red Hat Display",sans-serif;font-size:19px}
+.fact code{background:rgba(0,0,0,.25)}
+nav.toc{display:flex;gap:8px;overflow-x:auto;padding:12px max(5vw,16px);background:#0e1840;border-block:1px solid var(--line)}
+nav.toc a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:999px;background:var(--card2);font-weight:500;font-size:15px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--teal);color:#0b1433}
+.io{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:18px;align-items:stretch}
+.io .side{background:var(--card2);border-radius:16px;padding:18px 20px}
+.io .side h3{color:var(--teal)}
+.io .side.out h3{color:var(--yel)}
+.io ul{margin:0;padding-left:20px}.io li{margin:6px 0}
+.io .big{align-self:center;font-size:40px;color:var(--yel);font-weight:800}
+@media(max-width:720px){.io{grid-template-columns:1fr}.io .big{transform:rotate(90deg);justify-self:center}}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+ol.steps li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start;background:var(--card2);border-radius:14px;padding:14px 16px}
+.num{width:44px;height:44px;border-radius:50%;background:var(--teal);color:#0b1433;display:grid;place-items:center;font:800 20px "Red Hat Display",sans-serif}
+ol.steps p{margin:0;color:#d7ddf3}
+.ex{background:var(--card2);border-radius:16px;padding:20px;margin-bottom:18px}
+.ex h3{font-size:21px;margin-bottom:10px}
+.cap{color:var(--mute);font-size:14px;margin:14px 0 6px}
+.scroll{overflow-x:auto;border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--bg)}
+th{text-align:left;background:#22306a;color:#cfd6f5;font-weight:700;padding:8px 10px;white-space:nowrap}
+td{padding:7px 10px;border-top:1px solid var(--line);font-family:"Red Hat Mono",monospace;font-size:13.5px;white-space:nowrap}
+td.n{background:rgba(79,193,198,.22);color:#c9f6f7;font-weight:500}
+td.c{background:rgba(247,228,99,.2);color:#fff6b8;font-weight:500}
+td.d{background:rgba(232,69,44,.25);color:#ffd2c9;font-weight:500}
+td.k{font-weight:700;color:#fff}
+td.null{color:#6d78a6}
+.checks td{white-space:normal;font-family:"Red Hat Text",sans-serif;font-size:14.5px}
+.badge{display:inline-block;padding:3px 9px;border-radius:6px;font:700 12.5px "Red Hat Text",sans-serif}
+.badge.block{background:var(--red);color:#fff}.badge.warn{background:var(--yel);color:#0b1433}
+.legend{margin-top:12px;color:var(--mute);font-size:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.flow .box{background:var(--bg);border:2px solid var(--teal);border-radius:12px;padding:10px 12px;display:grid}
+.flow .box span{color:var(--mute);font-size:14px}
+.note{border-left:4px solid var(--yel);padding:8px 14px;background:rgba(247,228,99,.08);border-radius:0 10px 10px 0;margin-top:12px}
+.marks{display:flex;gap:8px;flex-wrap:wrap;font-size:14px;margin-bottom:18px}
+.marks span{padding:3px 10px;border-radius:6px}
+.mn{background:rgba(79,193,198,.22)}.mc{background:rgba(247,228,99,.2)}.md{background:rgba(232,69,44,.25)}
+.fns{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:14px}
+.fn{background:var(--card2);border-radius:14px;padding:16px 18px;border-top:4px solid var(--teal)}
+.fn h3 code{background:none;padding:0;color:var(--yel);font-size:15px;font-weight:500}
+.fn p{font-size:15px;color:#d7ddf3}
+.eg{background:var(--bg);border-radius:8px;padding:8px 10px}
+.eg span{color:var(--teal);font-weight:700;margin-right:4px}
+details summary{cursor:pointer;color:var(--teal);font-weight:500;padding:6px 0;min-height:32px}
+.code{position:relative;margin:10px 0}
+.code pre{margin:0;background:var(--code);border-radius:10px;padding:14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+.code pre code{background:none;padding:0;font-size:13.5px;white-space:pre}
+.hljs{background:transparent}
+button.copy{position:absolute;right:8px;top:8px;background:var(--teal);color:#0b1433;border:0;border-radius:8px;padding:8px 14px;font:700 14px "Red Hat Text",sans-serif;cursor:pointer;min-height:36px}
+button.copy:focus-visible,nav a:focus-visible,summary:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+nav.series{display:flex;flex-wrap:wrap;gap:8px}
+nav.series a,nav.series span{padding:8px 12px;border-radius:10px;background:var(--card2);color:var(--ink);text-decoration:none;font-size:15px}
+nav.series .here{background:var(--yel);color:#0b1433;font-weight:700}
+footer{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<header class="band hero"><div class="wrap">
+<p class="kicker">E-commerce data platform v2 · code guide</p>
+<h1><code>src/ecom/marts.py</code>Task 5: business tables</h1>
+<p class="lead">Builds 5 ready-to-use tables for the dashboard from the facts. A delivery also changes earlier dates (late orders, status updates, returns), so every touched date is rebuilt, not only today.</p>
+<div class="strip"><span class="chip">Generator</span><span class="arr">→</span><span class="chip">S3 landing</span><span class="arr">→</span><span class="chip">1 ingest</span><span class="arr">→</span><span class="chip">2 silver</span><span class="arr">→</span><span class="chip">3 cdc</span><span class="arr">→</span><span class="chip">4 gold</span><span class="arr">→</span><span class="chip on">5 marts</span><span class="arr">→</span><span class="chip">6 dq</span></div><p class="stripnote">Fifth task. The dashboard and analysts read these tables.</p>
+<div class="facts"><div class="fact"><span>Writes</span><b>5 mart tables</b></div><div class="fact"><span>Rebuilds</span><b>every date today touched</b></div><div class="fact"><span>Customer 360</span><b>RFM scores + segment</b></div><div class="fact"><span>Safe maths</span><b><code>try_divide</code> (no divide-by-zero)</b></div></div>
+</div></header>
+<nav class="toc" aria-label="Sections"><a href="#io">In and out</a><a href="#steps">Step by step</a><a href="#examples">Worked examples</a><a href="#functions">Every function</a><a href="#try">Try it</a></nav>
+<section class="band" id="io"><div class="wrap">
+<h2>What goes in, what comes out</h2>
+<div class="io"><div class="side"><h3>Reads</h3><ul><li><code>gold.fact_order_item</code>, <code>fact_return</code>, <code>fact_web_session</code>, <code>fact_shipment</code>, <code>fact_inventory_daily</code></li><li><code>gold.dim_product</code> (category), <code>dim_customer</code> (current city and tier)</li><li><code>ops.run_state</code>: order dates touched by task 4</li></ul></div><div class="big" aria-hidden="true">→</div><div class="side out"><h3>Writes</h3><ul><li><code>mart_daily_sales</code>, <code>mart_customer_360</code>, <code>mart_funnel_daily</code>, <code>mart_delivery_sla</code>, <code>mart_inventory_health</code></li></ul></div></div>
+<p class="note">The 12-13 delivery rebuilt sales for 8 order dates (12-05, 12-07 to 12-13), because it held updates and returns of older orders.</p>
+</div></section>
+<section class="band alt" id="steps"><div class="wrap"><h2>Step by step</h2><ol class="steps"><li><div class="num">1</div><div><h3>Find the dates to rebuild</h3><p>The order dates of today&#x27;s lines (saved by task 4) plus the order dates of today&#x27;s returns.</p></div></li><li><div class="num">2</div><div><h3>Daily sales</h3><p>Group the not-cancelled lines by date, category and channel; add refunds on the original order date.</p></div></li><li><div class="num">3</div><div><h3>Customer 360</h3><p>One row per customer: first/last order, orders, net spend, days since last order, RFM scores, segment.</p></div></li><li><div class="num">4</div><div><h3>Funnel</h3><p>Per day and device: human sessions → cart → checkout → purchase, with the rate between each step.</p></div></li><li><div class="num">5</div><div><h3>Delivery SLA</h3><p>Per delivery day, warehouse and carrier: delivered, on time, on-time %.</p></div></li><li><div class="num">6</div><div><h3>Inventory health</h3><p>Today&#x27;s stock vs the average daily sales of the last 7 days: days of cover.</p></div></li></ol></div></section>
+<section class="band" id="examples"><div class="wrap"><h2>Worked examples with real data</h2>
+<div class="marks"><span class="mn">new</span><span class="mc">changed</span><span class="md">removed / bad</span><span>long hashes are shortened to 8 characters</span></div>
+<article class="ex"><h3>mart_daily_sales: the top rows of 12-12</h3><div class="scroll"><table><thead><tr><th>order_date</th><th>category</th><th>channel</th><th>orders</th><th>units</th><th>gross_inr</th><th>net_inr</th><th>returns_inr</th><th>margin_inr</th></tr></thead><tbody><tr><td>2026-12-12</td><td>Electronics</td><td>app</td><td>12</td><td>19</td><td>261707.72</td><td class="n">261707.72</td><td>0.00</td><td>59759.65</td></tr><tr><td>2026-12-12</td><td>Toys</td><td>app</td><td>29</td><td>70</td><td>171163.59</td><td class="n">171163.59</td><td>0.00</td><td>39590.96</td></tr><tr><td>2026-12-12</td><td>Fashion</td><td>app</td><td>12</td><td>27</td><td>129856.70</td><td class="n">129856.70</td><td>0.00</td><td>37353.55</td></tr><tr><td>2026-12-12</td><td>Electronics</td><td>web</td><td>5</td><td>7</td><td>119493.49</td><td class="n">119493.49</td><td>0.00</td><td>38953.69</td></tr><tr><td>2026-12-12</td><td>Sports</td><td>web</td><td>10</td><td>22</td><td>104462.90</td><td class="n">104462.90</td><td>0.00</td><td>41740.18</td></tr></tbody></table></div></article><article class="ex"><h3>mart_customer_360: RFM in plain words</h3><p>Customers are sorted and cut into 5 equal groups for each score (<code>NTILE(5)</code>): R = recent buyers score high, F = many orders score high, M = high spend scores high. The segment comes from the scores.</p><div class="scroll"><table><thead><tr><th>customer_id</th><th>orders</th><th>net_spend_inr</th><th>recency_days</th><th>r_score</th><th>f_score</th><th>m_score</th><th>segment</th><th>city</th></tr></thead><tbody><tr><td>C0000067</td><td>12</td><td>210377.75</td><td>1</td><td>2</td><td>5</td><td>5</td><td class="c">New</td><td>Kolkata</td></tr><tr><td>C0000007</td><td>9</td><td>194934.24</td><td>0</td><td>4</td><td>5</td><td>5</td><td class="c">Champions</td><td>Jaipur</td></tr><tr><td>C0000009</td><td>6</td><td>194481.05</td><td>0</td><td>4</td><td>3</td><td>5</td><td class="c">Regular</td><td>Bengaluru</td></tr><tr><td>C0000077</td><td>7</td><td>188945.84</td><td>1</td><td>2</td><td>3</td><td>5</td><td class="c">At risk</td><td>Pune</td></tr><tr><td>C0000087</td><td>8</td><td>179197.70</td><td>3</td><td>1</td><td>4</td><td>5</td><td class="c">Loyal</td><td>Indore</td></tr></tbody></table></div><div class="scroll"><table><thead><tr><th>segment</th><th>rule (first that fits)</th></tr></thead><tbody><tr><td>Champions</td><td>R ≥ 4 and F ≥ 4</td></tr><tr><td>New</td><td>first order in the last 7 days</td></tr><tr><td>Loyal</td><td>F ≥ 4</td></tr><tr><td>At risk</td><td>R ≤ 2 and F ≥ 3</td></tr><tr><td>Regular</td><td>everyone else</td></tr></tbody></table></div></article><article class="ex"><h3>mart_funnel_daily: where visitors drop off (12-12)</h3><div class="scroll"><table><thead><tr><th>session_date</th><th>device</th><th>sessions</th><th>cart_sessions</th><th>checkout_sessions</th><th>purchase_sessions</th><th>conversion_rate</th></tr></thead><tbody><tr><td>2026-12-12</td><td>android</td><td>185</td><td>69</td><td>36</td><td>28</td><td class="n">0.1514</td></tr><tr><td>2026-12-12</td><td>desktop</td><td>66</td><td>37</td><td>20</td><td>20</td><td class="n">0.303</td></tr><tr><td>2026-12-12</td><td>ios</td><td>58</td><td>28</td><td>23</td><td>20</td><td class="n">0.3448</td></tr><tr><td>2026-12-12</td><td>mobile_web</td><td>19</td><td>8</td><td>3</td><td>3</td><td class="n">0.1579</td></tr></tbody></table></div></article><article class="ex"><h3>mart_delivery_sla and mart_inventory_health</h3><p class="cap">Deliveries on 12-13</p><div class="scroll"><table><thead><tr><th>delivered_date</th><th>warehouse_id</th><th>carrier</th><th>delivered</th><th>on_time</th><th>on_time_pct</th></tr></thead><tbody><tr><td>2026-12-13</td><td>W05</td><td>Delhivery</td><td>7</td><td>7</td><td class="n">100.0</td></tr><tr><td>2026-12-13</td><td>W05</td><td>DTDC</td><td>7</td><td>6</td><td class="n">85.7</td></tr><tr><td>2026-12-13</td><td>W04</td><td>BlueDart</td><td>7</td><td>4</td><td class="n">57.1</td></tr><tr><td>2026-12-13</td><td>W05</td><td>XpressBees</td><td>6</td><td>4</td><td class="n">66.7</td></tr><tr><td>2026-12-13</td><td>W05</td><td>Ekart</td><td>5</td><td>5</td><td class="n">100.0</td></tr></tbody></table></div><p class="cap">Stock-outs on 12-13 (days of cover 0)</p><div class="scroll"><table><thead><tr><th>product_id</th><th>warehouse_id</th><th>stock_on_hand</th><th>stock_out</th><th>below_reorder</th><th>avg_daily_units</th><th>days_of_cover</th></tr></thead><tbody><tr><td>P00024</td><td>W03</td><td>0</td><td class="d">true</td><td>true</td><td>1.26</td><td>0.0</td></tr><tr><td>P00001</td><td>W02</td><td>0</td><td class="d">true</td><td>true</td><td>1.29</td><td>0.0</td></tr><tr><td>P00008</td><td>W02</td><td>0</td><td class="d">true</td><td>true</td><td>1.29</td><td>0.0</td></tr><tr><td>P00022</td><td>W05</td><td>0</td><td class="d">true</td><td>true</td><td>1.43</td><td>0.0</td></tr><tr><td>P00015</td><td>W01</td><td>0</td><td class="d">true</td><td>true</td><td>1.0</td><td>0.0</td></tr></tbody></table></div></article><p class="cap">Example rows are real: the 100-orders-a-day demo run on Databricks (catalog ecom_dev, delivery days 2026-12-10 to 2026-12-13). Customer names and products are made up by the generator.</p></div></section>
+
+<section class="band alt" id="functions"><div class="wrap"><h2>Every function (8)</h2><p>Read straight from the code: the name, its description, and the code itself behind "Show the code".</p><div class="fns"><article class="fn"><h3><code>in_dates(column: str, dates: list) -&gt; str</code></h3><p>SQL condition: column IN (DATE&#x27;2026-12-10&#x27;, DATE&#x27;2026-12-11&#x27;, ...).</p><p class="eg"><span>Example</span> <code>in_dates(&quot;order_date&quot;, [&quot;2026-12-10&quot;, &quot;2026-12-11&quot;])</code> → <code>order_date IN (DATE&#x27;2026-12-10&#x27;, DATE&#x27;2026-12-11&#x27;)</code></p><details><summary>Show the code (8 lines)</summary><div class="code"><pre><code class="language-python">def in_dates(column: str, dates: list) -&gt; str:
+    &quot;&quot;&quot;SQL condition: column IN (DATE&#x27;2026-12-10&#x27;, DATE&#x27;2026-12-11&#x27;, ...).&quot;&quot;&quot;
+    if not dates:
+        return &quot;1 = 0&quot;                     # no dates: match nothing
+    literals = []
+    for d in dates:
+        literals.append(&quot;DATE&#x27;&quot; + d + &quot;&#x27;&quot;)
+    return f&quot;{column} IN ({&#x27;, &#x27;.join(literals)})&quot;</code></pre></div></details></article><article class="fn"><h3><code>distinct_dates(df, column: str) -&gt; list</code></h3><p>The distinct dates in a column, as &#x27;YYYY-MM-DD&#x27; text.</p><details><summary>Show the code (6 lines)</summary><div class="code"><pre><code class="language-python">def distinct_dates(df, column: str) -&gt; list:
+    &quot;&quot;&quot;The distinct dates in a column, as &#x27;YYYY-MM-DD&#x27; text.&quot;&quot;&quot;
+    dates = []
+    for row in df.select(column).distinct().collect():
+        dates.append(row[0].isoformat())
+    return dates</code></pre></div></details></article><article class="fn"><h3><code>daily_sales(ctx: Ctx, touched: list) -&gt; list</code></h3><p>mart_daily_sales: sales per order_date x category x channel, rebuilt for every date
+today&#x27;s delivery touched. Returns those dates.</p><details><summary>Show the code (40 lines)</summary><div class="code"><pre><code class="language-python">def daily_sales(ctx: Ctx, touched: list) -&gt; list:
+    &quot;&quot;&quot;mart_daily_sales: sales per order_date x category x channel, rebuilt for every date
+    today&#x27;s delivery touched. Returns those dates.&quot;&quot;&quot;
+    items = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;fact_order_item&quot;))
+    returns = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;fact_return&quot;))
+    products = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;dim_product&quot;)).select(&quot;product_id&quot;, &quot;category&quot;)
+
+    # dates to rebuild: dates of today&#x27;s order lines + order dates of today&#x27;s returns
+    today_returns = returns.where(F.col(&quot;ingest_date&quot;) == F.lit(ctx.ds).cast(&quot;date&quot;))
+    return_dates = distinct_dates(today_returns.join(items, [&quot;order_id&quot;, &quot;line_no&quot;]), &quot;order_date&quot;)
+    dates = sorted(set(touched) | set(return_dates))
+
+    # the order lines of those dates, not cancelled, with their product category
+    sold = items.where(in_dates(&quot;order_date&quot;, dates)).where(F.col(&quot;status&quot;) != &quot;CANCELLED&quot;)
+    sold = sold.join(products, &quot;product_id&quot;, &quot;left&quot;).fillna({&quot;category&quot;: &quot;Unknown&quot;})
+    # add up per date, category and channel
+    totals = sold.groupBy(&quot;order_date&quot;, &quot;category&quot;, &quot;channel&quot;).agg(
+        F.countDistinct(&quot;order_id&quot;).alias(&quot;orders&quot;),
+        F.sum(&quot;quantity&quot;).alias(&quot;units&quot;),
+        F.sum(&quot;line_amount_inr&quot;).cast(MONEY).alias(&quot;gross_inr&quot;),
+        F.sum(&quot;coupon_discount_inr&quot;).cast(MONEY).alias(&quot;coupon_discount_inr&quot;),
+        F.sum(&quot;net_amount_inr&quot;).cast(MONEY).alias(&quot;net_inr&quot;),
+        F.sum(&quot;margin_inr&quot;).cast(MONEY).alias(&quot;margin_inr&quot;))
+
+    # refunds, counted on the date of the ORIGINAL order
+    refunds = returns.select(&quot;order_id&quot;, &quot;line_no&quot;, &quot;product_id&quot;, &quot;refund_inr&quot;)
+    refunds = refunds.join(items.select(&quot;order_id&quot;, &quot;line_no&quot;, &quot;order_date&quot;, &quot;channel&quot;), [&quot;order_id&quot;, &quot;line_no&quot;])
+    refunds = refunds.where(in_dates(&quot;order_date&quot;, dates)).join(products, &quot;product_id&quot;, &quot;left&quot;)
+    refunds = refunds.groupBy(&quot;order_date&quot;, F.coalesce(&quot;category&quot;, F.lit(&quot;Unknown&quot;)).alias(&quot;category&quot;), &quot;channel&quot;) \
+                     .agg(F.sum(&quot;refund_inr&quot;).alias(&quot;returns_inr&quot;))
+
+    # put sales and refunds side by side; no refund = 0
+    mart = totals.join(refunds, [&quot;order_date&quot;, &quot;category&quot;, &quot;channel&quot;], &quot;left&quot;)
+    mart = mart.withColumn(&quot;returns_inr&quot;, F.coalesce(&quot;returns_inr&quot;, F.lit(0)).cast(MONEY))
+    mart = mart.withColumn(&quot;net_after_returns_inr&quot;, (F.col(&quot;net_inr&quot;) - F.col(&quot;returns_inr&quot;)).cast(MONEY))
+    mart = mart.withColumn(&quot;avg_order_value_inr&quot;, F.try_divide(F.col(&quot;net_inr&quot;), F.col(&quot;orders&quot;)).cast(MONEY))
+    mart = mart.withColumn(&quot;date_key&quot;, F.date_format(&quot;order_date&quot;, &quot;yyyyMMdd&quot;).cast(&quot;int&quot;))
+    # replace exactly those dates in the mart
+    replace_where(ctx, mart, ctx.t(&quot;gold&quot;, &quot;mart_daily_sales&quot;), in_dates(&quot;order_date&quot;, dates), [&quot;order_date&quot;])
+    return dates</code></pre></div></details></article><article class="fn"><h3><code>customer_360(ctx: Ctx) -&gt; None</code></h3><p>One row per customer who has ordered. RFM = Recency, Frequency, Monetary, each scored
+1 (low) to 5 (high) by NTILE(5): customers are sorted and cut into 5 equal groups.</p><details><summary>Show the code (41 lines)</summary><div class="code"><pre><code class="language-python">def customer_360(ctx: Ctx) -&gt; None:
+    &quot;&quot;&quot;One row per customer who has ordered. RFM = Recency, Frequency, Monetary, each scored
+    1 (low) to 5 (high) by NTILE(5): customers are sorted and cut into 5 equal groups.&quot;&quot;&quot;
+    # all order lines (not cancelled) and all refunds, per customer
+    items = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;fact_order_item&quot;)).where(F.col(&quot;status&quot;) != &quot;CANCELLED&quot;)
+    refunds = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;fact_return&quot;))
+    refunds = refunds.join(items.select(&quot;order_id&quot;, &quot;line_no&quot;, &quot;customer_id&quot;), [&quot;order_id&quot;, &quot;line_no&quot;])
+    refunds = refunds.groupBy(&quot;customer_id&quot;).agg(F.sum(&quot;refund_inr&quot;).alias(&quot;refunds_inr&quot;))
+
+    # one row per customer: first and last order, number of orders, money spent
+    per_customer = items.groupBy(&quot;customer_id&quot;).agg(
+        F.min(&quot;order_date&quot;).alias(&quot;first_order_date&quot;),
+        F.max(&quot;order_date&quot;).alias(&quot;last_order_date&quot;),
+        F.countDistinct(&quot;order_id&quot;).alias(&quot;orders&quot;),
+        F.sum(&quot;net_amount_inr&quot;).alias(&quot;spend_inr&quot;))
+    per_customer = per_customer.join(refunds, &quot;customer_id&quot;, &quot;left&quot;)
+    per_customer = per_customer.withColumn(
+        &quot;net_spend_inr&quot;, (F.col(&quot;spend_inr&quot;) - F.coalesce(&quot;refunds_inr&quot;, F.lit(0))).cast(MONEY))
+    per_customer = per_customer.withColumn(
+        &quot;recency_days&quot;, F.datediff(F.lit(ctx.ds).cast(&quot;date&quot;), &quot;last_order_date&quot;))
+
+    # NTILE(5) over the sorted customers gives 1 (lowest fifth) to 5 (highest fifth)
+    rfm = per_customer.withColumn(&quot;r_score&quot;, F.ntile(5).over(Window.orderBy(F.col(&quot;recency_days&quot;).desc())))
+    rfm = rfm.withColumn(&quot;f_score&quot;, F.ntile(5).over(Window.orderBy(&quot;orders&quot;)))
+    rfm = rfm.withColumn(&quot;m_score&quot;, F.ntile(5).over(Window.orderBy(&quot;net_spend_inr&quot;)))
+    days_since_first = F.datediff(F.lit(ctx.ds).cast(&quot;date&quot;), &quot;first_order_date&quot;)
+    # a simple segment from the scores (the first rule that fits wins)
+    rfm = rfm.withColumn(&quot;segment&quot;,
+                         F.when((F.col(&quot;r_score&quot;) &gt;= 4) &amp; (F.col(&quot;f_score&quot;) &gt;= 4), &quot;Champions&quot;)
+                          .when(days_since_first &lt;= 7, &quot;New&quot;)
+                          .when(F.col(&quot;f_score&quot;) &gt;= 4, &quot;Loyal&quot;)
+                          .when((F.col(&quot;r_score&quot;) &lt;= 2) &amp; (F.col(&quot;f_score&quot;) &gt;= 3), &quot;At risk&quot;)
+                          .otherwise(&quot;Regular&quot;))
+    rfm = rfm.withColumn(&quot;cohort_month&quot;, F.date_format(&quot;first_order_date&quot;, &quot;yyyy-MM&quot;))
+
+    # city and tier from the customer&#x27;s CURRENT version (no names, emails or phones)
+    current = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;dim_customer&quot;)).where(&quot;is_current&quot;).select(
+        &quot;customer_id&quot;, &quot;city&quot;, &quot;state&quot;, &quot;loyalty_tier&quot;, &quot;is_deleted&quot;, &quot;is_inferred&quot;)
+    mart = rfm.join(current, &quot;customer_id&quot;, &quot;left&quot;).drop(&quot;spend_inr&quot;, &quot;refunds_inr&quot;)
+    mart = mart.withColumn(&quot;as_of_date&quot;, F.lit(ctx.ds).cast(&quot;date&quot;))
+    overwrite(ctx, mart, ctx.t(&quot;gold&quot;, &quot;mart_customer_360&quot;))</code></pre></div></details></article><article class="fn"><h3><code>funnel(ctx: Ctx) -&gt; None</code></h3><p>mart_funnel_daily: per day and device, how many visits reached cart, checkout, purchase.</p><details><summary>Show the code (17 lines)</summary><div class="code"><pre><code class="language-python">def funnel(ctx: Ctx) -&gt; None:
+    &quot;&quot;&quot;mart_funnel_daily: per day and device, how many visits reached cart, checkout, purchase.&quot;&quot;&quot;
+    sessions = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;fact_web_session&quot;))
+    dates = distinct_dates(sessions.where(F.col(&quot;ingest_date&quot;) == F.lit(ctx.ds).cast(&quot;date&quot;)), &quot;session_date&quot;)
+    # the session dates in today&#x27;s delivery; bots are left out
+    humans = sessions.where(in_dates(&quot;session_date&quot;, dates)).where(~F.col(&quot;is_bot&quot;))
+    mart = humans.groupBy(&quot;session_date&quot;, &quot;device&quot;).agg(
+        F.count(&quot;*&quot;).alias(&quot;sessions&quot;),
+        F.sum(F.col(&quot;reached_cart&quot;).cast(&quot;int&quot;)).alias(&quot;cart_sessions&quot;),
+        F.sum(F.col(&quot;reached_checkout&quot;).cast(&quot;int&quot;)).alias(&quot;checkout_sessions&quot;),
+        F.sum(F.col(&quot;purchased&quot;).cast(&quot;int&quot;)).alias(&quot;purchase_sessions&quot;))
+    # try_divide returns NULL instead of failing when dividing by 0
+    mart = mart.withColumn(&quot;cart_rate&quot;, F.round(F.try_divide(F.col(&quot;cart_sessions&quot;), F.col(&quot;sessions&quot;)), 4))
+    mart = mart.withColumn(&quot;checkout_rate&quot;, F.round(F.try_divide(F.col(&quot;checkout_sessions&quot;), F.col(&quot;cart_sessions&quot;)), 4))
+    mart = mart.withColumn(&quot;purchase_rate&quot;, F.round(F.try_divide(F.col(&quot;purchase_sessions&quot;), F.col(&quot;checkout_sessions&quot;)), 4))
+    mart = mart.withColumn(&quot;conversion_rate&quot;, F.round(F.try_divide(F.col(&quot;purchase_sessions&quot;), F.col(&quot;sessions&quot;)), 4))
+    replace_where(ctx, mart, ctx.t(&quot;gold&quot;, &quot;mart_funnel_daily&quot;), in_dates(&quot;session_date&quot;, dates))</code></pre></div></details></article><article class="fn"><h3><code>delivery_sla(ctx: Ctx) -&gt; None</code></h3><p>mart_delivery_sla: per delivery day, warehouse and carrier, the share delivered on time.</p><details><summary>Show the code (12 lines)</summary><div class="code"><pre><code class="language-python">def delivery_sla(ctx: Ctx) -&gt; None:
+    &quot;&quot;&quot;mart_delivery_sla: per delivery day, warehouse and carrier, the share delivered on time.&quot;&quot;&quot;
+    ship = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;fact_shipment&quot;))
+    # shipments updated today that have a delivery date: rebuild those delivery dates
+    delivered_today = ship.where(F.col(&quot;last_ingest_date&quot;) == F.lit(ctx.ds).cast(&quot;date&quot;))
+    delivered_today = delivered_today.where(F.col(&quot;delivered_date&quot;).isNotNull())
+    dates = distinct_dates(delivered_today, &quot;delivered_date&quot;)
+    mart = ship.where(in_dates(&quot;delivered_date&quot;, dates)).groupBy(&quot;delivered_date&quot;, &quot;warehouse_id&quot;, &quot;carrier&quot;).agg(
+        F.count(&quot;*&quot;).alias(&quot;delivered&quot;),
+        F.sum(F.col(&quot;on_time&quot;).cast(&quot;int&quot;)).alias(&quot;on_time&quot;))
+    mart = mart.withColumn(&quot;on_time_pct&quot;, F.round(100 * F.try_divide(F.col(&quot;on_time&quot;), F.col(&quot;delivered&quot;)), 1))
+    replace_where(ctx, mart, ctx.t(&quot;gold&quot;, &quot;mart_delivery_sla&quot;), in_dates(&quot;delivered_date&quot;, dates))</code></pre></div></details></article><article class="fn"><h3><code>inventory_health(ctx: Ctx) -&gt; None</code></h3><p>Days of cover = stock / average daily units sold (last 7 days, split over the warehouses).</p><details><summary>Show the code (21 lines)</summary><div class="code"><pre><code class="language-python">def inventory_health(ctx: Ctx) -&gt; None:
+    &quot;&quot;&quot;Days of cover = stock / average daily units sold (last 7 days, split over the warehouses).&quot;&quot;&quot;
+    today = F.lit(ctx.ds).cast(&quot;date&quot;)
+    inv = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;fact_inventory_daily&quot;)).where(F.col(&quot;snapshot_date&quot;) == today)
+    demand = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;fact_order_item&quot;))
+    # units sold per product over the last 7 days, divided by 7 = average per day
+    demand = demand.where(F.col(&quot;order_date&quot;).between(F.date_sub(today, 6), today))
+    demand = demand.where(F.col(&quot;status&quot;) != &quot;CANCELLED&quot;)
+    demand = demand.groupBy(&quot;product_id&quot;).agg((F.sum(&quot;quantity&quot;) / 7).alias(&quot;avg_daily_units&quot;))
+    # spread that over the warehouses (or 1, so we never divide by 0)
+    warehouses = ctx.spark.table(ctx.t(&quot;gold&quot;, &quot;dim_warehouse&quot;)).count() or 1
+
+    mart = inv.join(demand, &quot;product_id&quot;, &quot;left&quot;)
+    mart = mart.withColumn(&quot;avg_daily_units_per_warehouse&quot;, F.coalesce(F.col(&quot;avg_daily_units&quot;), F.lit(0)) / warehouses)
+    # days of cover = stock / average daily sales (negative stock counts as 0)
+    cover = F.round(F.try_divide(F.greatest(F.col(&quot;stock_on_hand&quot;), F.lit(0)), F.col(&quot;avg_daily_units_per_warehouse&quot;)), 1)
+    mart = mart.withColumn(&quot;days_of_cover&quot;, F.when(F.col(&quot;avg_daily_units_per_warehouse&quot;) &gt; 0, cover))
+    mart = mart.select(&quot;snapshot_date&quot;, &quot;product_id&quot;, &quot;warehouse_id&quot;, &quot;stock_on_hand&quot;, &quot;stock_out&quot;, &quot;below_reorder&quot;,
+                       &quot;is_suspect&quot;, F.round(&quot;avg_daily_units_per_warehouse&quot;, 2).alias(&quot;avg_daily_units&quot;),
+                       &quot;days_of_cover&quot;)
+    replace_where(ctx, mart, ctx.t(&quot;gold&quot;, &quot;mart_inventory_health&quot;), f&quot;snapshot_date = DATE&#x27;{ctx.ds}&#x27;&quot;)</code></pre></div></details></article><article class="fn"><h3><code>run(ctx: Ctx) -&gt; None</code></h3><p>Task 5: rebuild the 5 marts for the dates today&#x27;s delivery touched.</p><details><summary>Show the code (12 lines)</summary><div class="code"><pre><code class="language-python">def run(ctx: Ctx) -&gt; None:
+    &quot;&quot;&quot;Task 5: rebuild the 5 marts for the dates today&#x27;s delivery touched.&quot;&quot;&quot;
+    start(ctx)
+    # the order dates task 4 saved (or just today if there are none)
+    touched = load_state(ctx, &quot;touched_order_dates&quot;) or [ctx.ds]
+    dates = daily_sales(ctx, touched)
+    save_state(ctx, &quot;mart_sales_dates&quot;, dates)          # task 6 checks these dates (R7)
+    customer_360(ctx)
+    funnel(ctx)
+    delivery_sla(ctx)
+    inventory_health(ctx)
+    print(f&quot;build_marts {ctx.ds}: OK (sales dates rebuilt: {&#x27;, &#x27;.join(dates)})&quot;)</code></pre></div></details></article></div></div></section>
+<section class="band" id="try"><div class="wrap"><h2>Query the marts</h2><p>Paste into the Databricks SQL editor.</p><div class="code"><button class="copy" type="button">Copy</button><pre><code class="language-sql">SELECT order_date, sum(net_inr) AS net_inr, sum(orders) AS orders
+FROM ecom_dev.gold.mart_daily_sales GROUP BY 1 ORDER BY 1;
+
+SELECT segment, count(*) AS customers, round(avg(net_spend_inr)) AS avg_spend
+FROM ecom_dev.gold.mart_customer_360 GROUP BY 1 ORDER BY 3 DESC;</code></pre></div></div></section>
+<footer class="band"><div class="wrap"><h2>Guides for the other files</h2><nav class="series"><a href="https://claude.ai/artifact/XCWTN2w8f6adwvbiMGy2Nc">Generator</a><a href="https://claude.ai/artifact/2FjyXWg335tn6KCzTieC9S">common.py</a><a href="https://claude.ai/artifact/9xEGXXRzJRJt6qCdpPQ1Ea">1 ingest.py</a><a href="https://claude.ai/artifact/EE7DkUJA9cwsGXLyXW7bpr">2 silver.py</a><a href="https://claude.ai/artifact/5QKDHvSvzhQpJTjw6UMWoe">3 cdc.py</a><a href="https://claude.ai/artifact/4rPza1K7pn4XZxqN1qsGQx">4 gold.py</a><span class="here">5 marts.py</span><a href="https://claude.ai/artifact/88Jc8LQS8KAiRz1Th6y433">6 dq.py</a><a href="https://claude.ai/artifact/2ut1dHtWj1QNHVLKMJtNhg">tools/run_local.py</a><a href="https://claude.ai/artifact/Cow4KhdMxQBYKAiCii6Boa">tools/dbsql.py</a><a href="https://claude.ai/artifact/Q94p4n9RR8GKSNEpKN95F1">tools/reset_dev.py</a><a href="https://claude.ai/artifact/9XivzQii4VeGw1h11bUozK">DAG daily</a><a href="https://claude.ai/artifact/5thF5f6FBhdFxroyjsZ5GB">DAG backfill</a></nav></div></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+{
+  if (window.hljs) document.querySelectorAll('pre code').forEach(b => hljs.highlightElement(b));
+  document.querySelectorAll('button.copy').forEach(btn => btn.addEventListener('click', async () => {
+    const text = btn.parentElement.querySelector('code').textContent;
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+    catch (e) { btn.textContent = 'Select and copy'; }
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+  }));
+}
+</script>
+</body>
+</html>

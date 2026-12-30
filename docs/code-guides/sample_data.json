@@ -1,0 +1,1689 @@
+{
+ "bronze_order": {
+  "cols": [
+   "_ingest_date",
+   "order_id",
+   "status",
+   "currency",
+   "updated_at",
+   "items",
+   "_source_file"
+  ],
+  "rows": [
+   [
+    "2026-12-12",
+    "ORD-20261212-00000013",
+    "PLACED",
+    "SGD",
+    "2026-12-12T13:12:54Z",
+    "[{\"line_no\":1,\"product_id\":\"P00049\",\"quantity\":1,\"unit_price\":12.68,\"discount\":0.0}]",
+    "part-00000-tid-4169950427188379146-a9bffb75-d706-408c-a87d-74d7f5266cf2-1798-1-c000.json.gz"
+   ],
+   [
+    "2026-12-13",
+    "ORD-20261212-00000013",
+    "SHIPPED",
+    "SGD",
+    "2026-12-13T14:59:44Z",
+    "[{\"line_no\":1,\"product_id\":\"P00049\",\"quantity\":1,\"unit_price\":12.68,\"discount\":0.0}]",
+    "part-00000-tid-249627224980029834-b98eaaa0-bfcd-405d-a1e8-e8b99cc84068-2498-1-c000.json.gz"
+   ]
+  ]
+ },
+ "recon_r1": {
+  "cols": [
+   "check_id",
+   "description",
+   "expected",
+   "actual",
+   "passed"
+  ],
+  "rows": [
+   [
+    "R1",
+    "clickstream: bronze rows = manifest rows",
+    "1280.0",
+    "1280.0",
+    "true"
+   ],
+   [
+    "R1",
+    "coupons: bronze rows = manifest rows",
+    "50.0",
+    "50.0",
+    "true"
+   ],
+   [
+    "R1",
+    "customers: bronze rows = manifest rows",
+    "101.0",
+    "101.0",
+    "true"
+   ],
+   [
+    "R1",
+    "fx_rates: bronze rows = manifest rows",
+    "5.0",
+    "5.0",
+    "true"
+   ],
+   [
+    "R1",
+    "inventory: bronze rows = manifest rows",
+    "250.0",
+    "250.0",
+    "true"
+   ],
+   [
+    "R1",
+    "orders: bronze rows = manifest rows",
+    "294.0",
+    "294.0",
+    "true"
+   ],
+   [
+    "R1",
+    "payments: bronze rows = manifest rows",
+    "119.0",
+    "119.0",
+    "true"
+   ],
+   [
+    "R1",
+    "products: bronze rows = manifest rows",
+    "50.0",
+    "50.0",
+    "true"
+   ],
+   [
+    "R1",
+    "returns: bronze rows = manifest rows",
+    "6.0",
+    "6.0",
+    "true"
+   ],
+   [
+    "R1",
+    "shipments: bronze rows = manifest rows",
+    "266.0",
+    "266.0",
+    "true"
+   ],
+   [
+    "R2",
+    "orders AED: line amounts = manifest control total",
+    "10753.22",
+    "10753.22",
+    "true"
+   ],
+   [
+    "R2",
+    "orders EUR: line amounts = manifest control total",
+    "1029.75",
+    "1029.75",
+    "true"
+   ],
+   [
+    "R2",
+    "orders GBP: line amounts = manifest control total",
+    "594.25",
+    "594.25",
+    "true"
+   ],
+   [
+    "R2",
+    "orders INR: line amounts = manifest control total",
+    "2525110.65",
+    "2525110.65",
+    "true"
+   ],
+   [
+    "R2",
+    "orders SGD: line amounts = manifest control total",
+    "1438.95",
+    "1438.95",
+    "true"
+   ],
+   [
+    "R2",
+    "orders USD: line amounts = manifest control total",
+    "2010.9",
+    "2010.9",
+    "true"
+   ]
+  ]
+ },
+ "quarantine": {
+  "cols": [
+   "ingest_date",
+   "dataset",
+   "reason",
+   "record"
+  ],
+  "rows": [
+   [
+    "2026-12-10",
+    "orders",
+    "unknown currency",
+    "{\"channel\":\"web\",\"currency\":\"XXX\",\"customer_id\":\"C0000030\",\"device\":\"android\",\"items\":[{\"line_no\":1,\"product_i"
+   ],
+   [
+    "2026-12-10",
+    "orders",
+    "missing order_id",
+    "{\"channel\":\"app\",\"currency\":\"INR\",\"customer_id\":\"C0000092\",\"device\":\"android\",\"items\":[{\"line_no\":1,\"product_i"
+   ],
+   [
+    "2026-12-11",
+    "orders",
+    "unknown status",
+    "{\"channel\":\"web\",\"coupon_code\":\"FLASH32\",\"currency\":\"INR\",\"customer_id\":\"C0000101\",\"device\":\"android\",\"items\":"
+   ],
+   [
+    "2026-12-12",
+    "orders",
+    "missing order_id",
+    "{\"channel\":\"app\",\"currency\":\"INR\",\"customer_id\":\"C0000063\",\"device\":\"ios\",\"items\":[{\"line_no\":1,\"product_id\":\""
+   ]
+  ]
+ },
+ "dup_orders": {
+  "cols": [
+   "order_id",
+   "status",
+   "updated_at",
+   "copies"
+  ],
+  "rows": [
+   [
+    "ORD-20261207-00000067",
+    "DELIVERED",
+    "2026-12-11T19:01:34Z",
+    "2"
+   ],
+   [
+    "ORD-20261209-00000013",
+    "DELIVERED",
+    "2026-12-11T11:36:54Z",
+    "2"
+   ],
+   [
+    "ORD-20261210-00000005",
+    "SHIPPED",
+    "2026-12-11T16:02:50Z",
+    "2"
+   ],
+   [
+    "ORD-20261211-00000005",
+    "PLACED",
+    "2026-12-11T19:31:08Z",
+    "2"
+   ]
+  ]
+ },
+ "messy_email": {
+  "cols": [
+   "customer_id",
+   "email_in_file",
+   "email_in_silver"
+  ],
+  "rows": [
+   [
+    "C0000028",
+    "[  ADITYA.SINGH28@EXAMPLE.COM ]",
+    "aditya.singh28@example.com"
+   ],
+   [
+    "C0000073",
+    "[  DIYA.NAIR73@EXAMPLE.COM ]",
+    "diya.nair73@example.com"
+   ]
+  ]
+ },
+ "order_header": {
+  "cols": [
+   "order_id",
+   "customer_id",
+   "order_date",
+   "currency",
+   "status",
+   "n_lines",
+   "order_amount"
+  ],
+  "rows": [
+   [
+    "ORD-20261212-00000031",
+    "C0000016",
+    "2026-12-12",
+    "INR",
+    "PLACED",
+    "3",
+    "14957.10"
+   ]
+  ]
+ },
+ "order_lines": {
+  "cols": [
+   "order_id",
+   "line_no",
+   "product_id",
+   "quantity",
+   "unit_price",
+   "discount",
+   "line_amount"
+  ],
+  "rows": [
+   [
+    "ORD-20261212-00000031",
+    "1",
+    "P00006",
+    "1",
+    "7589.00",
+    "0.00",
+    "7589.00"
+   ],
+   [
+    "ORD-20261212-00000031",
+    "2",
+    "P00037",
+    "2",
+    "269.00",
+    "0.00",
+    "538.00"
+   ],
+   [
+    "ORD-20261212-00000031",
+    "3",
+    "P00006",
+    "1",
+    "7589.00",
+    "758.90",
+    "6830.10"
+   ]
+  ]
+ },
+ "ship_events": {
+  "cols": [
+   "_ingest_date",
+   "shipment_id",
+   "status",
+   "status_ts"
+  ],
+  "rows": [
+   [
+    "2026-12-11",
+    "SHP-20261210-00000065",
+    "PACKED",
+    "2026-12-11T05:08:02Z"
+   ],
+   [
+    "2026-12-11",
+    "SHP-20261210-00000065",
+    "SHIPPED",
+    "2026-12-11T09:19:09Z"
+   ],
+   [
+    "2026-12-12",
+    "SHP-20261210-00000065",
+    "DELIVERED",
+    "2026-12-12T10:16:29Z"
+   ]
+  ]
+ },
+ "ship_silver": {
+  "cols": [
+   "ingest_date",
+   "shipment_id",
+   "packed_ts",
+   "shipped_ts",
+   "delivered_ts"
+  ],
+  "rows": [
+   [
+    "2026-12-11",
+    "SHP-20261210-00000065",
+    "2026-12-11T05:08:02.000Z",
+    "2026-12-11T09:19:09.000Z",
+    null
+   ],
+   [
+    "2026-12-12",
+    "SHP-20261210-00000065",
+    null,
+    null,
+    "2026-12-12T10:16:29.000Z"
+   ]
+  ]
+ },
+ "ship_gold": {
+  "cols": [
+   "shipment_id",
+   "packed_ts",
+   "shipped_ts",
+   "delivered_ts",
+   "promised_delivery_date",
+   "on_time"
+  ],
+  "rows": [
+   [
+    "SHP-20261210-00000065",
+    "2026-12-11T05:08:02.000Z",
+    "2026-12-11T09:19:09.000Z",
+    "2026-12-12T10:16:29.000Z",
+    "2026-12-14",
+    "true"
+   ]
+  ]
+ },
+ "r3": {
+  "cols": [
+   "description",
+   "expected",
+   "actual",
+   "passed"
+  ],
+  "rows": [
+   [
+    "clickstream: bronze = silver + quarantined + duplicates",
+    "1280.0",
+    "1280.0",
+    "true"
+   ],
+   [
+    "customers: bronze = silver + quarantined + duplicates",
+    "101.0",
+    "101.0",
+    "true"
+   ],
+   [
+    "orders: bronze = silver + quarantined + duplicates",
+    "294.0",
+    "294.0",
+    "true"
+   ],
+   [
+    "payments: bronze = silver + quarantined + duplicates",
+    "119.0",
+    "119.0",
+    "true"
+   ],
+   [
+    "products: bronze = silver + quarantined + duplicates",
+    "50.0",
+    "50.0",
+    "true"
+   ],
+   [
+    "returns: bronze = silver + quarantined + duplicates",
+    "6.0",
+    "6.0",
+    "true"
+   ],
+   [
+    "shipments: bronze events = silver events + quarantined + duplicates",
+    "266.0",
+    "266.0",
+    "true"
+   ]
+  ]
+ },
+ "snapshot_c16": {
+  "cols": [
+   "ingest_date",
+   "customer_id",
+   "city",
+   "state",
+   "loyalty_tier",
+   "record_hash"
+  ],
+  "rows": [
+   [
+    "2026-12-10",
+    "C0000016",
+    "Chennai",
+    "Tamil Nadu",
+    "Bronze",
+    "95c7b9099b389623333fed30edf1dcfd"
+   ],
+   [
+    "2026-12-11",
+    "C0000016",
+    "Mumbai",
+    "Maharashtra",
+    "Bronze",
+    "0b9b474d1e1fc398ba0e144a444fb276"
+   ]
+  ]
+ },
+ "cdc_1211": {
+  "cols": [
+   "dimension",
+   "op",
+   "business_key",
+   "old_hash",
+   "new_hash"
+  ],
+  "rows": [
+   [
+    "dim_customer",
+    "D",
+    "C0000007",
+    "a53d31c946d4a567a3119edf1b436f82",
+    null
+   ],
+   [
+    "dim_customer",
+    "I",
+    "C0000100",
+    null,
+    "09942ccb12a7356fc05b939f3260e651"
+   ],
+   [
+    "dim_customer",
+    "U",
+    "C0000003",
+    "0074b24c71692054b0dbef76e9818191",
+    "5e785d124ecf970d9f40c38e963dcf93"
+   ],
+   [
+    "dim_customer",
+    "U",
+    "C0000016",
+    "95c7b9099b389623333fed30edf1dcfd",
+    "0b9b474d1e1fc398ba0e144a444fb276"
+   ],
+   [
+    "dim_customer",
+    "U",
+    "C0000022",
+    "8eeb1dcb3fc58d5c2970ba91552500f1",
+    "dfacd7b009fffd7b60e56090acc7a3ed"
+   ],
+   [
+    "dim_customer",
+    "U",
+    "C0000085",
+    "3554352aa0c31890941a499bc9cdb180",
+    "c1cd2d13d1a8e8af0392ac4548cb85af"
+   ],
+   [
+    "dim_product",
+    "D",
+    "P00010",
+    "cc2a6a74a54680a408c0b1fc3bc5a53a",
+    null
+   ],
+   [
+    "dim_product",
+    "I",
+    "P00051",
+    null,
+    "f9ae7066b78ba746180bcc46cde4493e"
+   ]
+  ]
+ },
+ "stage_cust": {
+  "cols": [
+   "customer_id",
+   "city",
+   "loyalty_tier",
+   "old_hash",
+   "new_hash",
+   "was_deleted",
+   "max_version",
+   "op"
+  ],
+  "rows": [
+   [
+    "C0000021",
+    null,
+    null,
+    "a53d31c946d4a567a3119edf1b436f82",
+    null,
+    "false",
+    "1",
+    "D"
+   ],
+   [
+    "C0000102",
+    "Delhi",
+    "Silver",
+    null,
+    "1eca2cfbefaa787b4042ae36b393bb88",
+    "false",
+    "1",
+    "F"
+   ],
+   [
+    "C0000011",
+    "Chennai",
+    "Platinum",
+    "f274d7b6d1a3862b9244f8207e796020",
+    "8d5ea68635782f0f481a53bf6a7c3b81",
+    "false",
+    "1",
+    "U"
+   ],
+   [
+    "C0000013",
+    "Jaipur",
+    "Gold",
+    "86fb9ef2675175217aea77c4d438a838",
+    "6b3a0a6cf0460127a7e07e2a9b421f50",
+    "false",
+    "1",
+    "U"
+   ],
+   [
+    "C0000059",
+    "Jaipur",
+    "Bronze",
+    "6b3a0a6cf0460127a7e07e2a9b421f50",
+    "a53d31c946d4a567a3119edf1b436f82",
+    "false",
+    "1",
+    "U"
+   ],
+   [
+    "C0000060",
+    "Kochi",
+    "Bronze",
+    "2f92aedcf6ea87ea16ae51ab1ea6f5b8",
+    "0074b24c71692054b0dbef76e9818191",
+    "false",
+    "1",
+    "U"
+   ],
+   [
+    "C0000070",
+    "Bengaluru",
+    "Bronze",
+    "0b9b474d1e1fc398ba0e144a444fb276",
+    "48c51eef60042d9ed9eb01d5b46b04c9",
+    "false",
+    "1",
+    "U"
+   ],
+   [
+    "C0000094",
+    "Kochi",
+    "Gold",
+    "f4345adc5bf89c1cbf47fb5eb30fbcc5",
+    "1851d3c95791710be6d9af4702464c53",
+    "false",
+    "1",
+    "U"
+   ]
+  ]
+ },
+ "hist_1211": {
+  "cols": [
+   "customer_id",
+   "version",
+   "city",
+   "loyalty_tier",
+   "effective_from",
+   "effective_to",
+   "is_current",
+   "is_deleted"
+  ],
+  "rows": [
+   [
+    "C0000007",
+    "1",
+    "Jaipur",
+    "Bronze",
+    "1900-01-01T00:00:00.000Z",
+    "9999-12-31T00:00:00.000Z",
+    "true",
+    "true"
+   ],
+   [
+    "C0000016",
+    "1",
+    "Chennai",
+    "Bronze",
+    "1900-01-01T00:00:00.000Z",
+    "2026-12-11T00:00:00.000Z",
+    "false",
+    "false"
+   ],
+   [
+    "C0000016",
+    "2",
+    "Mumbai",
+    "Bronze",
+    "2026-12-11T00:00:00.000Z",
+    "9999-12-31T00:00:00.000Z",
+    "true",
+    "false"
+   ],
+   [
+    "C0000022",
+    "1",
+    "Chennai",
+    "Silver",
+    "1900-01-01T00:00:00.000Z",
+    "2026-12-11T00:00:00.000Z",
+    "false",
+    "false"
+   ],
+   [
+    "C0000022",
+    "2",
+    "Chennai",
+    "Gold",
+    "2026-12-11T00:00:00.000Z",
+    "9999-12-31T00:00:00.000Z",
+    "true",
+    "false"
+   ],
+   [
+    "C0000100",
+    "1",
+    "Indore",
+    "Silver",
+    "1900-01-01T00:00:00.000Z",
+    "9999-12-31T00:00:00.000Z",
+    "true",
+    "false"
+   ]
+  ]
+ },
+ "c101": {
+  "cols": [
+   "customer_id",
+   "version",
+   "city",
+   "loyalty_tier",
+   "effective_from",
+   "is_current",
+   "is_inferred"
+  ],
+  "rows": [
+   [
+    "C0000101",
+    "1",
+    "Ahmedabad",
+    "Gold",
+    "1900-01-01T00:00:00.000Z",
+    "true",
+    "false"
+   ]
+  ]
+ },
+ "products_cdc": {
+  "cols": [
+   "product_id",
+   "product_name",
+   "unit_price_inr",
+   "is_deleted",
+   "has_deleted_at"
+  ],
+  "rows": [
+   [
+    "P00010",
+    "Anker Neo Fitness Band",
+    "1789.00",
+    "true",
+    "true"
+   ],
+   [
+    "P00012",
+    "Fortune Ultra Atta",
+    "119.00",
+    "false",
+    "false"
+   ],
+   [
+    "P00051",
+    "boAt Neo Charger",
+    "1279.00",
+    "false",
+    "false"
+   ]
+  ]
+ },
+ "price_change": {
+  "cols": [
+   "ingest_date",
+   "product_id",
+   "unit_price_inr",
+   "record_hash"
+  ],
+  "rows": [
+   [
+    "2026-12-11",
+    "P00012",
+    "129.00",
+    "2a7ef3e25eba1ef0a84fc3a23c4a7276"
+   ],
+   [
+    "2026-12-12",
+    "P00012",
+    "119.00",
+    "687c511f70128bc4af59f62a5be74810"
+   ]
+  ]
+ },
+ "guard": {
+  "cols": [
+   "ingest_date",
+   "table_name",
+   "check_name",
+   "rows_checked",
+   "rows_failed",
+   "passed"
+  ],
+  "rows": [
+   [
+    "2026-12-10",
+    "dim_customer",
+    "R6 active customers = snapshot",
+    "99",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-11",
+    "dim_customer",
+    "delete guard",
+    "99",
+    "1",
+    "true"
+   ],
+   [
+    "2026-12-11",
+    "dim_customer",
+    "R6 active customers = snapshot",
+    "99",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-11",
+    "dim_product",
+    "delete guard",
+    "50",
+    "1",
+    "true"
+   ],
+   [
+    "2026-12-12",
+    "dim_customer",
+    "delete guard",
+    "99",
+    "1",
+    "true"
+   ],
+   [
+    "2026-12-12",
+    "dim_customer",
+    "R6 active customers = snapshot",
+    "99",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-12",
+    "dim_product",
+    "delete guard",
+    "50",
+    "1",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "dim_customer",
+    "delete guard",
+    "99",
+    "1",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "dim_customer",
+    "R6 active customers = snapshot",
+    "99",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "dim_product",
+    "delete guard",
+    "50",
+    "1",
+    "true"
+   ]
+  ]
+ },
+ "pit": {
+  "cols": [
+   "order_id",
+   "order_ts",
+   "version",
+   "city",
+   "customer_sk"
+  ],
+  "rows": [
+   [
+    "ORD-20261210-00000085",
+    "2026-12-10T09:21:56.000Z",
+    "1",
+    "Chennai",
+    "5529005827735374822"
+   ],
+   [
+    "ORD-20261210-00000065",
+    "2026-12-10T18:46:50.000Z",
+    "1",
+    "Chennai",
+    "5529005827735374822"
+   ],
+   [
+    "ORD-20261211-00000013",
+    "2026-12-11T08:18:13.000Z",
+    "2",
+    "Mumbai",
+    "-3018557597560820382"
+   ],
+   [
+    "ORD-20261211-00000090",
+    "2026-12-11T21:28:05.000Z",
+    "2",
+    "Mumbai",
+    "-3018557597560820382"
+   ],
+   [
+    "ORD-20261212-00000013",
+    "2026-12-12T12:52:22.000Z",
+    "2",
+    "Mumbai",
+    "-3018557597560820382"
+   ],
+   [
+    "ORD-20261212-00000031",
+    "2026-12-12T21:03:24.000Z",
+    "2",
+    "Mumbai",
+    "-3018557597560820382"
+   ],
+   [
+    "ORD-20261213-00000044",
+    "2026-12-13T13:50:10.000Z",
+    "2",
+    "Mumbai",
+    "-3018557597560820382"
+   ]
+  ]
+ },
+ "fx_sgd": {
+  "cols": [
+   "rate_date",
+   "currency",
+   "inr_per_unit"
+  ],
+  "rows": [
+   [
+    "2026-12-10",
+    "SGD",
+    "61.8938"
+   ],
+   [
+    "2026-12-11",
+    "SGD",
+    "62.2075"
+   ],
+   [
+    "2026-12-12",
+    "SGD",
+    "62.2389"
+   ],
+   [
+    "2026-12-13",
+    "SGD",
+    "61.8639"
+   ]
+  ]
+ },
+ "fact_line": {
+  "cols": [
+   "order_id",
+   "line_no",
+   "currency",
+   "line_amount",
+   "fx_rate",
+   "line_amount_inr",
+   "coupon_code",
+   "coupon_valid",
+   "coupon_discount_inr",
+   "net_amount_inr",
+   "cost_inr",
+   "margin_inr"
+  ],
+  "rows": [
+   [
+    "ORD-20261212-00000013",
+    "1",
+    "SGD",
+    "12.68",
+    "62.2389",
+    "789.19",
+    null,
+    "false",
+    "0.00",
+    "789.19",
+    "478.63",
+    "310.56"
+   ]
+  ]
+ },
+ "coupon_lines": {
+  "cols": [
+   "order_id",
+   "order_date",
+   "coupon_code",
+   "coupon_valid",
+   "line_amount_inr",
+   "coupon_discount_inr",
+   "net_amount_inr"
+  ],
+  "rows": [
+   [
+    "ORD-20261207-00000007",
+    "2026-12-07",
+    "FREESHIP",
+    "true",
+    "9104.40",
+    "455.22",
+    "8649.18"
+   ],
+   [
+    "ORD-20261207-00000028",
+    "2026-12-07",
+    "APP5",
+    "true",
+    "2269.00",
+    "113.45",
+    "2155.55"
+   ],
+   [
+    "ORD-20261208-00000015",
+    "2026-12-08",
+    "APP5",
+    "true",
+    "2529.00",
+    "126.45",
+    "2402.55"
+   ],
+   [
+    "ORD-20261210-00000018",
+    "2026-12-10",
+    "FREESHIP",
+    "true",
+    "14738.00",
+    "736.90",
+    "14001.10"
+   ]
+  ]
+ },
+ "session": {
+  "cols": [
+   "session_id",
+   "visitor_id",
+   "session_start",
+   "session_end",
+   "duration_sec",
+   "events",
+   "page_views",
+   "reached_cart",
+   "reached_checkout",
+   "purchased"
+  ],
+  "rows": [
+   [
+    "V000000002-20261212201330",
+    "V000000002",
+    "2026-12-12T20:13:30.000Z",
+    "2026-12-12T20:22:15.000Z",
+    "525",
+    "6",
+    "3",
+    "true",
+    "true",
+    "true"
+   ]
+  ]
+ },
+ "mart_sales": {
+  "cols": [
+   "order_date",
+   "category",
+   "channel",
+   "orders",
+   "units",
+   "gross_inr",
+   "net_inr",
+   "returns_inr",
+   "margin_inr"
+  ],
+  "rows": [
+   [
+    "2026-12-12",
+    "Electronics",
+    "app",
+    "12",
+    "19",
+    "261707.72",
+    "261707.72",
+    "0.00",
+    "59759.65"
+   ],
+   [
+    "2026-12-12",
+    "Toys",
+    "app",
+    "29",
+    "70",
+    "171163.59",
+    "171163.59",
+    "0.00",
+    "39590.96"
+   ],
+   [
+    "2026-12-12",
+    "Fashion",
+    "app",
+    "12",
+    "27",
+    "129856.70",
+    "129856.70",
+    "0.00",
+    "37353.55"
+   ],
+   [
+    "2026-12-12",
+    "Electronics",
+    "web",
+    "5",
+    "7",
+    "119493.49",
+    "119493.49",
+    "0.00",
+    "38953.69"
+   ],
+   [
+    "2026-12-12",
+    "Sports",
+    "web",
+    "10",
+    "22",
+    "104462.90",
+    "104462.90",
+    "0.00",
+    "41740.18"
+   ]
+  ]
+ },
+ "c360": {
+  "cols": [
+   "customer_id",
+   "orders",
+   "net_spend_inr",
+   "recency_days",
+   "r_score",
+   "f_score",
+   "m_score",
+   "segment",
+   "city"
+  ],
+  "rows": [
+   [
+    "C0000067",
+    "12",
+    "210377.75",
+    "1",
+    "2",
+    "5",
+    "5",
+    "New",
+    "Kolkata"
+   ],
+   [
+    "C0000007",
+    "9",
+    "194934.24",
+    "0",
+    "4",
+    "5",
+    "5",
+    "Champions",
+    "Jaipur"
+   ],
+   [
+    "C0000009",
+    "6",
+    "194481.05",
+    "0",
+    "4",
+    "3",
+    "5",
+    "Regular",
+    "Bengaluru"
+   ],
+   [
+    "C0000077",
+    "7",
+    "188945.84",
+    "1",
+    "2",
+    "3",
+    "5",
+    "At risk",
+    "Pune"
+   ],
+   [
+    "C0000087",
+    "8",
+    "179197.70",
+    "3",
+    "1",
+    "4",
+    "5",
+    "Loyal",
+    "Indore"
+   ]
+  ]
+ },
+ "funnel": {
+  "cols": [
+   "session_date",
+   "device",
+   "sessions",
+   "cart_sessions",
+   "checkout_sessions",
+   "purchase_sessions",
+   "conversion_rate"
+  ],
+  "rows": [
+   [
+    "2026-12-12",
+    "android",
+    "185",
+    "69",
+    "36",
+    "28",
+    "0.1514"
+   ],
+   [
+    "2026-12-12",
+    "desktop",
+    "66",
+    "37",
+    "20",
+    "20",
+    "0.303"
+   ],
+   [
+    "2026-12-12",
+    "ios",
+    "58",
+    "28",
+    "23",
+    "20",
+    "0.3448"
+   ],
+   [
+    "2026-12-12",
+    "mobile_web",
+    "19",
+    "8",
+    "3",
+    "3",
+    "0.1579"
+   ]
+  ]
+ },
+ "sla": {
+  "cols": [
+   "delivered_date",
+   "warehouse_id",
+   "carrier",
+   "delivered",
+   "on_time",
+   "on_time_pct"
+  ],
+  "rows": [
+   [
+    "2026-12-13",
+    "W05",
+    "Delhivery",
+    "7",
+    "7",
+    "100.0"
+   ],
+   [
+    "2026-12-13",
+    "W05",
+    "DTDC",
+    "7",
+    "6",
+    "85.7"
+   ],
+   [
+    "2026-12-13",
+    "W04",
+    "BlueDart",
+    "7",
+    "4",
+    "57.1"
+   ],
+   [
+    "2026-12-13",
+    "W05",
+    "XpressBees",
+    "6",
+    "4",
+    "66.7"
+   ],
+   [
+    "2026-12-13",
+    "W05",
+    "Ekart",
+    "5",
+    "5",
+    "100.0"
+   ]
+  ]
+ },
+ "inv": {
+  "cols": [
+   "product_id",
+   "warehouse_id",
+   "stock_on_hand",
+   "stock_out",
+   "below_reorder",
+   "avg_daily_units",
+   "days_of_cover"
+  ],
+  "rows": [
+   [
+    "P00024",
+    "W03",
+    "0",
+    "true",
+    "true",
+    "1.26",
+    "0.0"
+   ],
+   [
+    "P00001",
+    "W02",
+    "0",
+    "true",
+    "true",
+    "1.29",
+    "0.0"
+   ],
+   [
+    "P00008",
+    "W02",
+    "0",
+    "true",
+    "true",
+    "1.29",
+    "0.0"
+   ],
+   [
+    "P00022",
+    "W05",
+    "0",
+    "true",
+    "true",
+    "1.43",
+    "0.0"
+   ],
+   [
+    "P00015",
+    "W01",
+    "0",
+    "true",
+    "true",
+    "1.0",
+    "0.0"
+   ]
+  ]
+ },
+ "dq_sample": {
+  "cols": [
+   "ingest_date",
+   "layer",
+   "table_name",
+   "check_name",
+   "severity",
+   "rows_checked",
+   "rows_failed",
+   "passed"
+  ],
+  "rows": [
+   [
+    "2026-12-13",
+    "gold",
+    "dim_customer",
+    "R6 active customers = snapshot",
+    "BLOCK",
+    "99",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "dim_customer",
+    "SCD2 versions do not overlap or leave gaps",
+    "BLOCK",
+    "0",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "dim_customer",
+    "delete guard",
+    "BLOCK",
+    "99",
+    "1",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "dim_customer",
+    "one current row per customer",
+    "BLOCK",
+    "0",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "dim_customer",
+    "unique key customer_sk",
+    "BLOCK",
+    "0",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "dim_product",
+    "delete guard",
+    "BLOCK",
+    "50",
+    "1",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "dim_product",
+    "unique key product_id",
+    "BLOCK",
+    "0",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "fact_order_item",
+    "R4 order lines reached gold",
+    "BLOCK",
+    "695",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "fact_order_item",
+    "R5 money silver = gold",
+    "BLOCK",
+    "0",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "fact_order_item",
+    "every order line has an FX rate",
+    "BLOCK",
+    "695",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "fact_order_item",
+    "no negative net amounts",
+    "BLOCK",
+    "695",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "fact_order_item",
+    "order lines have a customer version",
+    "BLOCK",
+    "695",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "fact_order_item",
+    "order lines have a date in dim_date",
+    "BLOCK",
+    "695",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "fact_order_item",
+    "unique key order_id+line_no",
+    "BLOCK",
+    "0",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "fact_payment",
+    "unique key payment_id",
+    "BLOCK",
+    "0",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "fact_return",
+    "unique key return_id",
+    "BLOCK",
+    "0",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "fact_shipment",
+    "unique key shipment_id",
+    "BLOCK",
+    "0",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "fact_web_session",
+    "unique key session_id",
+    "BLOCK",
+    "0",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "mart_daily_sales",
+    "R7 mart = facts",
+    "BLOCK",
+    "0",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "fact_order_item",
+    "order lines have a known product",
+    "WARN",
+    "695",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "fact_payment",
+    "captured payment = order amount",
+    "WARN",
+    "0",
+    "0",
+    "true"
+   ],
+   [
+    "2026-12-13",
+    "gold",
+    "silver.orders",
+    "new orders within 40% of 7-day average",
+    "WARN",
+    "89",
+    "0",
+    "true"
+   ]
+  ]
+ },
+ "recon_gold": {
+  "cols": [
+   "check_id",
+   "description",
+   "expected",
+   "actual",
+   "difference",
+   "passed"
+  ],
+  "rows": [
+   [
+    "R4",
+    "order lines of the day present in fact_order_item",
+    "695.0",
+    "695.0",
+    "0.0",
+    "true"
+   ],
+   [
+    "R5",
+    "order line amounts (local currency): silver = gold",
+    "3523758.71",
+    "3523758.71",
+    "0.0",
+    "true"
+   ],
+   [
+    "R6",
+    "dim_customer active rows = today's snapshot rows",
+    "99.0",
+    "99.0",
+    "0.0",
+    "true"
+   ],
+   [
+    "R7",
+    "mart_daily_sales net = facts net for rebuilt dates",
+    "8026085.14",
+    "8026085.14",
+    "0.0",
+    "true"
+   ]
+  ]
+ },
+ "runs": {
+  "cols": [
+   "ingest_date",
+   "status",
+   "summary"
+  ],
+  "rows": [
+   [
+    "2026-12-10",
+    "SUCCESS",
+    "{\"cdc\": {\"dim_product\": {\"I\": 50}, \"dim_customer\": {\"I\": 99}}, \"inferred_customers\": 0, \"sales_dates\": [\"2026-12-04\", \"2026-12-05\", \"2026-12-06\", \"2026-12-07\", \"2026-12-08\", \"2026-12-09\", \"2026-12-10\"], \"restored\": [], \"warnings_failed\": []}"
+   ],
+   [
+    "2026-12-11",
+    "SUCCESS",
+    "{\"cdc\": {\"dim_product\": {\"I\": 1, \"D\": 1}, \"dim_customer\": {\"U\": 4, \"I\": 1, \"D\": 1}}, \"inferred_customers\": 1, \"sales_dates\": [\"2026-12-05\", \"2026-12-06\", \"2026-12-07\", \"2026-12-08\", \"2026-12-09\", \"2026-12-10\", \"2026-12-11\"], \"restored\": [], \"warnings_failed\": []}"
+   ],
+   [
+    "2026-12-12",
+    "SUCCESS",
+    "{\"cdc\": {\"dim_product\": {\"I\": 1, \"U\": 3, \"D\": 1}, \"dim_customer\": {\"U\": 3, \"F\": 1, \"D\": 1}}, \"inferred_customers\": 1, \"sales_dates\": [\"2026-12-06\", \"2026-12-07\", \"2026-12-08\", \"2026-12-09\", \"2026-12-10\", \"2026-12-11\", \"2026-12-12\"], \"restored\": [], \"warnings_failed\": []}"
+   ],
+   [
+    "2026-12-13",
+    "SUCCESS",
+    "{\"cdc\": {\"dim_product\": {\"U\": 3, \"I\": 1, \"D\": 1}, \"dim_customer\": {\"U\": 6, \"F\": 1, \"D\": 1}}, \"inferred_customers\": 1, \"sales_dates\": [\"2026-12-05\", \"2026-12-07\", \"2026-12-08\", \"2026-12-09\", \"2026-12-10\", \"2026-12-11\", \"2026-12-12\", \"2026-12-13\"], \"restored\": [], \"warnings_failed\": []}"
+   ]
+  ]
+ },
+ "dq_totals": {
+  "cols": [
+   "severity",
+   "passed",
+   "checks"
+  ],
+  "rows": [
+   [
+    "BLOCK",
+    "true",
+    "199"
+   ],
+   [
+    "WARN",
+    "false",
+    "5"
+   ],
+   [
+    "WARN",
+    "true",
+    "46"
+   ]
+  ]
+ }
+}

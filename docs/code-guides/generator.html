@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bulk_generate_spark.py code guide</title>
+<meta name="claude:search" content="Visual guide to the e-commerce source data generator: the 10 daily files it writes, the planted data problems, demo and normal modes, with real sample rows and every function explained.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--card:#121d48;--card2:#19275c;--ink:#eef1fb;--mute:#aab4d8;--line:#2b3b7a;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c;--code:#070d24}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,50px);font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);font-weight:800;margin-bottom:18px}
+h3{font-size:19px;font-weight:700;margin-bottom:8px}
+p{margin:0 0 12px;max-width:72ch}
+a{color:var(--teal)}
+code{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:.92em;background:var(--card2);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.alt{background:var(--card)}
+.wrap{max-width:1240px;margin:0 auto}
+.kicker{color:var(--mute);font-size:15px;margin-bottom:10px}
+.hero h1 code{background:none;padding:0;font-size:.62em;color:var(--yel);display:block;margin-bottom:8px;font-family:"Red Hat Mono",monospace}
+.lead{font-size:clamp(18px,2vw,21px);max-width:62ch;margin:16px 0 26px}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 8px}
+.chip{padding:9px 14px;border-radius:999px;background:var(--card2);color:var(--mute);font-weight:700;font-size:15px}
+.chip.on{background:var(--yel);color:#0b1433}
+.chip.uses{background:var(--card2);color:var(--ink);box-shadow:inset 0 0 0 2px var(--teal)}
+.arr{color:var(--mute);font-weight:700}
+.stripnote{color:var(--mute);font-size:15px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:26px}
+.fact{background:var(--blue);border-radius:14px;padding:14px 16px}
+.fact span{display:block;font-size:14px;color:#dfe4ff}
+.fact b{font-family:"Red Hat Display",sans-serif;font-size:19px}
+.fact code{background:rgba(0,0,0,.25)}
+nav.toc{display:flex;gap:8px;overflow-x:auto;padding:12px max(5vw,16px);background:#0e1840;border-block:1px solid var(--line)}
+nav.toc a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:999px;background:var(--card2);font-weight:500;font-size:15px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--teal);color:#0b1433}
+.io{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:18px;align-items:stretch}
+.io .side{background:var(--card2);border-radius:16px;padding:18px 20px}
+.io .side h3{color:var(--teal)}
+.io .side.out h3{color:var(--yel)}
+.io ul{margin:0;padding-left:20px}.io li{margin:6px 0}
+.io .big{align-self:center;font-size:40px;color:var(--yel);font-weight:800}
+@media(max-width:720px){.io{grid-template-columns:1fr}.io .big{transform:rotate(90deg);justify-self:center}}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+ol.steps li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start;background:var(--card2);border-radius:14px;padding:14px 16px}
+.num{width:44px;height:44px;border-radius:50%;background:var(--teal);color:#0b1433;display:grid;place-items:center;font:800 20px "Red Hat Display",sans-serif}
+ol.steps p{margin:0;color:#d7ddf3}
+.ex{background:var(--card2);border-radius:16px;padding:20px;margin-bottom:18px}
+.ex h3{font-size:21px;margin-bottom:10px}
+.cap{color:var(--mute);font-size:14px;margin:14px 0 6px}
+.scroll{overflow-x:auto;border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px;background:var(--bg)}
+th{text-align:left;background:#22306a;color:#cfd6f5;font-weight:700;padding:8px 10px;white-space:nowrap}
+td{padding:7px 10px;border-top:1px solid var(--line);font-family:"Red Hat Mono",monospace;font-size:13.5px;white-space:nowrap}
+td.n{background:rgba(79,193,198,.22);color:#c9f6f7;font-weight:500}
+td.c{background:rgba(247,228,99,.2);color:#fff6b8;font-weight:500}
+td.d{background:rgba(232,69,44,.25);color:#ffd2c9;font-weight:500}
+td.k{font-weight:700;color:#fff}
+td.null{color:#6d78a6}
+.checks td{white-space:normal;font-family:"Red Hat Text",sans-serif;font-size:14.5px}
+.badge{display:inline-block;padding:3px 9px;border-radius:6px;font:700 12.5px "Red Hat Text",sans-serif}
+.badge.block{background:var(--red);color:#fff}.badge.warn{background:var(--yel);color:#0b1433}
+.legend{margin-top:12px;color:var(--mute);font-size:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.flow .box{background:var(--bg);border:2px solid var(--teal);border-radius:12px;padding:10px 12px;display:grid}
+.flow .box span{color:var(--mute);font-size:14px}
+.note{border-left:4px solid var(--yel);padding:8px 14px;background:rgba(247,228,99,.08);border-radius:0 10px 10px 0;margin-top:12px}
+.marks{display:flex;gap:8px;flex-wrap:wrap;font-size:14px;margin-bottom:18px}
+.marks span{padding:3px 10px;border-radius:6px}
+.mn{background:rgba(79,193,198,.22)}.mc{background:rgba(247,228,99,.2)}.md{background:rgba(232,69,44,.25)}
+.fns{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:14px}
+.fn{background:var(--card2);border-radius:14px;padding:16px 18px;border-top:4px solid var(--teal)}
+.fn h3 code{background:none;padding:0;color:var(--yel);font-size:15px;font-weight:500}
+.fn p{font-size:15px;color:#d7ddf3}
+.eg{background:var(--bg);border-radius:8px;padding:8px 10px}
+.eg span{color:var(--teal);font-weight:700;margin-right:4px}
+details summary{cursor:pointer;color:var(--teal);font-weight:500;padding:6px 0;min-height:32px}
+.code{position:relative;margin:10px 0}
+.code pre{margin:0;background:var(--code);border-radius:10px;padding:14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+.code pre code{background:none;padding:0;font-size:13.5px;white-space:pre}
+.hljs{background:transparent}
+button.copy{position:absolute;right:8px;top:8px;background:var(--teal);color:#0b1433;border:0;border-radius:8px;padding:8px 14px;font:700 14px "Red Hat Text",sans-serif;cursor:pointer;min-height:36px}
+button.copy:focus-visible,nav a:focus-visible,summary:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+nav.series{display:flex;flex-wrap:wrap;gap:8px}
+nav.series a,nav.series span{padding:8px 12px;border-radius:10px;background:var(--card2);color:var(--ink);text-decoration:none;font-size:15px}
+nav.series .here{background:var(--yel);color:#0b1433;font-weight:700}
+footer{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<header class="band hero"><div class="wrap">
+<p class="kicker">E-commerce data platform v2 · code guide</p>
+<h1><code>generator/bulk_generate_spark.py</code>The shop simulator</h1>
+<p class="lead">Plays the part of the shop&#x27;s systems. For each day it writes 10 files to S3 and then a manifest that says &quot;this delivery is complete&quot;. Same date and settings always give exactly the same rows.</p>
+<div class="strip"><span class="chip on">Generator</span><span class="arr">→</span><span class="chip">S3 landing</span><span class="arr">→</span><span class="chip">1 ingest</span><span class="arr">→</span><span class="chip">2 silver</span><span class="arr">→</span><span class="chip">3 cdc</span><span class="arr">→</span><span class="chip">4 gold</span><span class="arr">→</span><span class="chip">5 marts</span><span class="arr">→</span><span class="chip">6 dq</span></div><p class="stripnote">Runs as the Databricks job <code>ecom_generate_source_data_dev</code>, before the pipeline. Its files are what task 1 loads.</p>
+<div class="facts"><div class="fact"><span>Writes</span><b>10 files + 1 manifest per day</b></div><div class="fact"><span>Formats</span><b>JSON (4) and CSV (6), gzip</b></div><div class="fact"><span>Demo day</span><b>about 280 order rows, 99 customers</b></div><div class="fact"><span>Job parameters</span><b>dates, <code>orders_per_day</code>, <code>demo</code></b></div></div>
+</div></header>
+<nav class="toc" aria-label="Sections"><a href="#io">In and out</a><a href="#steps">Step by step</a><a href="#examples">Worked examples</a><a href="#functions">Every function</a><a href="#try">Try it</a></nav>
+<section class="band" id="io"><div class="wrap">
+<h2>What goes in, what comes out</h2>
+<div class="io"><div class="side"><h3>Reads</h3><ul><li>Arguments: <code>--start-date --end-date --orders-per-day --demo --output-root</code></li><li>Nothing else: all data is made up, from hashes of (date, id, field name)</li></ul></div><div class="big" aria-hidden="true">→</div><div class="side out"><h3>Writes</h3><ul><li><code>landing/&lt;dataset&gt;/ingest_date=D/part-*.json.gz</code> or <code>.csv.gz</code> for 10 datasets</li><li><code>control/manifests/ingest_date=D/manifest.json</code>, written last</li></ul></div></div>
+<p class="note">The manifest is the signal: Airflow waits for it, and task 1 checks every file against its row counts and money totals.</p>
+</div></section>
+<section class="band alt" id="steps"><div class="wrap"><h2>Step by step</h2><ol class="steps"><li><div class="num">1</div><div><h3>Read the settings</h3><p><code>make_settings()</code> returns one dict: normal mode (sizes grow with <code>orders_per_day</code>) or demo mode (about 100 customers, rare problems made common).</p></div></li><li><div class="num">2</div><div><h3>Build the small reference data in Python</h3><p><code>product_rows()</code> makes the catalogue of the day (launched, not discontinued, today&#x27;s price). <code>fx_rows()</code> makes today&#x27;s currency rates.</p></div></li><li><div class="num">3</div><div><h3>Make the customer snapshot</h3><p><code>customers_df()</code> lists every customer who has signed up and not closed the account, with today&#x27;s city, tier and phone. Closed accounts simply disappear: that is what CDC detects as a delete.</p></div></li><li><div class="num">4</div><div><h3>Make the orders file</h3><p><code>order_core()</code> re-creates the orders of any day, <code>with_items()</code> adds 1-5 lines each, and <code>orders_df()</code> mixes today&#x27;s new orders with status updates of older orders, late orders, duplicates and broken rows.</p></div></li><li><div class="num">5</div><div><h3>Make the other events</h3><p>Payments (with failed attempts and refunds), shipments (packed, shipped, delivered on different days), returns (orders from 8 days ago) and clicks (no session id).</p></div></li><li><div class="num">6</div><div><h3>Write each file and count it</h3><p><code>write_day()</code> writes each dataset as gzip, counts the rows and works out money totals for the manifest.</p></div></li><li><div class="num">7</div><div><h3>Write the manifest last</h3><p>Only when all 10 files are written does the manifest appear. A half-written day therefore never starts the pipeline.</p></div></li></ol></div></section>
+<section class="band" id="examples"><div class="wrap"><h2>Worked examples with real data</h2>
+<div class="marks"><span class="mn">new</span><span class="mc">changed</span><span class="md">removed / bad</span><span>long hashes are shortened to 8 characters</span></div>
+<article class="ex"><h3>One day = 10 files with known problems inside</h3><p>The orders file of 12-11 has 294 rows for about 100 new orders: the rest are status updates of older orders, late orders, duplicates and broken copies.</p><div class="scroll"><table><thead><tr><th>dataset</th><th>format</th><th>rows on 12-11</th><th>planted problems</th></tr></thead><tbody><tr><td>orders</td><td>json.gz</td><td>294</td><td>duplicates, late orders, status updates, 6 kinds of broken rows, 5 currencies, skew</td></tr><tr><td>payments</td><td>json.gz</td><td>119</td><td>failed attempts, refunds, amount mismatches</td></tr><tr><td>shipments</td><td>csv.gz</td><td>266</td><td>events of one shipment on different days</td></tr><tr><td>returns</td><td>json.gz</td><td>6</td><td>part of a line returned, 8 days after the order</td></tr><tr><td>clickstream</td><td>json.gz</td><td>1280</td><td>duplicate clicks, bots, no session id</td></tr><tr><td>customers</td><td>csv.gz</td><td>101</td><td>full list: moves, tier changes, closed accounts, messy emails, duplicates</td></tr><tr><td>products</td><td>csv.gz</td><td>50</td><td>full list: price changes, discontinued, launched</td></tr><tr><td>coupons</td><td>csv.gz</td><td>50</td><td>validity dates and minimum order value</td></tr><tr><td>fx_rates</td><td>csv.gz</td><td>5</td><td>5 currencies to INR</td></tr><tr><td>inventory</td><td>csv.gz</td><td>250</td><td>stock-outs, a few negative counts</td></tr></tbody></table></div></article><article class="ex"><h3>A real order line, as the shop sends it</h3><p>Orders are nested JSON: the order header with an <code>items</code> array inside. Silver later turns each element of <code>items</code> into its own row.</p><div class="code"><pre><code class="language-json">{&quot;order_id&quot;:&quot;ORD-20261212-00000013&quot;,&quot;customer_id&quot;:&quot;C0000016&quot;,
+ &quot;order_ts&quot;:&quot;2026-12-12T12:52:22Z&quot;,&quot;currency&quot;:&quot;SGD&quot;,&quot;channel&quot;:&quot;web&quot;,&quot;device&quot;:&quot;ios&quot;,
+ &quot;coupon_code&quot;:null,&quot;status&quot;:&quot;PLACED&quot;,&quot;updated_at&quot;:&quot;2026-12-12T13:12:54Z&quot;,
+ &quot;items&quot;:[{&quot;line_no&quot;:1,&quot;product_id&quot;:&quot;P00049&quot;,&quot;quantity&quot;:1,&quot;unit_price&quot;:12.68,&quot;discount&quot;:0.0}]}</code></pre></div></article><article class="ex"><h3>Customers arrive as a full list every day</h3><p>Every customer is in every file. If C0000007 is missing from the 12-11 file, the account was closed. That is the only way the pipeline learns about a delete.</p><div class="code"><pre><code class="language-text">customer_id,first_name,last_name,email,phone,city,state,country,loyalty_tier,signup_date,marketing_opt_in,updated_at
+C0000001,Karan,Nair,karan.nair1@example.com,+91-9975152800,Mumbai,Maharashtra,India,Silver,2025-05-31,true,2026-12-06T08:00:00Z
+C0000002,Riya,Desai,riya.desai2@example.com,+91-9154353700,Bengaluru,Karnataka,India,Silver,2025-04-03,false,2026-12-06T08:00:00Z</code></pre></div></article><article class="ex"><h3>The manifest: row counts and money totals the pipeline must match</h3><div class="code"><pre><code class="language-json">{&quot;ingest_date&quot;: &quot;2026-12-11&quot;, &quot;mode&quot;: &quot;demo&quot;, &quot;orders_per_day&quot;: 100,
+ &quot;datasets&quot;: [
+  {&quot;dataset&quot;: &quot;orders&quot;, &quot;files&quot;: 1, &quot;rows&quot;: 294,
+   &quot;line_amount_by_currency&quot;: {&quot;INR&quot;: 2525110.65, &quot;AED&quot;: 10753.22, &quot;USD&quot;: 2010.9,
+                               &quot;SGD&quot;: 1438.95, &quot;GBP&quot;: 594.25, &quot;EUR&quot;: 1029.75}},
+  {&quot;dataset&quot;: &quot;payments&quot;, &quot;files&quot;: 1, &quot;rows&quot;: 119,
+   &quot;amount_by_status&quot;: {&quot;CAPTURED&quot;: 826721.0, &quot;FAILED&quot;: 123030.19, &quot;REFUNDED&quot;: 17335.99}},
+  ...8 more datasets ]}</code></pre></div><p>Task 1 checks R1 (bronze rows = <code>rows</code>) and R2 (order money per currency = <code>line_amount_by_currency</code>).</p></article><article class="ex"><h3>Normal mode vs demo mode</h3><div class="scroll"><table><thead><tr><th>setting</th><th>normal</th><th>demo (--demo true)</th></tr></thead><tbody><tr><td>customers on opening day</td><td>15% of orders/day, at least 5,000</td><td>60 (+1 a day: about 100 on 12-10)</td></tr><tr><td>products</td><td>1,800 growing to 2,000</td><td>50, one new a day from 12-11 up to 60</td></tr><tr><td>closed accounts (D)</td><td>1% at random</td><td class="c">every 7th customer, one a day from 12-11</td></tr><tr><td>discontinued products (D)</td><td>2% at random</td><td class="c">every 10th product, one a day from 12-11</td></tr><tr><td>late customers (F)</td><td>0.1% of orders</td><td class="c">2% of orders</td></tr><tr><td>broken orders (quarantine)</td><td>0.15%</td><td class="c">2%</td></tr><tr><td>duplicate customer rows</td><td>0.01%</td><td class="c">2%</td></tr></tbody></table></div><p>Demo mode keeps at most one delete a day, so it stays under the pipeline&#x27;s 2% delete guard.</p></article><article class="ex"><h3>Why the data is repeatable</h3><p><code>u(&quot;2026-12-10&quot;, 13, &quot;cur&quot;)</code> hashes those three values into a number between 0 and 1. The same inputs always give the same number, so order 13 of 12-10 always gets the same currency. <code>pick(CURRENCIES, ...)</code> then uses that number to choose from a list where INR appears 85 times out of 100.</p><div class="flow"><div class="box"><b>date, id, field</b><span>2026-12-10, 13, &quot;cur&quot;</span></div><span class="arr">→</span><div class="box"><b>xxhash64</b><span>a big whole number</span></div><span class="arr">→</span><div class="box"><b>pmod 1,000,000 / 1,000,000</b><span>0.000 to 0.999</span></div><span class="arr">→</span><div class="box"><b>pick from the list</b><span>INR 85%, USD 5%, ...</span></div></div></article><p class="cap">Example rows are real: the 100-orders-a-day demo run on Databricks (catalog ecom_dev, delivery days 2026-12-10 to 2026-12-13). Customer names and products are made up by the generator.</p></div></section>
+
+<section class="band alt" id="functions"><div class="wrap"><h2>Every function (42)</h2><p>Read straight from the code: the name, its description, and the code itself behind "Show the code".</p><div class="fns"><article class="fn"><h3><code>make_settings(orders_per_day: int, demo: bool = False) -&gt; dict</code></h3><p>All the numbers that control the size of the data and the rare problems, in one place.</p><p class="eg"><span>Example</span> <code>make_settings(100, demo=True)[&quot;base_customers&quot;]</code> → 60</p><details><summary>Show the code (37 lines)</summary><div class="code"><pre><code class="language-python">def make_settings(orders_per_day: int, demo: bool = False) -&gt; dict:
+    &quot;&quot;&quot;All the numbers that control the size of the data and the rare problems, in one place.&quot;&quot;&quot;
+    orders_per_day = int(orders_per_day)
+    if demo:
+        return {
+            &quot;demo&quot;: True,
+            &quot;orders_per_day&quot;: orders_per_day,
+            &quot;base_customers&quot;: 60,                 # customers on opening day ...
+            &quot;new_customers_per_day&quot;: 1,           # ... + 1 sign-up a day: about 100 on 2026-12-10
+            &quot;products_at_start&quot;: 50,
+            &quot;products_max&quot;: 60,
+            &quot;first_launch_day&quot;: 40,               # one new product a day from 2026-12-11
+            &quot;launches_per_day&quot;: 1,
+            &quot;phone_change_days&quot;: (20, 21),        # a new phone every 20-40 days (Type 1)
+            &quot;late_customer_share&quot;: 0.02,          # orders by a customer who only arrives tomorrow
+            &quot;invalid_order_share&quot;: 0.02,          # broken copies of new orders (go to quarantine)
+            &quot;customer_duplicate_share&quot;: 0.02,     # the same customer twice in the file
+            &quot;messy_email_share&quot;: 0.03,            # &quot;  ANANYA.RAO7@EXAMPLE.COM &quot;
+            &quot;payment_mismatch_share&quot;: 0.02,       # captured amount 1 more than the order total
+        }
+    base_customers = max(5_000, int(orders_per_day * 0.15))
+    return {
+        &quot;demo&quot;: False,
+        &quot;orders_per_day&quot;: orders_per_day,
+        &quot;base_customers&quot;: base_customers,
+        &quot;new_customers_per_day&quot;: max(10, base_customers // 200),
+        &quot;products_at_start&quot;: 1_800,
+        &quot;products_max&quot;: 2_000,
+        &quot;first_launch_day&quot;: 1,                    # two new products a day from day 1
+        &quot;launches_per_day&quot;: 2,
+        &quot;phone_change_days&quot;: (60, 141),           # a new phone every 60-200 days
+        &quot;late_customer_share&quot;: 0.001,
+        &quot;invalid_order_share&quot;: 0.0015,
+        &quot;customer_duplicate_share&quot;: 0.0001,
+        &quot;messy_email_share&quot;: 0.002,
+        &quot;payment_mismatch_share&quot;: 0.0005,
+    }</code></pre></div></details></article><article class="fn"><h3><code>day_index(d: date) -&gt; int</code></h3><p>Days since the shop opened (2026-11-01 = 0).</p><p class="eg"><span>Example</span> <code>day_index(date(2026, 12, 10))</code> → 39</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def day_index(d: date) -&gt; int:
+    &quot;&quot;&quot;Days since the shop opened (2026-11-01 = 0).&quot;&quot;&quot;
+    return (d - EPOCH).days</code></pre></div></details></article><article class="fn"><h3><code>orders_on(d: date, cfg: dict) -&gt; int</code></h3><p>How many new orders on day d: the setting, plus or minus 5%.</p><details><summary>Show the code (5 lines)</summary><div class="code"><pre><code class="language-python">def orders_on(d: date, cfg: dict) -&gt; int:
+    &quot;&quot;&quot;How many new orders on day d: the setting, plus or minus 5%.&quot;&quot;&quot;
+    # same date + same setting -&gt; same seed -&gt; same number every time
+    n = cfg[&quot;orders_per_day&quot;]
+    return rnd(&quot;orders&quot;, d, n).randint(int(n * 0.95), int(n * 1.05))</code></pre></div></details></article><article class="fn"><h3><code>customers_on(d: date, cfg: dict) -&gt; int</code></h3><p>How many customers have signed up by day d.</p><p class="eg"><span>Example</span> demo, 2026-12-10 (day 39): 60 + 39 × 1 = 99 customers</p><details><summary>Show the code (4 lines)</summary><div class="code"><pre><code class="language-python">def customers_on(d: date, cfg: dict) -&gt; int:
+    &quot;&quot;&quot;How many customers have signed up by day d.&quot;&quot;&quot;
+    days_open = max(day_index(d), 0)
+    return cfg[&quot;base_customers&quot;] + days_open * cfg[&quot;new_customers_per_day&quot;]</code></pre></div></details></article><article class="fn"><h3><code>sessions_on(d: date, cfg: dict) -&gt; int</code></h3><p>How many website/app visits on day d: 3.5 per order.</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def sessions_on(d: date, cfg: dict) -&gt; int:
+    &quot;&quot;&quot;How many website/app visits on day d: 3.5 per order.&quot;&quot;&quot;
+    return int(orders_on(d, cfg) * 3.5)</code></pre></div></details></article><article class="fn"><h3><code>u(*parts) -&gt; Column</code></h3><p>A number between 0 and 1 made from a hash of the given values or columns.
+Same parts in, same number out, on any machine.</p><details><summary>Show the code (12 lines)</summary><div class="code"><pre><code class="language-python">def u(*parts) -&gt; Column:
+    &quot;&quot;&quot;A number between 0 and 1 made from a hash of the given values or columns.
+    Same parts in, same number out, on any machine.&quot;&quot;&quot;
+    # turn plain Python values into Spark literal columns, so they can be hashed together
+    cols = []
+    for p in parts:
+        if isinstance(p, Column):
+            cols.append(p)
+        else:
+            cols.append(F.lit(p))
+    # hash -&gt; a whole number -&gt; keep the last 6 digits (pmod) -&gt; divide: 0.000000 .. 0.999999
+    return F.pmod(F.xxhash64(*cols), F.lit(1_000_000)) / F.lit(1_000_000.0)</code></pre></div></details></article><article class="fn"><h3><code>lit_array(values: list) -&gt; Column</code></h3><p>A Spark array column holding the given Python values.</p><details><summary>Show the code (6 lines)</summary><div class="code"><pre><code class="language-python">def lit_array(values: list) -&gt; Column:
+    &quot;&quot;&quot;A Spark array column holding the given Python values.&quot;&quot;&quot;
+    items = []
+    for v in values:
+        items.append(F.lit(v))
+    return F.array(*items)</code></pre></div></details></article><article class="fn"><h3><code>pick(values: list, *parts) -&gt; Column</code></h3><p>Pick one of <code>values</code> using a hash of <code>parts</code>. A value listed 3 times is 3 times as likely.</p><details><summary>Show the code (5 lines)</summary><div class="code"><pre><code class="language-python">def pick(values: list, *parts) -&gt; Column:
+    &quot;&quot;&quot;Pick one of `values` using a hash of `parts`. A value listed 3 times is 3 times as likely.&quot;&quot;&quot;
+    # 0..1 -&gt; a position 1..len(values) (Spark arrays start at 1)
+    position = F.floor(u(*parts) * len(values)).cast(&quot;int&quot;) + 1
+    return F.element_at(lit_array(values), position)</code></pre></div></details></article><article class="fn"><h3><code>rnd(*parts) -&gt; random.Random</code></h3><p>Python&#x27;s random generator, seeded from the parts (for the small tables built in Python).</p><details><summary>Show the code (4 lines)</summary><div class="code"><pre><code class="language-python">def rnd(*parts) -&gt; random.Random:
+    &quot;&quot;&quot;Python&#x27;s random generator, seeded from the parts (for the small tables built in Python).&quot;&quot;&quot;
+    seed = &quot;|&quot;.join(str(p) for p in parts)
+    return random.Random(seed)</code></pre></div></details></article><article class="fn"><h3><code>iso(col: Column) -&gt; Column</code></h3><p>Timestamp -&gt; text like 2026-12-10T03:46:55Z.</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def iso(col: Column) -&gt; Column:
+    &quot;&quot;&quot;Timestamp -&gt; text like 2026-12-10T03:46:55Z.&quot;&quot;&quot;
+    return F.date_format(col, &quot;yyyy-MM-dd&#x27;T&#x27;HH:mm:ss&#x27;Z&#x27;&quot;)</code></pre></div></details></article><article class="fn"><h3><code>day_start(d: date) -&gt; Column</code></h3><p>Midnight (00:00:00 UTC) of day d, as a timestamp column.</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def day_start(d: date) -&gt; Column:
+    &quot;&quot;&quot;Midnight (00:00:00 UTC) of day d, as a timestamp column.&quot;&quot;&quot;
+    return F.to_timestamp(F.lit(f&quot;{d.isoformat()} 00:00:00&quot;))</code></pre></div></details></article><article class="fn"><h3><code>secs(col: Column) -&gt; Column</code></h3><p>A number of seconds as an interval, to add to a timestamp.</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def secs(col: Column) -&gt; Column:
+    &quot;&quot;&quot;A number of seconds as an interval, to add to a timestamp.&quot;&quot;&quot;
+    return F.make_interval(secs=col.cast(&quot;decimal(18,6)&quot;))</code></pre></div></details></article><article class="fn"><h3><code>lpad_num(prefix: str, col: Column, width: int) -&gt; Column</code></h3><p>prefix + number padded with zeros, e.g. C + 42 -&gt; C0000042.</p><p class="eg"><span>Example</span> <code>lpad_num(&quot;C&quot;, 42, 7)</code> → C0000042</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def lpad_num(prefix: str, col: Column, width: int) -&gt; Column:
+    &quot;&quot;&quot;prefix + number padded with zeros, e.g. C + 42 -&gt; C0000042.&quot;&quot;&quot;
+    return F.concat(F.lit(prefix), F.lpad(col.cast(&quot;string&quot;), width, &quot;0&quot;))</code></pre></div></details></article><article class="fn"><h3><code>time_of_day(*parts) -&gt; Column</code></h3><p>Seconds after midnight.</p><details><summary>Show the code (5 lines)</summary><div class="code"><pre><code class="language-python">def time_of_day(*parts) -&gt; Column:
+    &quot;&quot;&quot;Seconds after midnight.&quot;&quot;&quot;
+    hour = pick(HOURS, *parts, &quot;hour&quot;)
+    second_in_hour = F.floor(u(*parts, &quot;sec&quot;) * 3600)
+    return hour * 3600 + second_in_hour</code></pre></div></details></article><article class="fn"><h3><code>product_rows(d: date, cfg: dict) -&gt; list</code></h3><p>The catalogue on day d: launched and not yet discontinued. One tuple per product.</p><details><summary>Show the code (53 lines)</summary><div class="code"><pre><code class="language-python">def product_rows(d: date, cfg: dict) -&gt; list:
+    &quot;&quot;&quot;The catalogue on day d: launched and not yet discontinued. One tuple per product.&quot;&quot;&quot;
+    # flatten the catalogue into a list of (category, sub-category, nouns, price range)
+    subcats = []
+    for cat, subs in CATALOGUE.items():
+        for sub, (nouns, prices) in subs.items():
+            subcats.append((cat, sub, nouns, prices))
+
+    # days since opening, e.g. 39 for 2026-12-10
+    today = day_index(d)
+    rows = []
+    for n in range(1, cfg[&quot;products_max&quot;] + 1):
+        pid = f&quot;P{n:05d}&quot;
+        # this product&#x27;s own repeatable random generator: same product -&gt; same name, price...
+        r = rnd(&quot;product&quot;, n)
+
+        # launch day: the first products exist from day 0, the rest arrive a few a day
+        if n &lt;= cfg[&quot;products_at_start&quot;]:
+            launch_day = 0
+        else:
+            launch_day = cfg[&quot;first_launch_day&quot;] + (n - cfg[&quot;products_at_start&quot;] - 1) // cfg[&quot;launches_per_day&quot;]
+
+        # discontinued day: demo = every 10th product, one a day from 2026-12-11; normal = 2% at random
+        discontinued_day = None
+        roll = r.random()
+        if cfg[&quot;demo&quot;]:
+            if n % 10 == 0:
+                discontinued_day = 39 + n // 10
+        elif roll &lt; 0.02 and pid != MEGA_SELLER:
+            discontinued_day = r.randint(10, 120)
+
+        # skip products not launched yet, or already discontinued
+        if today &lt; launch_day:
+            continue
+        if discontinued_day is not None and today &gt;= discontinued_day:
+            continue
+
+        # pick the product&#x27;s category, brand and base price
+        cat, sub, nouns, (lo, hi) = subcats[r.randrange(len(subcats))]
+        brand = r.choice(BRANDS[cat])
+        base = round(r.uniform(lo, hi), -1) - 1
+        interval, phase = r.randint(20, 60), r.randint(0, 59)
+        version = (max(today, 0) + phase) // interval          # the price changes every `interval` days (SCD1)
+        if version == 0:
+            price = base
+        else:
+            price = round(base * rnd(&quot;price&quot;, n, version).uniform(0.8, 1.2), -1) - 1
+        changed = EPOCH + timedelta(days=max(0, version * interval - phase))
+        name = f&quot;{brand} {r.choice(ADJECTIVES)} {r.choice(nouns)}&quot;
+        cost = price * r.uniform(0.55, 0.8)
+        rows.append((pid, name, cat, sub, brand, f&quot;{price:.2f}&quot;, f&quot;{cost:.2f}&quot;, &quot;true&quot;,
+                     (EPOCH + timedelta(days=launch_day)).isoformat(), f&quot;{changed.isoformat()}T00:00:00Z&quot;))
+    return rows</code></pre></div></details></article><article class="fn"><h3><code>price_map(d: date, cfg: dict) -&gt; dict</code></h3><p>product_id -&gt; price in INR on day d.</p><details><summary>Show the code (6 lines)</summary><div class="code"><pre><code class="language-python">def price_map(d: date, cfg: dict) -&gt; dict:
+    &quot;&quot;&quot;product_id -&gt; price in INR on day d.&quot;&quot;&quot;
+    prices = {}
+    for row in product_rows(d, cfg):
+        prices[row[0]] = float(row[5])
+    return prices</code></pre></div></details></article><article class="fn"><h3><code>fx_rows(d: date) -&gt; list</code></h3><p>Today&#x27;s rate of each foreign currency: the base rate +/- 1%.</p><details><summary>Show the code (9 lines)</summary><div class="code"><pre><code class="language-python">def fx_rows(d: date) -&gt; list:
+    &quot;&quot;&quot;Today&#x27;s rate of each foreign currency: the base rate +/- 1%.&quot;&quot;&quot;
+    rows = []
+    for cur, base in FX_BASE.items():
+        if cur == &quot;INR&quot;:
+            continue
+        rate = round(base * (1 + (rnd(&quot;fx&quot;, cur, d).random() - 0.5) * 0.02), 4)
+        rows.append((d.isoformat(), cur, rate))
+    return rows</code></pre></div></details></article><article class="fn"><h3><code>fx_map(d: date) -&gt; dict</code></h3><p>currency -&gt; INR per unit on day d (INR itself = 1).</p><details><summary>Show the code (7 lines)</summary><div class="code"><pre><code class="language-python">def fx_map(d: date) -&gt; dict:
+    &quot;&quot;&quot;currency -&gt; INR per unit on day d (INR itself = 1).&quot;&quot;&quot;
+    rates = {}
+    for _, cur, rate in fx_rows(d):
+        rates[cur] = rate
+    rates[&quot;INR&quot;] = 1.0
+    return rates</code></pre></div></details></article><article class="fn"><h3><code>lit_map(m: dict) -&gt; Column</code></h3><p>A Spark map column holding a Python dict.</p><details><summary>Show the code (7 lines)</summary><div class="code"><pre><code class="language-python">def lit_map(m: dict) -&gt; Column:
+    &quot;&quot;&quot;A Spark map column holding a Python dict.&quot;&quot;&quot;
+    pairs = []
+    for key, value in m.items():
+        pairs.append(F.lit(key))
+        pairs.append(F.lit(value))
+    return F.create_map(*pairs)</code></pre></div></details></article><article class="fn"><h3><code>version_number(n: Column, salt: str, every_min: int, every_span: int) -&gt; Column</code></h3><p>Which version of an attribute a customer is on today. Each customer changes it every
+<code>every_min</code> to <code>every_min + every_span - 1</code> days; the number goes up by 1 at each change.</p><details><summary>Show the code (6 lines)</summary><div class="code"><pre><code class="language-python">def version_number(n: Column, salt: str, every_min: int, every_span: int) -&gt; Column:
+    &quot;&quot;&quot;Which version of an attribute a customer is on today. Each customer changes it every
+    `every_min` to `every_min + every_span - 1` days; the number goes up by 1 at each change.&quot;&quot;&quot;
+    interval = F.floor(u(n, salt, &quot;interval&quot;) * every_span) + every_min
+    phase = F.floor(u(n, salt, &quot;phase&quot;) * interval)
+    return F.floor((F.col(&quot;days&quot;) + phase) / interval).cast(&quot;int&quot;)</code></pre></div></details></article><article class="fn"><h3><code>customers_df(spark: SparkSession, d: date, cfg: dict) -&gt; DataFrame</code></h3><p>The customers file of day d: every customer who has signed up and not closed the account,
+with today&#x27;s city, tier and phone. Plus a few duplicate rows.</p><details><summary>Show the code (64 lines)</summary><div class="code"><pre><code class="language-python">def customers_df(spark: SparkSession, d: date, cfg: dict) -&gt; DataFrame:
+    &quot;&quot;&quot;The customers file of day d: every customer who has signed up and not closed the account,
+    with today&#x27;s city, tier and phone. Plus a few duplicate rows.&quot;&quot;&quot;
+    n = F.col(&quot;id&quot;)
+    base = cfg[&quot;base_customers&quot;]
+    per_day = cfg[&quot;new_customers_per_day&quot;]
+
+    # sign-up date: the first `base` customers joined before opening, the rest a few a day after
+    signup_before_open = F.date_sub(F.lit(EPOCH), (F.floor(u(n, &quot;signup&quot;) * 671) + 30).cast(&quot;int&quot;))
+    signup_after_open = F.date_add(F.lit(EPOCH), (F.floor((n - base - 1) / per_day) + 1).cast(&quot;int&quot;))
+    signup = F.when(n &lt;= base, signup_before_open).otherwise(signup_after_open)
+
+    # closed accounts: demo = every 7th customer, one a day from 2026-12-11; normal = 1% at random
+    if cfg[&quot;demo&quot;]:
+        closes = (n % 7) == 0
+        close_day = F.floor(n / 7).cast(&quot;int&quot;) + 39
+    else:
+        closes = u(n, &quot;closes&quot;) &lt; 0.01
+        close_day = F.floor(u(n, &quot;close-day&quot;) * 80).cast(&quot;int&quot;) + 5
+    closed_today = closes &amp; (F.lit(day_index(d)) &gt;= close_day)
+
+    # the 12 cities as (city, state) pairs, chosen by the customer&#x27;s current &quot;move&quot; version
+    city_list = []
+    for city, state in CITIES:
+        city_list.append(F.struct(F.lit(city).alias(&quot;c&quot;), F.lit(state).alias(&quot;s&quot;)))
+    city_position = F.floor(u(n, F.col(&quot;city_v&quot;), &quot;city&quot;) * len(CITIES)).cast(&quot;int&quot;) + 1
+
+    phone_min, phone_span = cfg[&quot;phone_change_days&quot;]
+    # one row per customer number 1..N (column `id`), then add the columns one by one
+    df = spark.range(1, customers_on(d, cfg) + 1)
+    df = df.withColumn(&quot;signup_date&quot;, signup)
+    df = df.withColumn(&quot;days&quot;, F.datediff(F.lit(d), F.greatest(F.col(&quot;signup_date&quot;), F.lit(EPOCH))))
+    df = df.withColumn(&quot;city_v&quot;, version_number(n, &quot;move&quot;, 20, 41))        # moves every 20-60 days (SCD2)
+    df = df.withColumn(&quot;tier_v&quot;, version_number(n, &quot;tier&quot;, 30, 61))        # tier changes every 30-90 days (SCD2)
+    df = df.withColumn(&quot;phone_v&quot;, version_number(n, &quot;phone&quot;, phone_min, phone_span))   # new phone (Type 1)
+    df = df.where(~closed_today)                                           # closed accounts vanish
+    df = df.withColumn(&quot;cs&quot;, F.element_at(F.array(*city_list), city_position))
+    df = df.withColumn(&quot;first_name&quot;, pick(FIRST_NAMES, n, &quot;first&quot;))
+    df = df.withColumn(&quot;last_name&quot;, pick(LAST_NAMES, n, &quot;last&quot;))
+    df = df.withColumn(&quot;email&quot;, F.concat(F.lower(&quot;first_name&quot;), F.lit(&quot;.&quot;), F.lower(&quot;last_name&quot;),
+                                         n.cast(&quot;string&quot;), F.lit(&quot;@example.com&quot;)))
+    # a few emails arrive with spaces and capitals (silver cleans them)
+    messy = u(n, d.isoformat(), &quot;messy&quot;) &lt; cfg[&quot;messy_email_share&quot;]
+    df = df.withColumn(&quot;email&quot;, F.when(messy, F.concat(F.lit(&quot;  &quot;), F.upper(&quot;email&quot;), F.lit(&quot; &quot;)))
+                                 .otherwise(F.col(&quot;email&quot;)))
+    phone_number = F.floor(u(n, F.col(&quot;phone_v&quot;), &quot;phone&quot;) * 900_000_000) + 100_000_000
+    updated_day = F.date_sub(F.lit(d), F.pmod(F.col(&quot;days&quot;), F.lit(7)).cast(&quot;int&quot;))
+    df = df.select(
+        # the columns of the CSV file, in order (all as the shop sends them)
+        lpad_num(&quot;C&quot;, n, 7).alias(&quot;customer_id&quot;),
+        &quot;first_name&quot;,
+        &quot;last_name&quot;,
+        &quot;email&quot;,
+        F.concat(F.lit(&quot;+91-9&quot;), phone_number.cast(&quot;string&quot;)).alias(&quot;phone&quot;),
+        F.col(&quot;cs.c&quot;).alias(&quot;city&quot;),
+        F.col(&quot;cs.s&quot;).alias(&quot;state&quot;),
+        F.lit(&quot;India&quot;).alias(&quot;country&quot;),
+        pick(TIERS, n, F.col(&quot;tier_v&quot;), &quot;tier-pick&quot;).alias(&quot;loyalty_tier&quot;),
+        F.col(&quot;signup_date&quot;).cast(&quot;string&quot;).alias(&quot;signup_date&quot;),
+        F.when(u(n, &quot;optin&quot;) &lt; 0.6, &quot;true&quot;).otherwise(&quot;false&quot;).alias(&quot;marketing_opt_in&quot;),
+        F.concat(updated_day.cast(&quot;string&quot;), F.lit(&quot;T08:00:00Z&quot;)).alias(&quot;updated_at&quot;))
+    # a few customers appear twice in the file (silver removes the copy)
+    duplicates = df.where(u(F.col(&quot;customer_id&quot;), d.isoformat(), &quot;dup&quot;) &lt; cfg[&quot;customer_duplicate_share&quot;])
+    return df.unionByName(duplicates)</code></pre></div></details></article><article class="fn"><h3><code>order_core(spark: SparkSession, d: date, cfg: dict) -&gt; DataFrame</code></h3><p>The orders placed on day d, one row each, with everything the other datasets need
+(status path, payment pattern, shipping). Not written as it is.</p><details><summary>Show the code (48 lines)</summary><div class="code"><pre><code class="language-python">def order_core(spark: SparkSession, d: date, cfg: dict) -&gt; DataFrame:
+    &quot;&quot;&quot;The orders placed on day d, one row each, with everything the other datasets need
+    (status path, payment pattern, shipping). Not written as it is.&quot;&quot;&quot;
+    ds = d.isoformat()
+    seq = F.col(&quot;id&quot;)
+    c_today = customers_on(d, cfg)
+    c_tomorrow = customers_on(d + timedelta(days=1), cfg)
+
+    # a few orders come from a customer who signs up today but is only in tomorrow&#x27;s file
+    late_customer = u(ds, seq, &quot;late-cust&quot;) &lt; cfg[&quot;late_customer_share&quot;]
+    tomorrow_customer = F.floor(u(ds, seq, &quot;lc&quot;) * (c_tomorrow - c_today)) + c_today + 1
+    known_customer = F.floor(u(ds, seq, &quot;cust&quot;) * c_today) + 1
+    customer_num = F.when(late_customer, tomorrow_customer).otherwise(known_customer)
+
+    coupon_codes = []
+    for c in COUPONS:
+        coupon_codes.append(c[0])
+    warehouse_ids = []
+    for w in WAREHOUSES:
+        warehouse_ids.append(w[0])
+    lines_per_order = [1] * 30 + [2] * 25 + [3] * 20 + [4] * 15 + [5] * 10    # 2.5 lines on average
+    pay = u(ds, seq, &quot;pay-pattern&quot;)
+
+    # one row per order number 1..N; every column below is picked with a hash of (date, order number, field)
+    df = spark.range(1, orders_on(d, cfg) + 1).select(
+        seq.alias(&quot;seq&quot;),
+        F.lit(ds).alias(&quot;order_day&quot;),
+        lpad_num(f&quot;ORD-{d:%Y%m%d}-&quot;, seq, 8).alias(&quot;order_id&quot;),
+        lpad_num(&quot;C&quot;, customer_num, 7).alias(&quot;customer_id&quot;),
+        (day_start(d) + secs(time_of_day(ds, seq))).alias(&quot;order_ts&quot;),
+        pick(CURRENCIES, ds, seq, &quot;cur&quot;).alias(&quot;currency&quot;),
+        pick(CHANNELS, ds, seq, &quot;chan&quot;).alias(&quot;channel&quot;),
+        pick(DEVICES, ds, seq, &quot;dev&quot;).alias(&quot;device&quot;),
+        F.when(u(ds, seq, &quot;coupon?&quot;) &lt; 0.15, pick(coupon_codes, ds, seq, &quot;coupon&quot;)).alias(&quot;coupon_code&quot;),
+        pick(lines_per_order, ds, seq, &quot;lines&quot;).cast(&quot;int&quot;).alias(&quot;n_lines&quot;),
+        F.when(pay &lt; 0.88, 1).when(pay &lt; 0.97, 2).otherwise(3).alias(&quot;attempts&quot;),
+        (pay &gt;= 0.97).alias(&quot;payment_failed&quot;),
+        (u(ds, seq, &quot;cancel-now&quot;) &lt; 0.03).alias(&quot;cancelled_now&quot;),
+        (u(ds, seq, &quot;cancel-later&quot;) &lt; 0.05).alias(&quot;cancelled_later&quot;),
+        pick(DELIVERY_DAYS, ds, seq, &quot;delivery&quot;).cast(&quot;int&quot;).alias(&quot;delivery_days&quot;),
+        pick(warehouse_ids, ds, seq, &quot;wh&quot;).alias(&quot;warehouse_id&quot;),
+        pick(CARRIERS, ds, seq, &quot;carrier&quot;).alias(&quot;carrier&quot;),
+        pick(PAYMENT_METHODS, ds, seq, &quot;method&quot;).alias(&quot;payment_method&quot;),
+        (u(ds, seq, &quot;gift&quot;) &lt; 0.05).alias(&quot;gift_wrap&quot;))
+    # an order ships unless it was cancelled at once, its payment failed, or it is cancelled later
+    df = df.withColumn(&quot;cancelled_at_placement&quot;, F.col(&quot;cancelled_now&quot;) | F.col(&quot;payment_failed&quot;))
+    df = df.withColumn(&quot;ships&quot;, ~F.col(&quot;cancelled_at_placement&quot;) &amp; ~F.col(&quot;cancelled_later&quot;))
+    return df</code></pre></div></details></article><article class="fn"><h3><code>with_items(df: DataFrame, d: date, cfg: dict) -&gt; DataFrame</code></h3><p>Add the items[] array to each order: 1-5 lines, prices of the order day, in the order&#x27;s currency.</p><details><summary>Show the code (32 lines)</summary><div class="code"><pre><code class="language-python">def with_items(df: DataFrame, d: date, cfg: dict) -&gt; DataFrame:
+    &quot;&quot;&quot;Add the items[] array to each order: 1-5 lines, prices of the order day, in the order&#x27;s currency.&quot;&quot;&quot;
+    ds = d.isoformat()
+    prices = price_map(d, cfg)
+    product_ids = sorted(prices)
+    price_col = lit_map(prices)
+    fx_col = lit_map(fx_map(d))
+    quantities = [1] * 60 + [2] * 20 + [3] * 10 + [4] * 6 + [5] * 4
+    discounts = [0.0, 0.0, 0.0, 0.05, 0.10]
+
+    def make_item(line_no: Column) -&gt; Column:
+        &quot;&quot;&quot;Build one order line (a struct) for line number `line_no` of the current order.&quot;&quot;&quot;
+        seq = F.col(&quot;seq&quot;)
+        random_product = F.element_at(lit_array(product_ids),
+                                      F.floor(u(ds, seq, line_no, &quot;prod&quot;) * len(product_ids)).cast(&quot;int&quot;) + 1)
+        product = F.when(u(ds, seq, line_no, &quot;mega&quot;) &lt; 0.08, F.lit(MEGA_SELLER)).otherwise(random_product)
+        quantity = F.element_at(lit_array(quantities), F.floor(u(ds, seq, line_no, &quot;qty&quot;) * 100).cast(&quot;int&quot;) + 1)
+        unit_price = F.round(F.element_at(price_col, product) / F.element_at(fx_col, F.col(&quot;currency&quot;)), 2)
+        discount_pct = F.element_at(lit_array(discounts), F.floor(u(ds, seq, line_no, &quot;disc&quot;) * 5).cast(&quot;int&quot;) + 1)
+        discount = F.round(unit_price * quantity * discount_pct, 2)
+        return F.struct(line_no.alias(&quot;line_no&quot;), product.alias(&quot;product_id&quot;), quantity.cast(&quot;int&quot;).alias(&quot;quantity&quot;),
+                        unit_price.alias(&quot;unit_price&quot;), discount.alias(&quot;discount&quot;))
+
+    def add_line_amount(total: Column, item: Column) -&gt; Column:
+        &quot;&quot;&quot;Used by F.aggregate to add up an order: total so far + this line&#x27;s money.&quot;&quot;&quot;
+        return total + item[&quot;quantity&quot;] * item[&quot;unit_price&quot;] - item[&quot;discount&quot;]
+
+    # for each number 1..n_lines, make_item builds that line
+    # sequence(1, n_lines) = [1, 2, 3]; transform calls make_item for each -&gt; an array of order lines
+    df = df.withColumn(&quot;items&quot;, F.transform(F.sequence(F.lit(1), F.col(&quot;n_lines&quot;)), make_item))
+    df = df.withColumn(&quot;order_total&quot;, F.round(F.aggregate(&quot;items&quot;, F.lit(0.0).cast(&quot;double&quot;), add_line_amount), 2))
+    return df</code></pre></div></details></article><article class="fn"><h3><code>make_item(line_no: Column) -&gt; Column</code></h3><p>Build one order line (a struct) for line number <code>line_no</code> of the current order.</p><details><summary>Show the code (12 lines)</summary><div class="code"><pre><code class="language-python">def make_item(line_no: Column) -&gt; Column:
+        &quot;&quot;&quot;Build one order line (a struct) for line number `line_no` of the current order.&quot;&quot;&quot;
+        seq = F.col(&quot;seq&quot;)
+        random_product = F.element_at(lit_array(product_ids),
+                                      F.floor(u(ds, seq, line_no, &quot;prod&quot;) * len(product_ids)).cast(&quot;int&quot;) + 1)
+        product = F.when(u(ds, seq, line_no, &quot;mega&quot;) &lt; 0.08, F.lit(MEGA_SELLER)).otherwise(random_product)
+        quantity = F.element_at(lit_array(quantities), F.floor(u(ds, seq, line_no, &quot;qty&quot;) * 100).cast(&quot;int&quot;) + 1)
+        unit_price = F.round(F.element_at(price_col, product) / F.element_at(fx_col, F.col(&quot;currency&quot;)), 2)
+        discount_pct = F.element_at(lit_array(discounts), F.floor(u(ds, seq, line_no, &quot;disc&quot;) * 5).cast(&quot;int&quot;) + 1)
+        discount = F.round(unit_price * quantity * discount_pct, 2)
+        return F.struct(line_no.alias(&quot;line_no&quot;), product.alias(&quot;product_id&quot;), quantity.cast(&quot;int&quot;).alias(&quot;quantity&quot;),
+                        unit_price.alias(&quot;unit_price&quot;), discount.alias(&quot;discount&quot;))</code></pre></div></details></article><article class="fn"><h3><code>add_line_amount(total: Column, item: Column) -&gt; Column</code></h3><p>Used by F.aggregate to add up an order: total so far + this line&#x27;s money.</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def add_line_amount(total: Column, item: Column) -&gt; Column:
+        &quot;&quot;&quot;Used by F.aggregate to add up an order: total so far + this line&#x27;s money.&quot;&quot;&quot;
+        return total + item[&quot;quantity&quot;] * item[&quot;unit_price&quot;] - item[&quot;discount&quot;]</code></pre></div></details></article><article class="fn"><h3><code>order_record(df: DataFrame, status: Column, updated_at: Column, file_day: date) -&gt; DataFrame</code></h3><p>The order columns as the shop sends them (gift_wrap only from 2026-12-15).</p><details><summary>Show the code (8 lines)</summary><div class="code"><pre><code class="language-python">def order_record(df: DataFrame, status: Column, updated_at: Column, file_day: date) -&gt; DataFrame:
+    &quot;&quot;&quot;The order columns as the shop sends them (gift_wrap only from 2026-12-15).&quot;&quot;&quot;
+    cols = [F.col(&quot;order_id&quot;), F.col(&quot;customer_id&quot;), iso(F.col(&quot;order_ts&quot;)).alias(&quot;order_ts&quot;),
+            F.col(&quot;currency&quot;), F.col(&quot;channel&quot;), F.col(&quot;device&quot;), F.col(&quot;coupon_code&quot;),
+            status.alias(&quot;status&quot;), iso(updated_at).alias(&quot;updated_at&quot;), F.col(&quot;items&quot;)]
+    if file_day &gt;= GIFT_WRAP_FROM:
+        cols.append(F.col(&quot;gift_wrap&quot;))
+    return df.select(*cols)</code></pre></div></details></article><article class="fn"><h3><code>set_quantity_negative(item: Column) -&gt; Column</code></h3><p>Used to break an order line on purpose: quantity -2 (silver must quarantine it).</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def set_quantity_negative(item: Column) -&gt; Column:
+    &quot;&quot;&quot;Used to break an order line on purpose: quantity -2 (silver must quarantine it).&quot;&quot;&quot;
+    return item.withField(&quot;quantity&quot;, F.lit(-2))</code></pre></div></details></article><article class="fn"><h3><code>orders_df(spark: SparkSession, d: date, cfg: dict) -&gt; DataFrame</code></h3><p>Today&#x27;s orders file: new orders, status updates of older orders, late orders,
+duplicates and a few broken rows.</p><details><summary>Show the code (46 lines)</summary><div class="code"><pre><code class="language-python">def orders_df(spark: SparkSession, d: date, cfg: dict) -&gt; DataFrame:
+    &quot;&quot;&quot;Today&#x27;s orders file: new orders, status updates of older orders, late orders,
+    duplicates and a few broken rows.&quot;&quot;&quot;
+    ds = d.isoformat()
+    y = d - timedelta(days=1)
+    today = with_items(order_core(spark, d, cfg), d, cfg)
+    yesterday = with_items(order_core(spark, y, cfg), y, cfg)
+
+    # 1. new orders of today
+    first_update = F.col(&quot;order_ts&quot;) + secs(F.floor(u(ds, F.col(&quot;seq&quot;), &quot;upd&quot;) * 1800) + 60)
+    new = order_record(today, F.when(F.col(&quot;cancelled_at_placement&quot;), &quot;CANCELLED&quot;).otherwise(&quot;PLACED&quot;),
+                       first_update, d)
+
+    # 2. yesterday&#x27;s orders: shipped today, or cancelled by the customer
+    moved = yesterday.where(~F.col(&quot;cancelled_at_placement&quot;))
+    shipped_at = day_start(d) + secs(F.lit(6 * 3600) + F.floor(u(y.isoformat(), F.col(&quot;seq&quot;), &quot;ship-time&quot;) * 14 * 3600))
+    updates = order_record(moved, F.when(F.col(&quot;ships&quot;), &quot;SHIPPED&quot;).otherwise(&quot;CANCELLED&quot;), shipped_at, d)
+
+    # 3. deliveries today of orders placed 2-6 days ago
+    all_rows = new.unionByName(updates)
+    for k in sorted(set(DELIVERY_DAYS)):
+        o = d - timedelta(days=k)
+        past = with_items(order_core(spark, o, cfg), o, cfg)
+        past = past.where(F.col(&quot;ships&quot;) &amp; (F.col(&quot;delivery_days&quot;) == k))
+        at = day_start(d) + secs(F.lit(9 * 3600) + F.floor(u(o.isoformat(), F.col(&quot;seq&quot;), &quot;deliver-time&quot;) * 11 * 3600))
+        all_rows = all_rows.unionByName(order_record(past, F.lit(&quot;DELIVERED&quot;), at, d))
+
+    # 4. late orders: placed yesterday, sent for the first time today (new id with -L)
+    late = yesterday.where(u(ds, F.col(&quot;seq&quot;), &quot;late&quot;) &lt; 0.01)
+    late = late.withColumn(&quot;order_id&quot;, lpad_num(f&quot;ORD-{y:%Y%m%d}-L&quot;, F.col(&quot;seq&quot;), 7))
+    all_rows = all_rows.unionByName(order_record(late, F.lit(&quot;PLACED&quot;), F.col(&quot;order_ts&quot;) + secs(F.lit(600)), d))
+
+    # 5. exact duplicates (about 1%)
+    duplicates = all_rows.where(u(ds, F.col(&quot;order_id&quot;), F.col(&quot;updated_at&quot;), &quot;dup&quot;) &lt; 0.01)
+
+    # 6. broken copies of some new orders, six kinds (kind 0..5)
+    kind = F.floor(u(ds, F.col(&quot;order_id&quot;), &quot;bad-kind&quot;) * 6).cast(&quot;int&quot;)
+    bad = new.where(u(ds, F.col(&quot;order_id&quot;), &quot;bad&quot;) &lt; cfg[&quot;invalid_order_share&quot;])
+    bad = bad.withColumn(&quot;order_id&quot;, F.when(kind == 3, F.lit(None).cast(&quot;string&quot;))
+                                      .otherwise(F.regexp_replace(&quot;order_id&quot;, &quot;^ORD-&quot;, &quot;ORD-BAD-&quot;)))
+    bad = bad.withColumn(&quot;customer_id&quot;, F.when(kind == 0, F.lit(None).cast(&quot;string&quot;)).otherwise(F.col(&quot;customer_id&quot;)))
+    bad = bad.withColumn(&quot;items&quot;, F.when(kind == 1, F.transform(&quot;items&quot;, set_quantity_negative)).otherwise(F.col(&quot;items&quot;)))
+    bad = bad.withColumn(&quot;status&quot;, F.when(kind == 2, F.lit(&quot;UNKNOWN&quot;)).otherwise(F.col(&quot;status&quot;)))
+    bad = bad.withColumn(&quot;currency&quot;, F.when(kind == 4, F.lit(&quot;XXX&quot;)).otherwise(F.col(&quot;currency&quot;)))
+    bad = bad.withColumn(&quot;order_ts&quot;, F.when(kind == 5, F.lit(&quot;2030-01-01T00:00:00Z&quot;)).otherwise(F.col(&quot;order_ts&quot;)))
+    return all_rows.unionByName(duplicates).unionByName(bad)</code></pre></div></details></article><article class="fn"><h3><code>payments_df(spark: SparkSession, d: date, cfg: dict, returns: DataFrame) -&gt; DataFrame</code></h3><p>One row per payment attempt of today&#x27;s orders, plus one refund per return.</p><details><summary>Show the code (33 lines)</summary><div class="code"><pre><code class="language-python">def payments_df(spark: SparkSession, d: date, cfg: dict, returns: DataFrame) -&gt; DataFrame:
+    &quot;&quot;&quot;One row per payment attempt of today&#x27;s orders, plus one refund per return.&quot;&quot;&quot;
+    ds = d.isoformat()
+    orders = with_items(order_core(spark, d, cfg), d, cfg).where(~F.col(&quot;cancelled_now&quot;))
+    # one row per payment attempt (1, 2 or 3); only the last attempt can succeed
+    attempts = orders.withColumn(&quot;attempt_no&quot;, F.explode(F.sequence(F.lit(1), F.col(&quot;attempts&quot;))))
+    attempts = attempts.withColumn(&quot;ok&quot;, (F.col(&quot;attempt_no&quot;) == F.col(&quot;attempts&quot;)) &amp; ~F.col(&quot;payment_failed&quot;))
+    mismatch = u(ds, F.col(&quot;order_id&quot;), &quot;mismatch&quot;) &lt; cfg[&quot;payment_mismatch_share&quot;]
+    failure_reasons = [&quot;INSUFFICIENT_FUNDS&quot;, &quot;BANK_TIMEOUT&quot;, &quot;OTP_FAILED&quot;, &quot;CARD_DECLINED&quot;]
+    tries = attempts.select(
+        F.concat(F.lit(&quot;PAY-&quot;), F.col(&quot;order_id&quot;).substr(5, 20), F.lit(&quot;-&quot;), F.col(&quot;attempt_no&quot;).cast(&quot;string&quot;))
+         .alias(&quot;payment_id&quot;),
+        &quot;order_id&quot;,
+        &quot;attempt_no&quot;,
+        F.col(&quot;payment_method&quot;).alias(&quot;method&quot;),
+        F.when(F.col(&quot;ok&quot;) &amp; mismatch, F.col(&quot;order_total&quot;) + 1).otherwise(F.col(&quot;order_total&quot;)).alias(&quot;amount&quot;),
+        &quot;currency&quot;,
+        F.when(F.col(&quot;ok&quot;), &quot;CAPTURED&quot;).otherwise(&quot;FAILED&quot;).alias(&quot;status&quot;),
+        F.when(F.col(&quot;ok&quot;), F.lit(None).cast(&quot;string&quot;))
+         .otherwise(pick(failure_reasons, ds, F.col(&quot;order_id&quot;), F.col(&quot;attempt_no&quot;), &quot;why&quot;)).alias(&quot;failure_reason&quot;),
+        iso(F.col(&quot;order_ts&quot;) + secs(F.col(&quot;attempt_no&quot;) * 40)).alias(&quot;event_ts&quot;))
+    # every return also creates a refund payment
+    refunds = returns.select(
+        F.concat(F.lit(&quot;RFD-&quot;), F.col(&quot;return_id&quot;)).alias(&quot;payment_id&quot;),
+        &quot;order_id&quot;,
+        F.lit(1).alias(&quot;attempt_no&quot;),
+        F.lit(&quot;ORIGINAL_METHOD&quot;).alias(&quot;method&quot;),
+        F.col(&quot;refund_amount&quot;).alias(&quot;amount&quot;),
+        &quot;currency&quot;,
+        F.lit(&quot;REFUNDED&quot;).alias(&quot;status&quot;),
+        F.lit(None).cast(&quot;string&quot;).alias(&quot;failure_reason&quot;),
+        F.col(&quot;return_ts&quot;).alias(&quot;event_ts&quot;))
+    return tries.unionByName(refunds)</code></pre></div></details></article><article class="fn"><h3><code>shipment_event(df: DataFrame, order_day: date, status: str, at: Column) -&gt; DataFrame</code></h3><p>One shipment status event per order.</p><details><summary>Show the code (10 lines)</summary><div class="code"><pre><code class="language-python">def shipment_event(df: DataFrame, order_day: date, status: str, at: Column) -&gt; DataFrame:
+    &quot;&quot;&quot;One shipment status event per order.&quot;&quot;&quot;
+    return df.select(
+        F.concat(F.lit(&quot;SHP-&quot;), F.col(&quot;order_id&quot;).substr(5, 20)).alias(&quot;shipment_id&quot;),
+        &quot;order_id&quot;,
+        &quot;warehouse_id&quot;,
+        &quot;carrier&quot;,
+        F.lit(status).alias(&quot;status&quot;),
+        iso(at).alias(&quot;status_ts&quot;),
+        F.date_add(F.lit(order_day), PROMISED_DAYS).cast(&quot;string&quot;).alias(&quot;promised_delivery_date&quot;))</code></pre></div></details></article><article class="fn"><h3><code>shipments_df(spark: SparkSession, d: date, cfg: dict) -&gt; DataFrame</code></h3><p>Today&#x27;s events: yesterday&#x27;s orders are packed and shipped, older orders are delivered.</p><details><summary>Show the code (16 lines)</summary><div class="code"><pre><code class="language-python">def shipments_df(spark: SparkSession, d: date, cfg: dict) -&gt; DataFrame:
+    &quot;&quot;&quot;Today&#x27;s events: yesterday&#x27;s orders are packed and shipped, older orders are delivered.&quot;&quot;&quot;
+    y = d - timedelta(days=1)
+    ys = y.isoformat()
+    # yesterday&#x27;s orders are packed and shipped today
+    shipped = order_core(spark, y, cfg).where(F.col(&quot;ships&quot;))
+    packed_at = day_start(d) + secs(F.lit(2 * 3600) + F.floor(u(ys, F.col(&quot;seq&quot;), &quot;pack&quot;) * 4 * 3600))
+    shipped_at = day_start(d) + secs(F.lit(6 * 3600) + F.floor(u(ys, F.col(&quot;seq&quot;), &quot;ship-time&quot;) * 14 * 3600))
+    frames = shipment_event(shipped, y, &quot;PACKED&quot;, packed_at)
+    frames = frames.unionByName(shipment_event(shipped, y, &quot;SHIPPED&quot;, shipped_at))
+    for k in sorted(set(DELIVERY_DAYS)):
+        o = d - timedelta(days=k)
+        past = order_core(spark, o, cfg).where(F.col(&quot;ships&quot;) &amp; (F.col(&quot;delivery_days&quot;) == k))
+        at = day_start(d) + secs(F.lit(9 * 3600) + F.floor(u(o.isoformat(), F.col(&quot;seq&quot;), &quot;deliver-time&quot;) * 11 * 3600))
+        frames = frames.unionByName(shipment_event(past, o, &quot;DELIVERED&quot;, at))
+    return frames</code></pre></div></details></article><article class="fn"><h3><code>returns_df(spark: SparkSession, d: date, cfg: dict) -&gt; DataFrame</code></h3><p>About 2.5% of the lines of orders placed 8 days ago (all delivered by now) come back.</p><details><summary>Show the code (22 lines)</summary><div class="code"><pre><code class="language-python">def returns_df(spark: SparkSession, d: date, cfg: dict) -&gt; DataFrame:
+    &quot;&quot;&quot;About 2.5% of the lines of orders placed 8 days ago (all delivered by now) come back.&quot;&quot;&quot;
+    ds = d.isoformat()
+    o = d - timedelta(days=8)
+    # the lines of orders placed 8 days ago; about 2.5% of them come back
+    lines = with_items(order_core(spark, o, cfg), o, cfg).where(F.col(&quot;ships&quot;))
+    lines = lines.select(&quot;order_id&quot;, &quot;currency&quot;, &quot;order_ts&quot;, F.explode(&quot;items&quot;).alias(&quot;it&quot;))
+    lines = lines.where(u(ds, F.col(&quot;order_id&quot;), F.col(&quot;it.line_no&quot;), &quot;return&quot;) &lt; 0.025)
+    qty_back = F.least(F.col(&quot;it.quantity&quot;), F.floor(u(ds, F.col(&quot;order_id&quot;), F.col(&quot;it.line_no&quot;), &quot;rq&quot;) * 2) + 1)
+    refund = qty_back * F.col(&quot;it.unit_price&quot;) - F.col(&quot;it.discount&quot;) * qty_back / F.col(&quot;it.quantity&quot;)
+    return lines.select(
+        F.concat(F.lit(&quot;RET-&quot;), F.col(&quot;order_id&quot;).substr(5, 20), F.lit(&quot;-&quot;), F.col(&quot;it.line_no&quot;).cast(&quot;string&quot;))
+         .alias(&quot;return_id&quot;),
+        &quot;order_id&quot;,
+        F.col(&quot;it.line_no&quot;).alias(&quot;line_no&quot;),
+        F.col(&quot;it.product_id&quot;).alias(&quot;product_id&quot;),
+        qty_back.cast(&quot;int&quot;).alias(&quot;quantity_returned&quot;),
+        pick(RETURN_REASONS, ds, F.col(&quot;order_id&quot;), F.col(&quot;it.line_no&quot;), &quot;reason&quot;).alias(&quot;reason&quot;),
+        F.round(refund, 2).alias(&quot;refund_amount&quot;),
+        &quot;currency&quot;,
+        F.lit(&quot;REFUNDED&quot;).alias(&quot;status&quot;),
+        iso(day_start(d) + secs(time_of_day(ds, F.col(&quot;order_id&quot;), F.col(&quot;it.line_no&quot;)))).alias(&quot;return_ts&quot;))</code></pre></div></details></article><article class="fn"><h3><code>clickstream_df(spark: SparkSession, d: date, cfg: dict) -&gt; DataFrame</code></h3><p>The clicks file of day d: page views, add to cart, checkout, purchase. No session id.</p><details><summary>Show the code (50 lines)</summary><div class="code"><pre><code class="language-python">def clickstream_df(spark: SparkSession, d: date, cfg: dict) -&gt; DataFrame:
+    &quot;&quot;&quot;The clicks file of day d: page views, add to cart, checkout, purchase. No session id.&quot;&quot;&quot;
+    ds = d.isoformat()
+    s = F.col(&quot;id&quot;)
+    visitors = orders_on(d, cfg) * 2
+    product_ids = sorted(price_map(d, cfg))
+
+    # one row per visit: how many pages, and how far down the funnel it goes
+    sessions = spark.range(1, sessions_on(d, cfg) + 1)
+    sessions = sessions.withColumn(&quot;v&quot;, F.floor(u(ds, s, &quot;visitor&quot;) * visitors) + 1)
+    sessions = sessions.withColumn(&quot;bot&quot;, u(F.col(&quot;v&quot;), &quot;bot&quot;) &lt; 0.02)
+    sessions = sessions.withColumn(&quot;views&quot;, F.when(F.col(&quot;bot&quot;), 25).otherwise(F.floor(u(ds, s, &quot;views&quot;) * 4) + 1).cast(&quot;int&quot;))
+    sessions = sessions.withColumn(&quot;cart&quot;, ~F.col(&quot;bot&quot;) &amp; (u(ds, s, &quot;cart&quot;) &lt; 0.4))
+    sessions = sessions.withColumn(&quot;checkout&quot;, F.col(&quot;cart&quot;) &amp; (u(ds, s, &quot;checkout&quot;) &lt; 0.6))
+    sessions = sessions.withColumn(&quot;purchase&quot;, F.col(&quot;checkout&quot;) &amp; (u(ds, s, &quot;purchase&quot;) &lt; 0.8))
+    sessions = sessions.withColumn(&quot;n_events&quot;, F.col(&quot;views&quot;) + F.col(&quot;cart&quot;).cast(&quot;int&quot;)
+                                   + F.col(&quot;checkout&quot;).cast(&quot;int&quot;) + F.col(&quot;purchase&quot;).cast(&quot;int&quot;))
+    sessions = sessions.withColumn(&quot;start&quot;, day_start(d) + secs(time_of_day(ds, s)))
+    sessions = sessions.withColumn(&quot;gap&quot;, F.floor(u(ds, s, &quot;gap&quot;) * 170) + 10)          # seconds between clicks
+
+    # one row per click: page views first, then cart, checkout, purchase
+    ev = sessions.withColumn(&quot;pos&quot;, F.explode(F.sequence(F.lit(1), F.col(&quot;n_events&quot;))))
+    etype = (F.when(F.col(&quot;pos&quot;) &lt;= F.col(&quot;views&quot;), &quot;page_view&quot;)
+              .when(F.col(&quot;pos&quot;) == F.col(&quot;views&quot;) + 1, &quot;add_to_cart&quot;)
+              .when(F.col(&quot;pos&quot;) == F.col(&quot;views&quot;) + 2, &quot;checkout_start&quot;)
+              .otherwise(&quot;purchase&quot;))
+    product = F.element_at(lit_array(product_ids), F.floor(u(ds, s, F.col(&quot;pos&quot;), &quot;prod&quot;) * len(product_ids)).cast(&quot;int&quot;) + 1)
+    logged_in = u(F.col(&quot;v&quot;), &quot;logged-in&quot;) &lt; 0.6
+    device = pick([&quot;android&quot;] * 50 + [&quot;ios&quot;] * 25 + [&quot;desktop&quot;] * 15 + [&quot;mobile_web&quot;] * 10, F.col(&quot;v&quot;), &quot;device&quot;)
+    page = (F.when(etype == &quot;page_view&quot;, F.concat(F.lit(&quot;/product/&quot;), product))
+             .when(etype == &quot;add_to_cart&quot;, F.lit(&quot;/cart&quot;))
+             .when(etype == &quot;checkout_start&quot;, F.lit(&quot;/checkout&quot;))
+             .otherwise(F.lit(&quot;/order-confirmation&quot;)))
+    customer = lpad_num(&quot;C&quot;, F.floor(u(F.col(&quot;v&quot;), &quot;who&quot;) * customers_on(d, cfg)) + 1, 7)
+    order = lpad_num(f&quot;ORD-{d:%Y%m%d}-&quot;, F.floor(u(ds, s, &quot;order&quot;) * orders_on(d, cfg)) + 1, 8)
+    # the columns of the clicks file
+    events = ev.select(
+        F.concat(F.lit(f&quot;E{d:%Y%m%d}-&quot;), F.lpad(s.cast(&quot;string&quot;), 9, &quot;0&quot;), F.lit(&quot;-&quot;),
+                 F.lpad(F.col(&quot;pos&quot;).cast(&quot;string&quot;), 2, &quot;0&quot;)).alias(&quot;event_id&quot;),
+        lpad_num(&quot;V&quot;, F.col(&quot;v&quot;), 9).alias(&quot;visitor_id&quot;),
+        F.when(logged_in, customer).alias(&quot;customer_id&quot;),
+        etype.alias(&quot;event_type&quot;),
+        page.alias(&quot;page_url&quot;),
+        F.when(etype.isin(&quot;page_view&quot;, &quot;add_to_cart&quot;), product).alias(&quot;product_id&quot;),
+        F.when(etype == &quot;purchase&quot;, order).alias(&quot;order_id&quot;),
+        iso(F.col(&quot;start&quot;) + secs(F.col(&quot;pos&quot;) * F.col(&quot;gap&quot;))).alias(&quot;event_ts&quot;),
+        F.when(F.col(&quot;bot&quot;), F.lit(&quot;Mozilla/5.0 (compatible; Googlebot/2.1)&quot;)).otherwise(device).alias(&quot;user_agent&quot;),
+        device.alias(&quot;device&quot;))
+    duplicates = events.where(u(ds, F.col(&quot;event_id&quot;), &quot;dup&quot;) &lt; 0.01)
+    return events.unionByName(duplicates)</code></pre></div></details></article><article class="fn"><h3><code>products_df(spark: SparkSession, d: date, cfg: dict) -&gt; DataFrame</code></h3><p>The products file of day d (built in Python by product_rows).</p><details><summary>Show the code (5 lines)</summary><div class="code"><pre><code class="language-python">def products_df(spark: SparkSession, d: date, cfg: dict) -&gt; DataFrame:
+    &quot;&quot;&quot;The products file of day d (built in Python by product_rows).&quot;&quot;&quot;
+    return spark.createDataFrame(product_rows(d, cfg), &quot;product_id string, product_name string, category string, &quot;
+                                 &quot;sub_category string, brand string, unit_price string, cost_price string, &quot;
+                                 &quot;is_active string, launched_date string, updated_at string&quot;)</code></pre></div></details></article><article class="fn"><h3><code>coupons_df(spark: SparkSession, d: date) -&gt; DataFrame</code></h3><p>The coupons file: the same 50 coupons every day.</p><details><summary>Show the code (4 lines)</summary><div class="code"><pre><code class="language-python">def coupons_df(spark: SparkSession, d: date) -&gt; DataFrame:
+    &quot;&quot;&quot;The coupons file: the same 50 coupons every day.&quot;&quot;&quot;
+    return spark.createDataFrame(COUPONS, &quot;coupon_code string, discount_pct int, min_order_value_inr int, &quot;
+                                          &quot;valid_from string, valid_to string&quot;)</code></pre></div></details></article><article class="fn"><h3><code>fx_rates_df(spark: SparkSession, d: date) -&gt; DataFrame</code></h3><p>The currency rates file of day d.</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def fx_rates_df(spark: SparkSession, d: date) -&gt; DataFrame:
+    &quot;&quot;&quot;The currency rates file of day d.&quot;&quot;&quot;
+    return spark.createDataFrame(fx_rows(d), &quot;rate_date string, currency string, inr_per_unit double&quot;)</code></pre></div></details></article><article class="fn"><h3><code>inventory_df(spark: SparkSession, d: date, cfg: dict) -&gt; DataFrame</code></h3><p>Stock of every product in every warehouse: 3% out of stock, 0.2% negative (a counting error).</p><details><summary>Show the code (18 lines)</summary><div class="code"><pre><code class="language-python">def inventory_df(spark: SparkSession, d: date, cfg: dict) -&gt; DataFrame:
+    &quot;&quot;&quot;Stock of every product in every warehouse: 3% out of stock, 0.2% negative (a counting error).&quot;&quot;&quot;
+    ds = d.isoformat()
+    rows = []
+    for product in product_rows(d, cfg):
+        pid = product[0]
+        for wid, city, region in WAREHOUSES:
+            r = rnd(&quot;stock&quot;, pid, wid, d)
+            x = r.random()
+            if x &lt; 0.03:
+                stock = 0
+            elif x &lt; 0.032:
+                stock = -r.randint(1, 5)
+            else:
+                stock = r.randint(1, 500)
+            rows.append((ds, pid, wid, city, region, stock, 20))
+    return spark.createDataFrame(rows, &quot;snapshot_date string, product_id string, warehouse_id string, &quot;
+                                       &quot;warehouse_city string, region string, stock_on_hand int, reorder_level int&quot;)</code></pre></div></details></article><article class="fn"><h3><code>control_totals(name: str, df: DataFrame) -&gt; dict</code></h3><p>Totals the pipeline&#x27;s reconciliation checks compare against (R1 rows, R2 money).</p><details><summary>Show the code (16 lines)</summary><div class="code"><pre><code class="language-python">def control_totals(name: str, df: DataFrame) -&gt; dict:
+    &quot;&quot;&quot;Totals the pipeline&#x27;s reconciliation checks compare against (R1 rows, R2 money).&quot;&quot;&quot;
+    totals = {}
+    if name == &quot;orders&quot;:
+        lines = df.select(&quot;currency&quot;, F.explode(&quot;items&quot;).alias(&quot;it&quot;))
+        line_amount = F.col(&quot;it.quantity&quot;) * F.col(&quot;it.unit_price&quot;) - F.col(&quot;it.discount&quot;)
+        by_currency = {}
+        for r in lines.groupBy(&quot;currency&quot;).agg(F.round(F.sum(line_amount), 2).alias(&quot;s&quot;)).collect():
+            by_currency[r[&quot;currency&quot;] or &quot;NULL&quot;] = r[&quot;s&quot;]
+        totals[&quot;line_amount_by_currency&quot;] = by_currency
+    if name == &quot;payments&quot;:
+        by_status = {}
+        for r in df.groupBy(&quot;status&quot;).agg(F.round(F.sum(&quot;amount&quot;), 2).alias(&quot;s&quot;)).collect():
+            by_status[r[&quot;status&quot;]] = r[&quot;s&quot;]
+        totals[&quot;amount_by_status&quot;] = by_status
+    return totals</code></pre></div></details></article><article class="fn"><h3><code>write_text(root: str, key: str, body: str) -&gt; None</code></h3><p>Write a small text file (the manifest) to a local folder, S3, or a Databricks path.</p><details><summary>Show the code (14 lines)</summary><div class="code"><pre><code class="language-python">def write_text(root: str, key: str, body: str) -&gt; None:
+    &quot;&quot;&quot;Write a small text file (the manifest) to a local folder, S3, or a Databricks path.&quot;&quot;&quot;
+    if ON_DATABRICKS:
+        from databricks.sdk.runtime import dbutils      # available in Databricks jobs, also serverless
+        dbutils.fs.put(f&quot;{root}/{key}&quot;, body, overwrite=True)
+    elif root.startswith(&quot;s3://&quot;):
+        import boto3
+        bucket, _, prefix = root[5:].partition(&quot;/&quot;)
+        boto3.client(&quot;s3&quot;).put_object(Bucket=bucket, Key=f&quot;{prefix}/{key}&quot;.lstrip(&quot;/&quot;), Body=body.encode(&quot;utf-8&quot;))
+    else:
+        path = os.path.join(root, key)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, &quot;w&quot;, encoding=&quot;utf-8&quot;) as fh:
+            fh.write(body)</code></pre></div></details></article><article class="fn"><h3><code>write_day(spark: SparkSession, d: date, cfg: dict, root: str) -&gt; dict</code></h3><p>Write the 10 datasets of day d, then the manifest. Returns the manifest.</p><details><summary>Show the code (49 lines)</summary><div class="code"><pre><code class="language-python">def write_day(spark: SparkSession, d: date, cfg: dict, root: str) -&gt; dict:
+    &quot;&quot;&quot;Write the 10 datasets of day d, then the manifest. Returns the manifest.&quot;&quot;&quot;
+    part = f&quot;ingest_date={d.isoformat()}&quot;
+    returns = returns_df(spark, d, cfg)
+    if not ON_DATABRICKS:
+        returns = returns.persist()     # used twice (returns file + refunds); serverless has no cache
+    # the 10 datasets of the day: (name, data, file format)
+    datasets = [
+        (&quot;orders&quot;, orders_df(spark, d, cfg), &quot;json&quot;),
+        (&quot;payments&quot;, payments_df(spark, d, cfg, returns), &quot;json&quot;),
+        (&quot;shipments&quot;, shipments_df(spark, d, cfg), &quot;csv&quot;),
+        (&quot;returns&quot;, returns, &quot;json&quot;),
+        (&quot;clickstream&quot;, clickstream_df(spark, d, cfg), &quot;json&quot;),
+        (&quot;customers&quot;, customers_df(spark, d, cfg), &quot;csv&quot;),
+        (&quot;products&quot;, products_df(spark, d, cfg), &quot;csv&quot;),
+        (&quot;coupons&quot;, coupons_df(spark, d), &quot;csv&quot;),
+        (&quot;fx_rates&quot;, fx_rates_df(spark, d), &quot;csv&quot;),
+        (&quot;inventory&quot;, inventory_df(spark, d, cfg), &quot;csv&quot;),
+    ]
+    entries = []
+    for name, df, fmt in datasets:
+        if not ON_DATABRICKS:
+            df = df.persist()           # counted, written and totalled: compute it once
+        rows = df.count()
+        # how many files: at most ROWS_PER_FILE rows in each
+        files = max(1, math.ceil(rows / ROWS_PER_FILE))
+        writer = df.repartition(files).write.mode(&quot;overwrite&quot;).option(&quot;compression&quot;, &quot;gzip&quot;)
+        path = f&quot;{root}/landing/{name}/{part}&quot;
+        if fmt == &quot;json&quot;:
+            writer.option(&quot;ignoreNullFields&quot;, &quot;false&quot;).json(path)
+        else:   # keep the messy spaces: do not trim
+            writer.option(&quot;header&quot;, &quot;true&quot;).option(&quot;ignoreLeadingWhiteSpace&quot;, &quot;false&quot;) \
+                  .option(&quot;ignoreTrailingWhiteSpace&quot;, &quot;false&quot;).csv(path)
+        # this dataset&#x27;s line in the manifest: where, how many rows, money totals
+        entry = {&quot;dataset&quot;: name, &quot;prefix&quot;: f&quot;landing/{name}/{part}/&quot;, &quot;format&quot;: f&quot;{fmt}.gz&quot;,
+                 &quot;files&quot;: files, &quot;rows&quot;: rows}
+        entry.update(control_totals(name, df))
+        entries.append(entry)
+        if not ON_DATABRICKS:
+            df.unpersist()
+        print(f&quot;{d} {name:&lt;12} {rows:&gt;12,} rows  {files} file(s)&quot;)
+    if not ON_DATABRICKS:
+        returns.unpersist()
+    # the manifest is written LAST: when it exists, the day&#x27;s delivery is complete
+    manifest = {&quot;ingest_date&quot;: d.isoformat(), &quot;generator&quot;: &quot;bulk_generate_spark v2&quot;,
+                &quot;mode&quot;: &quot;demo&quot; if cfg[&quot;demo&quot;] else &quot;normal&quot;, &quot;orders_per_day&quot;: cfg[&quot;orders_per_day&quot;],
+                &quot;created_at&quot;: datetime.utcnow().strftime(&quot;%Y-%m-%dT%H:%M:%SZ&quot;), &quot;datasets&quot;: entries}
+    write_text(root, f&quot;control/manifests/{part}/manifest.json&quot;, json.dumps(manifest, indent=2))
+    return manifest</code></pre></div></details></article><article class="fn"><h3><code>parse_date(value: str) -&gt; date</code></h3><p>Text 2026-12-10 -&gt; a date (for the command-line arguments).</p><details><summary>Show the code (3 lines)</summary><div class="code"><pre><code class="language-python">def parse_date(value: str) -&gt; date:
+    &quot;&quot;&quot;Text 2026-12-10 -&gt; a date (for the command-line arguments).&quot;&quot;&quot;
+    return datetime.strptime(value, &quot;%Y-%m-%d&quot;).date()</code></pre></div></details></article><article class="fn"><h3><code>main(argv=None) -&gt; None</code></h3><p>Read the arguments, start Spark, and write every day from --start-date to --end-date.</p><details><summary>Show the code (30 lines)</summary><div class="code"><pre><code class="language-python">def main(argv=None) -&gt; None:
+    &quot;&quot;&quot;Read the arguments, start Spark, and write every day from --start-date to --end-date.&quot;&quot;&quot;
+    p = argparse.ArgumentParser(description=&quot;E-commerce source simulator v2 (PySpark)&quot;)
+    p.add_argument(&quot;--start-date&quot;, required=True, type=parse_date)
+    p.add_argument(&quot;--end-date&quot;, type=parse_date, help=&quot;defaults to --start-date&quot;)
+    p.add_argument(&quot;--orders-per-day&quot;, type=int, default=100_000)
+    p.add_argument(&quot;--demo&quot;, default=&quot;false&quot;, help=&quot;true = small data where every CDC case shows up&quot;)
+    p.add_argument(&quot;--output-root&quot;, required=True,
+                   help=&quot;local folder, s3://bucket[/prefix] or /Volumes/catalog/schema/volume&quot;)
+    a = p.parse_args(argv)
+    root = a.output_root
+    if &quot;://&quot; not in root and not root.startswith(&quot;/Volumes&quot;):
+        root = os.path.abspath(root)
+
+    if ON_DATABRICKS:
+        spark = SparkSession.builder.getOrCreate()
+    else:   # local runs: more memory for the JVM, no _SUCCESS marker files
+        spark = (SparkSession.builder.appName(&quot;ecom_generate_source_data&quot;)
+                 .config(&quot;spark.driver.memory&quot;, os.environ.get(&quot;GEN_DRIVER_MEMORY&quot;, &quot;6g&quot;))
+                 .config(&quot;spark.sql.shuffle.partitions&quot;, os.environ.get(&quot;GEN_SHUFFLE_PARTITIONS&quot;, &quot;64&quot;))
+                 .config(&quot;spark.hadoop.mapreduce.fileoutputcommitter.marksuccessfuljobs&quot;, &quot;false&quot;)
+                 .getOrCreate())
+    spark.conf.set(&quot;spark.sql.session.timeZone&quot;, &quot;UTC&quot;)
+    # normal or demo settings, then one day at a time
+    cfg = make_settings(a.orders_per_day, demo=str(a.demo).lower() in (&quot;true&quot;, &quot;1&quot;, &quot;yes&quot;))
+    d = a.start_date
+    end = a.end_date or a.start_date
+    while d &lt;= end:
+        write_day(spark, d, cfg, root)
+        d += timedelta(days=1)</code></pre></div></details></article></div></div></section>
+<section class="band" id="try"><div class="wrap"><h2>Run it on your laptop</h2><p>Needs Java 17 and pyspark 3.5. Writes 4 demo days into a local folder.</p><div class="code"><button class="copy" type="button">Copy</button><pre><code class="language-bash">python3 generator/bulk_generate_spark.py --start-date 2026-12-10 --end-date 2026-12-13 \
+    --orders-per-day 100 --demo true --output-root ./landing_out</code></pre></div></div></section>
+<footer class="band"><div class="wrap"><h2>Guides for the other files</h2><nav class="series"><span class="here">Generator</span><a href="https://claude.ai/artifact/2FjyXWg335tn6KCzTieC9S">common.py</a><a href="https://claude.ai/artifact/9xEGXXRzJRJt6qCdpPQ1Ea">1 ingest.py</a><a href="https://claude.ai/artifact/EE7DkUJA9cwsGXLyXW7bpr">2 silver.py</a><a href="https://claude.ai/artifact/5QKDHvSvzhQpJTjw6UMWoe">3 cdc.py</a><a href="https://claude.ai/artifact/4rPza1K7pn4XZxqN1qsGQx">4 gold.py</a><a href="https://claude.ai/artifact/LTMnEaQsr1b6ZB5Hdk1QbE">5 marts.py</a><a href="https://claude.ai/artifact/88Jc8LQS8KAiRz1Th6y433">6 dq.py</a><a href="https://claude.ai/artifact/2ut1dHtWj1QNHVLKMJtNhg">tools/run_local.py</a><a href="https://claude.ai/artifact/Cow4KhdMxQBYKAiCii6Boa">tools/dbsql.py</a><a href="https://claude.ai/artifact/Q94p4n9RR8GKSNEpKN95F1">tools/reset_dev.py</a><a href="https://claude.ai/artifact/9XivzQii4VeGw1h11bUozK">DAG daily</a><a href="https://claude.ai/artifact/5thF5f6FBhdFxroyjsZ5GB">DAG backfill</a></nav></div></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+{
+  if (window.hljs) document.querySelectorAll('pre code').forEach(b => hljs.highlightElement(b));
+  document.querySelectorAll('button.copy').forEach(btn => btn.addEventListener('click', async () => {
+    const text = btn.parentElement.querySelector('code').textContent;
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+    catch (e) { btn.textContent = 'Select and copy'; }
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+  }));
+}
+</script>
+</body>
+</html>
