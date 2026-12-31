@@ -8,6 +8,10 @@
 
 locals {
   github_enabled = var.github_repo != ""
+  # "owner/repo" split in two. Newer repositories send the subject with numeric ids,
+  # e.g. repo:owner@123/repo@456:ref:refs/heads/advanced, so both forms are trusted.
+  github_owner     = local.github_enabled ? split("/", var.github_repo)[0] : ""
+  github_repo_name = local.github_enabled ? split("/", var.github_repo)[1] : ""
   github_oidc_arn = local.github_enabled ? (
     var.github_oidc_provider_exists ? data.aws_iam_openid_connect_provider.github[0].arn : aws_iam_openid_connect_provider.github[0].arn
   ) : ""
@@ -37,7 +41,10 @@ resource "aws_iam_role" "github_deploy" {
       Action    = "sts:AssumeRoleWithWebIdentity"
       Condition = {
         StringEquals = { "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com" }
-        StringLike   = { "token.actions.githubusercontent.com:sub" = "repo:${var.github_repo}:*" }
+        StringLike = { "token.actions.githubusercontent.com:sub" = [
+          "repo:${var.github_repo}:*",
+          "repo:${local.github_owner}@*/${local.github_repo_name}@*:*"
+        ] }
       }
     }]
   })

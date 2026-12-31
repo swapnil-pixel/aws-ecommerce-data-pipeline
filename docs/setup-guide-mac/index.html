@@ -502,7 +502,7 @@ Deployment complete!</pre></details>
   <div class="lbl">What Terraform made for GitHub in Part 5</div>
   <div class="scroll"><table class="stack"><thead><tr><th>AWS item</th><th>Name</th><th>What it does</th></tr></thead><tbody>
     <tr><td>Identity provider (OIDC)</td><td><code>token.actions.githubusercontent.com</code></td><td>Tells AWS to trust login tokens that GitHub signs. Made only when <code>github_oidc_provider_exists = false</code>.</td></tr>
-    <tr><td>IAM role</td><td><code>ecom-github-deploy-dev</code></td><td>The role a GitHub Actions run gets for a few minutes. Its trust policy allows only runs from <code>repo:YOUR_GITHUB_USER/aws-ecommerce-data-pipeline</code>, the value of <code>github_repo</code>.</td></tr>
+    <tr><td>IAM role</td><td><code>ecom-github-deploy-dev</code></td><td>The role a GitHub Actions run gets for a few minutes. Its trust policy allows only runs from your repository, the value of <code>github_repo</code>. It lists two forms, because newer GitHub repositories add numeric ids: <code>repo:YOUR_GITHUB_USER/aws-ecommerce-data-pipeline:*</code> and <code>repo:YOUR_GITHUB_USER@*/aws-ecommerce-data-pipeline@*:*</code>.</td></tr>
     <tr><td>Inline policy on the role</td><td><code>ecom-deploy-airflow-code</code></td><td>Allows only list, read, write and delete under <code>s3://&lt;bucket&gt;/scripts/</code>. GitHub cannot touch your data, tables or anything else.</td></tr>
   </tbody></table></div>
   <div class="lbl">Option A: get the values from Terraform (fastest)</div>
@@ -522,7 +522,7 @@ ecom-landing-dev-58317</pre></details>
     <li>AWS console → <b>IAM</b> → <b>Roles</b>. Type <code>ecom-github-deploy</code> in the search box.</li>
     <li>Click <b>ecom-github-deploy-dev</b>.</li>
     <li>At the top, under <b>Summary</b>, find <b>ARN</b> and click the copy icon next to it. It looks like <code>arn:aws:iam::123456789012:role/ecom-github-deploy-dev</code>.</li>
-    <li>Click the <b>Trust relationships</b> tab. Check that it shows <code>repo:YOUR_GITHUB_USER/aws-ecommerce-data-pipeline:*</code> with <b>your</b> username, spelled exactly as on GitHub. A wrong name here is the most common reason the deploy fails.</li>
+    <li>Click the <b>Trust relationships</b> tab. Check that the <code>sub</code> list shows <code>repo:YOUR_GITHUB_USER/aws-ecommerce-data-pipeline:*</code> and <code>repo:YOUR_GITHUB_USER@*/aws-ecommerce-data-pipeline@*:*</code> with <b>your</b> username, spelled exactly as on GitHub. A wrong name here is the most common reason the deploy fails.</li>
     <li>Click the <b>Permissions</b> tab: one policy, <code>ecom-deploy-airflow-code</code>.</li>
     <li>For the bucket name: AWS console → <b>S3</b> → copy the name <code>ecom-landing-dev-&lt;number&gt;</code>.</li>
   </ol>
