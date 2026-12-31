@@ -223,6 +223,24 @@ Databricks CLI v0.2xx.x
 Python 3.12.x</pre></details>
   <div class="box warn"><p><b>"command not found"?</b> Close Git Bash and open it again; it reads the new tool list only when it starts. Still missing: restart Windows.</p><p>The AWS CLI must be <b>version 2.32 or newer</b> for <code>aws login</code>. To update it, run in PowerShell: <code>winget upgrade --id Amazon.AWSCLI</code></p></div>
 </div>
+
+<div class="step" id="s2-3">
+  <div class="shead"><span class="n">Step 2.3</span><span class="where">Git Bash</span><h3>Tell Git who you are</h3></div>
+  <div class="why">Git writes your name on every change you save (a "commit"). On a new PC it refuses to commit until it knows your name and email, and Step 11.1 would fail with "Please tell me who you are".</div>
+  <p>Replace the name and email with yours (use the email of your GitHub account):</p>
+  <div class="cmd"><pre>git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+git config --global --list</pre></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
+    <tr><td><code>git config --global user.name</code></td><td>Saves your name for every repository on this PC.</td></tr>
+    <tr><td><code>git config --global user.email</code></td><td>Saves your email. GitHub uses it to link commits to your account.</td></tr>
+    <tr><td><code>git config --global --list</code></td><td>Shows the saved settings, to check.</td></tr>
+  </tbody></table></div>
+  <details class="out"><summary>What you should see</summary><pre>user.name=Your Name
+user.email=you@example.com
+...</pre></details>
+  <div class="box tip"><p>You sign in to GitHub later, the first time you run <code>git push</code> (Step 11.1): Git for Windows opens a GitHub sign-in window for you.</p></div>
+</div>
 </section>
 
 <!-- ============================ PART 3 ============================ -->
@@ -877,6 +895,7 @@ python tools/reset_dev.py --catalog ecom_dev --bucket ecom-landing-dev-58317</pr
 <h2>Part 13. Troubleshooting</h2>
 <p class="intro">The problems people actually hit, and the fix.</p>
 <div class="scroll"><table class="stack"><thead><tr><th>You see</th><th>Why</th><th>Fix</th></tr></thead><tbody>
+  <tr><td><code>git commit</code>: "Please tell me who you are"</td><td>Git does not know your name yet.</td><td>Run the two <code>git config</code> lines from Step 2.3.</td></tr>
   <tr><td><code>aws: command not found</code></td><td>Git Bash was open before the install.</td><td>Close and reopen Git Bash; else restart Windows.</td></tr>
   <tr><td>Terraform: <code>No valid credential sources found</code></td><td>Terraform does not see the <code>aws login</code> session.</td><td>Run the <code>eval</code> line from Step 5.2, then the terraform command again.</td></tr>
   <tr><td>Terraform: <code>ExpiredToken</code></td><td>The AWS login expired.</td><td><code>aws login --region ap-southeast-2</code>, then the <code>eval</code> line, then try again.</td></tr>
