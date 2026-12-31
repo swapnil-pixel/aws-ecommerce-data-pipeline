@@ -107,6 +107,9 @@ services:
         exec /entrypoint airflow version
     environment:
       <<: *airflow-common-env
+      # init runs as root, and the Airflow image refuses to pip install as root:
+      # no extra packages here (the webserver and scheduler still install them)
+      _PIP_ADDITIONAL_REQUIREMENTS: ""
       _AIRFLOW_DB_MIGRATE: "true"
       _AIRFLOW_WWW_USER_CREATE: "true"
       _AIRFLOW_WWW_USER_USERNAME: ${AIRFLOW_ADMIN_USER:-admin}
