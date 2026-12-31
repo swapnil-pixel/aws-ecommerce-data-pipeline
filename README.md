@@ -29,7 +29,7 @@ from-scratch setup guides for Windows and Mac).
 | `resources/jobs.yml`, `databricks.yml` | Asset Bundle: the two Databricks jobs (`ecom_generate_source_data_dev`, `ecom_daily_pipeline_dev`) |
 | `infra/terraform/` | S3 bucket, IAM roles, SNS alerts, GitHub deploy role, Unity Catalog catalog, schemas and volume |
 | `infra/ec2_user_data.sh` | First-boot script that installs Docker and starts Airflow on the EC2 |
-| `airflow/` | `docker-compose.yml` (Airflow 2.10.5 + the 30-second DAG sync from S3) and the DAGs: `ecom_v2_end_to_end` (one click), `ecom_v2_daily_pipeline`, `ecom_v2_backfill` |
+| `airflow/` | `docker-compose.yml` (Airflow 2.10.5 + the 30-second DAG sync from S3) and the DAGs: `ecom_v2_end_to_end` (one click), `ecom_v2_generate_daily` (a new day every morning), `ecom_v2_daily_pipeline`, `ecom_v2_backfill`; `ecom_v2_notify.py` sends the SUCCESS / FAILED emails through SNS |
 | `.github/workflows/deploy.yml` | Checks the Python code, then uploads `airflow/` to S3 (needs the repo variables `V2_AWS_DEPLOY_ROLE_ARN` and `V2_ECOM_BUCKET`) |
 | `tools/` | `run_local.py` (run the pipeline on your laptop), `dbsql.py` (SQL from the terminal), `reset_dev.py` (wipe the dev data to start again) |
 | `sql/v2_cdc_checks.sql` | Independent recount of the CDC changes and SCD2 rules |

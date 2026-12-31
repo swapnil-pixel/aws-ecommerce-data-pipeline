@@ -2,11 +2,15 @@
 v2: the whole demo with ONE click. Generate the source data, then run the pipeline for
 every day, one at a time, oldest first.
 
+    start           marks the beginning (does nothing)
     generate_data   starts the Databricks job ecom_generate_source_data_dev with the
                     dates, volume and demo mode below, and waits until it finishes
     list_dates      turns start_date .. end_date into a list, one item per day
     run_day[0..n]   starts ecom_daily_pipeline_dev once per day, in date order,
                     each waiting for the one before (customer history needs date order)
+    email_success   emails "SUCCESS" through SNS when every task above succeeded
+    end             marks the end (does nothing)
+    email_failure   emails "FAILED" through SNS as soon as one task failed
 
 Trigger with "Trigger DAG w/ config"; the defaults make the 4-day demo:
     {"start_date": "2026-12-10", "end_date": "2026-12-13", "orders_per_day": "100", "demo": "true"}
@@ -21,7 +25,11 @@ from airflow import DAG
 from airflow.decorators import task
 from airflow.models import Variable
 from airflow.models.param import Param
+from airflow.operators.empty import EmptyOperator
+from airflow.operators.python import PythonOperator
 from airflow.providers.databricks.operators.databricks import DatabricksRunNowOperator
+
+import ecom_v2_notify as notify
 
 # Job names as deployed by the Asset Bundle (set as Airflow Variables by docker-compose)
 GENERATOR_JOB = Variable.get("ecom_v2_generator_job_name", default_var="ecom_generate_source_data_dev")
@@ -42,6 +50,7 @@ with DAG(
     },
     tags=["ecom", "v2", "databricks", "demo"],
 ) as dag:
+    start = EmptyOperator(task_id="start")
 
     # 1. The shop sends its files: one Databricks run writes every day's files + manifests to S3
     generate_data = DatabricksRunNowOperator(
@@ -71,6 +80,8 @@ with DAG(
             days.append({"ingest_date": (first + timedelta(days=i)).isoformat()})
         return days
 
+    dates = list_dates()
+
     # 3. One pipeline run per day. max_active_tis_per_dagrun=1: one at a time, in list order
     run_day = DatabricksRunNowOperator.partial(
         task_id="run_day",
@@ -80,7 +91,17 @@ with DAG(
         polling_period_seconds=30,
         max_active_tis_per_dagrun=1,
         retries=0,
-    ).expand(job_parameters=list_dates())
+    ).expand(job_parameters=dates)
+
+    # 4. Emails: success only when everything succeeded, failure as soon as one task failed
+    email_success = PythonOperator(task_id="email_success", python_callable=notify.email_success)
+    email_failure = PythonOperator(task_id="email_failure", python_callable=notify.email_failure,
+                                   trigger_rule="one_failed")
+
+    end = EmptyOperator(task_id="end")
 
     # the days start only after the data exists
+    start >> [generate_data, dates]
     generate_data >> run_day
+    run_day >> email_success >> end
+    [generate_data, dates, run_day] >> email_failure

@@ -346,10 +346,11 @@ notepad terraform.tfvars</pre></div>
     <tr><td><code>cp … terraform.tfvars</code></td><td>Makes your own settings file from the example.</td></tr>
     <tr><td><code>notepad terraform.tfvars</code></td><td>Opens it in Notepad.</td></tr>
   </tbody></table></div>
-  <div class="lbl">In Notepad, change two lines, then save and close</div>
+  <div class="lbl">In Notepad, change three lines, then save and close</div>
   <div class="scroll"><table class="stack"><thead><tr><th>Line</th><th>Set it to</th><th>Why</th></tr></thead><tbody>
     <tr><td><code>bucket_suffix</code></td><td>any 4 to 6 digits, e.g. <code>"58317"</code></td><td>S3 bucket names are unique worldwide. Your bucket becomes <code>ecom-landing-dev-58317</code>.</td></tr>
     <tr><td><code>github_repo</code></td><td><code>"YOUR_GITHUB_USER/aws-ecommerce-data-pipeline"</code></td><td>Only GitHub Actions from this repository may upload to your bucket.</td></tr>
+    <tr><td><code>alert_email</code></td><td>your email between the quotes, e.g. <code>"you@gmail.com"</code></td><td>Every DAG emails you SUCCESS or FAILED at the end of each run. AWS first sends a confirmation email (Step 9.3).</td></tr>
   </tbody></table></div>
   <p>Leave everything else as it is:</p>
   <ul>
@@ -576,7 +577,7 @@ ecom-landing-dev-58317</pre></details>
         <li><b>IAM instance profile:</b> <code>ecom-airflow-ec2-role</code>. These are the server's AWS permissions, made by Terraform, so no keys are stored on the server.</li>
         <li><b>User data:</b> paste the script below.</li>
       </ul></li>
-    <li>In the pasted script, change <code>YOUR_BUCKET_NAME</code> on the line <code>BUCKET=</code> to your <code>landing_bucket</code>, e.g. <code>ecom-landing-dev-58317</code>. Optional: paste your <code>alerts_topic_arn</code> between the quotes of <code>ALERTS_TOPIC_ARN=""</code>.</li>
+    <li>In the pasted script, change <code>YOUR_BUCKET_NAME</code> on the line <code>BUCKET=</code> to your <code>landing_bucket</code>, e.g. <code>ecom-landing-dev-58317</code>. For the emails, also paste your <code>alerts_topic_arn</code> output between the quotes of <code>ALERTS_TOPIC_ARN=""</code>.</li>
     <li>Click <b>Launch instance</b>.</li>
   </ol>
   <div class="lbl">User data script</div>
@@ -714,7 +715,7 @@ airflow-postgres-1            Up 3 minutes (healthy)</pre></details>
     <li>EC2 → select <code>ecom-airflow</code> → copy the <b>Public IPv4 address</b>.</li>
     <li>Open <code>http://PUBLIC_IP:8080</code> in the browser. Use <b>http</b>, not https.</li>
     <li>Log in with user <b>admin</b> and the password from Step 8.4.</li>
-    <li>You should see 3 DAGs, all paused: <code>ecom_v2_backfill</code>, <code>ecom_v2_daily_pipeline</code>, <code>ecom_v2_end_to_end</code>.</li>
+    <li>You should see 4 DAGs, all paused: <code>ecom_v2_backfill</code>, <code>ecom_v2_daily_pipeline</code>, <code>ecom_v2_end_to_end</code>, <code>ecom_v2_generate_daily</code>.</li>
   </ol>
   <div class="box tip"><p>Page does not load? Your internet IP may have changed. EC2 → <b>Security groups</b> → <code>ecom-airflow-sg</code> → <b>Edit inbound rules</b> → port 8080, Source <b>My IP</b> → <b>Save rules</b>.</p></div>
 </div>
@@ -753,6 +754,29 @@ airflow-postgres-1            Up 3 minutes (healthy)</pre></details>
   </tbody></table></div>
   <div class="box tip"><p>No "Databricks" type in the list? The plugin is still installing. Wait 2 minutes and reload the page.</p></div>
   <p>The S3 sensor uses the connection <code>aws_default</code>, which Airflow creates by itself. It stays empty on purpose: with no keys, Airflow uses the EC2's role.</p>
+</div>
+
+<div class="step" id="s9-3">
+  <div class="shead"><span class="n">Step 9.3</span><span class="where">Email + Session Manager</span><h3>Turn on the success and failure emails</h3></div>
+  <div class="why">Every DAG ends with two email tasks: <code>email_success</code> (all tasks worked) and <code>email_failure</code> (a task failed). They send the email through Amazon SNS, so no email password is stored anywhere. Two things must be in place: your email confirmed on the SNS topic, and the topic's ARN known to Airflow.</div>
+  <div class="lbl">1. Confirm your email</div>
+  <ol>
+    <li>After <code>terraform apply</code> (Step 5.5), AWS sent an email "AWS Notification - Subscription Confirmation" to the address in <code>alert_email</code>. Check spam too.</li>
+    <li>Click <b>Confirm subscription</b> in it. Without this click, AWS sends nothing.</li>
+  </ol>
+  <div class="lbl">2. Check that Airflow knows the topic (Session Manager terminal on the EC2)</div>
+  <div class="cmd"><pre>sudo su - ec2-user
+cd ~/airflow
+grep ALERTS_TOPIC_ARN .env</pre></div>
+  <p>If it shows your ARN (<code>ALERTS_TOPIC_ARN=arn:aws:sns:ap-southeast-2:…:ecom-pipeline-alerts-dev</code>), you are done. If it is empty (<code>ALERTS_TOPIC_ARN=</code>), put your <code>alerts_topic_arn</code> output after the <code>=</code> and restart Airflow:</p>
+  <div class="cmd"><pre>sed -i 's#^ALERTS_TOPIC_ARN=.*#ALERTS_TOPIC_ARN=PASTE_YOUR_ALERTS_TOPIC_ARN#' .env
+grep ALERTS_TOPIC_ARN .env
+docker compose up -d</pre></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
+    <tr><td><code>sed -i …</code></td><td>Replaces the <code>ALERTS_TOPIC_ARN=</code> line in <code>.env</code> with your ARN (change <code>PASTE_YOUR_ALERTS_TOPIC_ARN</code> first).</td></tr>
+    <tr><td><code>docker compose up -d</code></td><td>Restarts the Airflow containers that use <code>.env</code>, so they read the new value.</td></tr>
+  </tbody></table></div>
+  <div class="box tip"><p>Set it here, in <code>.env</code>, not in Airflow → Admin → Variables: the value from <code>.env</code> always wins.</p></div>
 </div>
 </section>
 
@@ -847,12 +871,25 @@ git push</pre></div>
 </div>
 
 <div class="step" id="s11-2">
-  <div class="shead"><span class="n">Step 11.2</span><span class="where">Read only</span><h3>The three v2 DAGs</h3></div>
+  <div class="shead"><span class="n">Step 11.2</span><span class="where">Read only</span><h3>The four v2 DAGs</h3></div>
+  <div class="why">Every DAG starts with <code>start</code> and ends with <code>email_success</code> → <code>end</code>. <code>email_failure</code> runs only when a task failed. <code>start</code> and <code>end</code> are empty tasks: they do nothing, but make the beginning and the end easy to see in the Graph view.</div>
   <div class="scroll"><table class="stack"><thead><tr><th>DAG</th><th>Use it for</th><th>Tasks</th></tr></thead><tbody>
-    <tr><td><code>ecom_v2_end_to_end</code></td><td>The demo, with one click.</td><td><code>generate_data</code> → <code>list_dates</code> → <code>run_day</code> per date, one at a time.</td></tr>
-    <tr><td><code>ecom_v2_daily_pipeline</code></td><td>Normal daily use, one day.</td><td><code>wait_for_manifest</code> (waits until the day's manifest is in S3, checking every minute for up to 2 hours) → <code>run_databricks_job</code>. Trigger with config <code>{"ingest_date": "2026-12-14"}</code>; empty means yesterday. Sends an SNS alert on failure.</td></tr>
+    <tr><td><code>ecom_v2_end_to_end</code></td><td>The demo, with one click.</td><td><code>generate_data</code> (the fake shop makes every day's files) → <code>list_dates</code> → <code>run_day</code> per date, one at a time.</td></tr>
+    <tr><td><code>ecom_v2_generate_daily</code></td><td>Automatic daily run: switch it on once (Step 11.3).</td><td>Every day at 02:00 UTC: <code>pick_next_day</code> (the day after the newest day in S3) → <code>generate_day</code> (the fake shop makes that one day) → <code>trigger_pipeline</code> (starts <code>ecom_v2_daily_pipeline</code> for that day).</td></tr>
+    <tr><td><code>ecom_v2_daily_pipeline</code></td><td>Processing one day. Started by <code>ecom_v2_generate_daily</code>, or by hand.</td><td><code>wait_for_manifest</code> (waits until the day's manifest is in S3, checking every minute for up to 2 hours) → <code>run_databricks_job</code> (the 6 tasks). By hand: trigger with config <code>{"ingest_date": "2026-12-14"}</code>; empty means yesterday. It does not make data.</td></tr>
     <tr><td><code>ecom_v2_backfill</code></td><td>Re-running a range of days that already have files.</td><td><code>list_dates</code> → <code>run_day</code> per date, oldest first.</td></tr>
   </tbody></table></div>
+</div>
+
+<div class="step" id="s11-3">
+  <div class="shead"><span class="n">Step 11.3</span><span class="where">Airflow</span><h3>Switch on the daily automatic run</h3></div>
+  <div class="why">From now on the fake shop delivers one new day every morning and the pipeline processes it, with an email for each, without any click. Do this after Part 10's demo run.</div>
+  <ol>
+    <li>In the DAG list, switch the toggle of <code>ecom_v2_daily_pipeline</code> <b>on</b>. It must be on, or the runs started by the generator DAG wait forever as "queued".</li>
+    <li>Switch the toggle of <code>ecom_v2_generate_daily</code> <b>on</b>. It runs every day at 02:00 UTC (07:30 in India).</li>
+    <li>Optional, to see it now instead of tomorrow: click <code>ecom_v2_generate_daily</code> → <b>Trigger</b> (▶) → <b>Trigger DAG</b> with the defaults. After the demo it generates <b>2026-12-14</b>, then <code>ecom_v2_daily_pipeline</code> starts by itself for 2026-12-14.</li>
+  </ol>
+  <div class="box warn"><p>Each daily run uses Databricks compute (two short serverless jobs) while the EC2 must be running at 02:00 UTC. Switch <code>ecom_v2_generate_daily</code> off when you do not need new days.</p><p>The shop's calendar moves one day per run (12-14, 12-15, …), not with today's date, so customer history never skips days. If a day fails, fix it before the next run: the next run makes the following day.</p></div>
 </div>
 </section>
 
@@ -909,6 +946,8 @@ python tools/reset_dev.py --catalog ecom_dev --bucket ecom-landing-dev-58317</pr
   <tr><td>No "Databricks" connection type</td><td>The plugin installs when the containers start.</td><td>Wait 2 to 3 minutes after a start, then reload.</td></tr>
   <tr><td><code>run_day</code> fails: "older than the last loaded day"</td><td>Those days were already loaded.</td><td>Reset (Step 12.2), then trigger again.</td></tr>
   <tr><td><code>generate_data</code> or <code>run_day</code> fails at once with 401 or 403</td><td>Wrong or expired token, or wrong host.</td><td>Do Part 9 again: Host = workspace URL, Password = a new token.</td></tr>
+  <tr><td>No SUCCESS or FAILED email arrives</td><td>The SNS subscription is not confirmed, or Airflow does not know the topic.</td><td>Click <b>Confirm subscription</b> in the AWS email (check spam); check <code>ALERTS_TOPIC_ARN</code> in <code>~/airflow/.env</code> (Step 9.3). The <code>email_success</code> task log shows "email skipped" when the topic is missing.</td></tr>
+  <tr><td>Runs of <code>ecom_v2_daily_pipeline</code> stay "queued"</td><td>The DAG is switched off (paused).</td><td>Switch its toggle on (Step 11.3).</td></tr>
   <tr><td>A pipeline task is red in Databricks</td><td>A data check failed, or a code error.</td><td>Click the red task and read the last lines of its output.</td></tr>
 </tbody></table></div>
 </section>
