@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project setup from scratch (Mac)</title>
+<meta name="claude:search" content="Light, step-by-step macOS guide to set up the e-commerce data pipeline from scratch: install Git, AWS CLI, Terraform, Databricks CLI and Python; fork and clone the repo; create AWS and Databricks resources with Terraform; deploy jobs with a Databricks Asset Bundle; auto-deploy Airflow DAGs from GitHub to S3; run Airflow on EC2 in Docker; trigger the whole pipeline with one click. Side menu, copy-ready commands, expected output and a progress checklist.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#ffffff;--side:#f7f7f5;--ink:#1c1c1c;--mute:#5f6368;--line:#e4e4e0;--soft:#f4f4f1;--acc:#c2410c;--ok:#15803d;--warnbg:#fff4e5;--warn:#b45309;--tipbg:#effaf3;--code:#1f2328;--codeink:#e6edf3}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:var(--acc)}
+h1,h2,h3{line-height:1.15;margin:0;font-weight:800;letter-spacing:-.01em}
+h1{font-size:clamp(32px,4.5vw,46px)}
+h2{font-size:clamp(24px,3vw,30px);margin:0 0 6px}
+h3{font-size:19px;font-weight:700}
+p{margin:0 0 12px}
+ul,ol{margin:0 0 14px;padding-left:24px}
+li{margin:6px 0}
+b{font-weight:600}
+code{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace;font-size:.88em;background:var(--soft);border:1px solid var(--line);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+
+.layout{display:grid;grid-template-columns:280px minmax(0,1fr)}
+aside{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--side);border-right:1px solid var(--line);padding:22px 14px 40px}
+aside .brand{font-weight:800;font-size:15px;padding:0 10px 4px}
+aside .sub{font-size:13px;color:var(--mute);padding:0 10px 14px}
+.pbar{height:6px;background:var(--line);border-radius:9px;margin:0 10px 6px;overflow:hidden}
+.pbar div{height:100%;width:0;background:var(--ok)}
+.ptext{font-size:13px;color:var(--mute);padding:0 10px 16px}
+aside nav a{display:block;text-decoration:none;color:var(--ink);font-size:14px;padding:6px 10px;border-radius:7px}
+aside nav a:hover{background:#ecece8}
+aside nav a.part{font-weight:700;margin-top:10px}
+aside nav a.st{color:var(--mute);padding-left:22px;font-size:13.5px}
+aside nav a.st.done{color:var(--ok)}
+aside nav a.st.done::before{content:"✓ ";font-weight:700}
+aside nav a.on{background:#ecece8;color:var(--ink)}
+
+main{padding:40px max(4vw,16px) 80px;max-width:900px}
+.hero p.lead{font-size:18px;color:#3c4043;max-width:62ch;margin-top:14px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:22px 0}
+.flow span{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:6px 11px;font-size:14px;font-weight:600}
+.flow i{font-style:normal;color:var(--mute)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 18px}
+.facts div{border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.facts small{display:block;color:var(--mute);font-size:13px}
+.facts b{font-size:16px}
+
+.part{border-top:1px solid var(--line);padding-top:36px;margin-top:40px}
+.part>p.intro{color:#3c4043;font-size:17px;max-width:66ch}
+.step{border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin:20px 0}
+.shead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:14px}
+.shead .n{font-size:13px;font-weight:700;color:var(--acc)}
+.shead h3{flex:1 1 100%}
+.where{display:inline-block;font-size:12.5px;font-weight:600;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:1px 10px;color:#3c4043}
+.why{background:var(--soft);border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:15px}
+.why::before{content:"Why: ";font-weight:700}
+.lbl{font-size:13px;font-weight:700;color:var(--mute);margin:14px 0 6px}
+
+.cmd{position:relative;margin:8px 0 12px}
+.cmd pre{margin:0;background:var(--code);color:var(--codeink);border-radius:10px;padding:16px 16px;padding-right:84px;overflow-x:auto;font:13.5px/1.6 "JetBrains Mono",ui-monospace,Consolas,monospace}
+.cmd pre.tall{max-height:460px}
+.cmd .copy{position:absolute;top:8px;right:8px;background:#ffffff;color:var(--ink);border:0;border-radius:7px;padding:6px 12px;font:600 13px Inter,sans-serif;cursor:pointer;min-height:32px}
+.cmd .copy:hover{background:#e8e8e3}
+.cmd .tag{position:absolute;bottom:8px;right:12px;font-size:11px;color:#8b949e;font-family:Inter,sans-serif}
+details.out{margin:6px 0 12px;border:1px solid var(--line);border-radius:10px}
+details.out summary{cursor:pointer;padding:8px 14px;font-size:14px;font-weight:600;color:var(--ok);min-height:40px;display:flex;align-items:center}
+details.out pre{margin:0;padding:12px 16px;border-top:1px solid var(--line);background:#fafaf8;overflow-x:auto;font:13px/1.55 "JetBrains Mono",ui-monospace,monospace;color:#30363d}
+
+.box{border-radius:8px;padding:10px 14px;margin:12px 0;font-size:15px}
+.box p:last-child{margin:0}
+.warn{background:var(--warnbg);border-left:4px solid var(--warn)}
+.tip{background:var(--tipbg);border-left:4px solid var(--ok)}
+.warn::before{content:"Watch out";display:block;font-weight:700;color:var(--warn);font-size:13px}
+.tip::before{content:"Tip";display:block;font-weight:700;color:var(--ok);font-size:13px}
+
+.scroll{overflow-x:auto;margin:8px 0 14px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th{text-align:left;background:var(--soft);font-weight:600;padding:9px 12px;border-bottom:1px solid var(--line)}
+td{padding:9px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:first-child td{border-top:0}
+td:first-child code{overflow-wrap:normal;white-space:nowrap}
+
+label.chk{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font-size:14.5px;font-weight:600;cursor:pointer;min-height:44px}
+label.chk input{width:20px;height:20px;accent-color:var(--ok)}
+.step.done{border-color:#bfe3cb;background:#fbfefc}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+.teacher{border:1px dashed var(--acc);border-radius:10px;padding:10px 14px;font-size:15px;margin:18px 0}
+footer{margin-top:50px;color:var(--mute);font-size:13.5px}
+
+@media(max-width:900px){
+ .layout{display:block}
+ aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:14px 6px}
+ aside nav{display:flex;gap:6px;overflow-x:auto;padding:0 10px}
+ aside nav a.st{display:none}
+ aside nav a.part{flex:none;margin:0;border:1px solid var(--line);background:#fff;border-radius:999px;white-space:nowrap}
+ main{padding-top:24px}
+ .step{padding:16px}
+}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside>
+  <div class="brand">Project setup guide (Mac)</div>
+  <div class="sub">macOS · Terminal · Sydney region</div>
+  <div class="pbar"><div id="bar"></div></div>
+  <div class="ptext" id="ptext">0 steps done</div>
+  <nav id="nav" aria-label="Guide sections"></nav>
+</aside>
+
+<main>
+<section class="hero">
+  <h1>Build the whole project from scratch</h1>
+  <p class="lead">Follow the steps from top to bottom. At the end you open Airflow, click <b>Trigger</b>, and the whole pipeline runs on its own: data is generated, loaded into Databricks and checked.</p>
+  <div class="flow"><span>GitHub</span><i>→</i><span>GitHub Actions</span><i>→</i><span>S3 bucket</span><i>→</i><span>Airflow on EC2</span><i>→</i><span>Databricks jobs</span><i>→</i><span>Unity Catalog tables</span></div>
+  <div class="facts">
+    <div><small>Time needed</small><b>About 2.5 to 3 hours</b></div>
+    <div><small>Terminal for every command</small><b>Terminal (zsh)</b></div>
+    <div><small>AWS region</small><b>Sydney, ap-southeast-2</b></div>
+  </div>
+  <p><b>How to read each step:</b></p>
+  <ul>
+    <li>The grey <b>Why</b> box says why the step is needed.</li>
+    <li>Dark boxes are commands. Click <b>Copy</b>, paste into Terminal with <code>Cmd + V</code> and press Enter.</li>
+    <li><b>What you should see</b> opens the expected output, so you can compare.</li>
+    <li>Tick <b>I finished this step</b>. Your progress is saved in this browser.</li>
+  </ul>
+  <div class="teacher"><b>For the teacher, before sharing:</b> push the branch <code>advanced</code> to GitHub (<code>git push origin advanced</code>), so the student's fork contains the v2 code, the end-to-end DAG and the deploy workflow.</div>
+</section>
+
+<!-- ============================ PART 1 ============================ -->
+<section class="part" id="p1">
+<h2>Part 1. Check your accounts</h2>
+<p class="intro">Everything runs in your own accounts. You need three. Check each one before installing anything.</p>
+
+<div class="step" id="s1-1">
+  <div class="shead"><span class="n">Step 1.1</span><span class="where">Browser</span><h3>AWS account</h3></div>
+  <div class="why">Your S3 bucket, the IAM roles and the Airflow server (EC2) will live in this account.</div>
+  <div class="lbl">Do this</div>
+  <ol>
+    <li>Open <a href="https://console.aws.amazon.com" target="_blank" rel="noopener">console.aws.amazon.com</a> and sign in.</li>
+    <li>Use a user with <b>administrator</b> rights. In a personal learning account, the root user also works.</li>
+    <li>At the top right, click the region name and choose <b>Asia Pacific (Sydney) ap-southeast-2</b>.</li>
+  </ol>
+  <div class="box warn"><p>If your AWS account belongs to a company or college Organization, its rules can stop Databricks from reading your bucket. Use a personal account to avoid this.</p></div>
+</div>
+
+<div class="step" id="s1-2">
+  <div class="shead"><span class="n">Step 1.2</span><span class="where">Browser</span><h3>Databricks workspace</h3></div>
+  <div class="why">Databricks runs the Spark pipeline (6 tasks per day) and stores all tables in Unity Catalog.</div>
+  <div class="lbl">Do this</div>
+  <ol>
+    <li>Open your Databricks workspace in the browser.</li>
+    <li>Copy the address from the address bar, <b>only up to <code>.com</code></b>. Example: <code>https://dbc-1a2b3c4d-5e6f.cloud.databricks.com</code></li>
+    <li>Paste it into a note (the Notes app or TextEdit) and label it <b>WORKSPACE_URL</b>. You will use it several times.</li>
+    <li>Check the left menu shows <b>Catalog</b>, <b>Jobs &amp; Pipelines</b> and <b>SQL Editor</b>. You must be a workspace admin (a trial workspace makes you one).</li>
+  </ol>
+</div>
+
+<div class="step" id="s1-3">
+  <div class="shead"><span class="n">Step 1.3</span><span class="where">Browser</span><h3>GitHub account</h3></div>
+  <div class="why">GitHub holds the code. Its Actions robot uploads the Airflow DAGs to S3 every time you push.</div>
+  <div class="lbl">Do this</div>
+  <ol>
+    <li>Sign in at <a href="https://github.com" target="_blank" rel="noopener">github.com</a>.</li>
+    <li>Write your <b>GitHub username</b> in your note. You need it in Part 3 and Part 5.</li>
+  </ol>
+</div>
+</section>
+
+<!-- ============================ PART 2 ============================ -->
+<section class="part" id="p2">
+<h2>Part 2. Install the tools</h2>
+<p class="intro">Homebrew first, then five free tools, installed once. We use the Mac's built-in <b>Terminal</b> app for every command, so each command in this guide works exactly as written.</p>
+
+<div class="step" id="s2-1">
+  <div class="shead"><span class="n">Step 2.1</span><span class="where">Terminal</span><h3>Open Terminal and install Homebrew</h3></div>
+  <div class="why">Homebrew is the free installer most Mac developers use. With it, every tool below is one command, and updating later is one command too.</div>
+  <div class="lbl">Do this</div>
+  <ol>
+    <li>Press <code>Cmd + Space</code>, type <b>Terminal</b>, and press Enter. <b>Use this Terminal for every command from now on.</b></li>
+    <li>Check whether Homebrew is already installed:</li>
+  </ol>
+  <div class="cmd"><pre>brew --version</pre></div>
+  <p>If it prints <code>Homebrew 4.x.x</code> (or newer), skip to Step 2.2. If it says <code>command not found: brew</code>, install it:</p>
+  <div class="cmd"><pre>/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"</pre></div>
+  <ol>
+    <li>Type your <b>Mac login password</b> when asked. Nothing appears while you type; that is normal. Press Enter.</li>
+    <li>Press <b>Enter</b> again when it says "Press RETURN to continue".</li>
+    <li>If a window asks to install the <b>Command Line Developer Tools</b>, click <b>Install</b>. The whole install takes 5 to 10 minutes.</li>
+    <li>At the end, Homebrew prints <b>"Next steps"</b> with two lines starting with <code>echo</code> and <code>eval</code>. On an Apple Silicon Mac (M1, M2, M3, M4) run them; they are the same as these:</li>
+  </ol>
+  <div class="cmd"><pre>echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' &gt;&gt; ~/.zprofile
+eval "$(/opt/homebrew/bin/brew shellenv)"</pre></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
+    <tr><td><code>echo … &gt;&gt; ~/.zprofile</code></td><td>Adds Homebrew to the file Terminal reads when it starts, so <code>brew</code> works in every new window.</td></tr>
+    <tr><td><code>eval …</code></td><td>Makes <code>brew</code> work in this window right now.</td></tr>
+  </tbody></table></div>
+  <div class="box tip"><p>Not sure which chip you have? Apple menu → <b>About This Mac</b>. "Chip: Apple M…" means Apple Silicon. On an older Intel Mac, Homebrew is already on the path and you can skip the two lines.</p></div>
+</div>
+
+<div class="step" id="s2-2">
+  <div class="shead"><span class="n">Step 2.2</span><span class="where">Terminal</span><h3>Install the 5 tools with Homebrew</h3></div>
+  <div class="why">One command per tool; each takes a minute or two. Terraform and the Databricks CLI come from their makers' own Homebrew lists ("taps"), which is why their names start with <code>hashicorp/tap/</code> and <code>databricks/tap/</code>.</div>
+  <div class="cmd"><pre>brew install git
+brew install awscli
+brew install hashicorp/tap/terraform
+brew install databricks/tap/databricks
+brew install python@3.12</pre></div>
+  <div class="lbl">What each tool is for</div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Tool</th><th>Why we need it</th></tr></thead><tbody>
+    <tr><td>Git</td><td>Downloads the code from GitHub and sends your changes back.</td></tr>
+    <tr><td>AWS CLI</td><td>Logs you in to AWS from the terminal. Terraform borrows this login.</td></tr>
+    <tr><td>Terraform</td><td>Creates the AWS and Databricks set-up from the files in <code>infra/terraform/</code>.</td></tr>
+    <tr><td>Databricks CLI</td><td>Logs you in to Databricks and deploys the jobs (Asset Bundle).</td></tr>
+    <tr><td>Python</td><td>Runs the helper scripts in <code>tools/</code>, for example the reset script. On a Mac the command is <code>python3</code>.</td></tr>
+  </tbody></table></div>
+</div>
+
+<div class="step" id="s2-3">
+  <div class="shead"><span class="n">Step 2.3</span><span class="where">Terminal</span><h3>Check the versions</h3></div>
+  <div class="why">If every command prints a version, the install worked.</div>
+  <ol>
+    <li>Close Terminal (<code>Cmd + Q</code>) and open it again, so it picks up the new tools.</li>
+    <li>Run:</li>
+  </ol>
+  <div class="cmd"><pre>git --version
+aws --version
+terraform -version
+databricks --version
+python3 --version</pre></div>
+  <details class="out"><summary>What you should see</summary><pre>git version 2.x.x
+aws-cli/2.4x.x Python/3.13.x Darwin/25.x exe/arm64
+Terraform v1.1x.x
+Databricks CLI v0.2xx.x
+Python 3.12.x</pre></details>
+  <div class="box warn"><p><b>"command not found"?</b> Close Terminal with <code>Cmd + Q</code> and open it again. For <code>brew</code> itself, run the two Homebrew lines from Step 2.1.</p><p>The AWS CLI must be <b>version 2.32 or newer</b> for <code>aws login</code>. To update it: <code>brew upgrade awscli</code></p></div>
+</div>
+
+<div class="step" id="s2-4">
+  <div class="shead"><span class="n">Step 2.4</span><span class="where">Terminal + browser</span><h3>Tell Git who you are and sign in to GitHub</h3></div>
+  <div class="why">Git writes your name on every change you save (a "commit"); on a new Mac it refuses to commit until it knows. A Mac also has no GitHub sign-in window for <code>git push</code>, so we install GitHub's own CLI, <code>gh</code>, which signs in through the browser once.</div>
+  <p>Replace the name and email with yours (use the email of your GitHub account):</p>
+  <div class="cmd"><pre>git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+brew install gh
+gh auth login</pre></div>
+  <div class="lbl">Answers for <code>gh auth login</code> (use the arrow keys and Enter)</div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Question</th><th>Choose</th></tr></thead><tbody>
+    <tr><td>Where do you use GitHub?</td><td><b>GitHub.com</b></td></tr>
+    <tr><td>Preferred protocol for Git operations?</td><td><b>HTTPS</b></td></tr>
+    <tr><td>Authenticate Git with your GitHub credentials?</td><td><b>Yes</b></td></tr>
+    <tr><td>How would you like to authenticate?</td><td><b>Login with a web browser</b>. Copy the 8-character code it shows, press Enter, paste the code in the browser and click <b>Authorize</b>.</td></tr>
+  </tbody></table></div>
+  <details class="out"><summary>What you should see</summary><pre>✓ Authentication complete.
+- gh config set -h github.com git_protocol https
+✓ Configured git protocol
+✓ Logged in as YOUR_GITHUB_USER</pre></details>
+</div>
+</section>
+
+<!-- ============================ PART 3 ============================ -->
+<section class="part" id="p3">
+<h2>Part 3. Get the code</h2>
+<p class="intro">You make your own copy of the project on GitHub (a <b>fork</b>), then download it to your laptop (a <b>clone</b>).</p>
+
+<div class="step" id="s3-1">
+  <div class="shead"><span class="n">Step 3.1</span><span class="where">GitHub</span><h3>Fork the repository with all branches</h3></div>
+  <div class="why">Your own copy lets GitHub Actions deploy to <b>your</b> AWS account. The v2 code is on the branch <code>advanced</code>, so the fork must copy every branch, not only master.</div>
+  <div class="lbl">Do this</div>
+  <ol>
+    <li>Open <a href="https://github.com/swapnil-pixel/aws-ecommerce-data-pipeline" target="_blank" rel="noopener">github.com/swapnil-pixel/aws-ecommerce-data-pipeline</a>.</li>
+    <li>Click <b>Fork</b> (top right).</li>
+    <li><b>Untick</b> "Copy the master branch only".</li>
+    <li>Click <b>Create fork</b>.</li>
+    <li>In your fork, open the <b>Actions</b> tab and click <b>"I understand my workflows, go ahead and enable them"</b>. Forks start with Actions switched off.</li>
+  </ol>
+</div>
+
+<div class="step" id="s3-2">
+  <div class="shead"><span class="n">Step 3.2</span><span class="where">Terminal</span><h3>Download the code to your laptop</h3></div>
+  <div class="why">You run Terraform and the Databricks CLI from these files on your laptop.</div>
+  <div class="lbl">Do this</div>
+  <p>Replace <code>YOUR_GITHUB_USER</code> with your username, then run:</p>
+  <div class="cmd"><pre>cd ~
+git clone https://github.com/YOUR_GITHUB_USER/aws-ecommerce-data-pipeline.git
+cd aws-ecommerce-data-pipeline
+git checkout advanced
+ls</pre></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
+    <tr><td><code>cd ~</code></td><td>Goes to your home folder.</td></tr>
+    <tr><td><code>git clone …</code></td><td>Downloads your fork into a new folder <code>aws-ecommerce-data-pipeline</code>.</td></tr>
+    <tr><td><code>cd aws-ecommerce-data-pipeline</code></td><td>Goes into the project folder.</td></tr>
+    <tr><td><code>git checkout advanced</code></td><td>Switches to the v2 code.</td></tr>
+    <tr><td><code>ls</code></td><td>Lists the folders, to check.</td></tr>
+  </tbody></table></div>
+  <details class="out"><summary>What you should see</summary><pre>Switched to a new branch 'advanced'
+README.md  airflow  databricks.yml  docs  generator  infra  resources  src  tests  tools ...</pre></details>
+  <div class="lbl">The folders you will use</div>
+  <ul>
+    <li><code>infra/terraform</code>: the cloud set-up.</li>
+    <li><code>src/ecom</code>, <code>generator</code>, <code>resources</code>: the Databricks code and job definitions.</li>
+    <li><code>airflow</code>: Airflow DAGs and the Docker set-up for the EC2 server.</li>
+    <li><code>.github/workflows</code>: the auto-deploy to S3.</li>
+  </ul>
+  <div class="box tip"><p>In any new Terminal window, <code>cd ~/aws-ecommerce-data-pipeline</code> brings you back to the project.</p></div>
+</div>
+</section>
+
+<!-- ============================ PART 4 ============================ -->
+<section class="part" id="p4">
+<h2>Part 4. Log in to AWS and Databricks</h2>
+<p class="intro">Terraform and the Databricks CLI act as you. They need to know who you are, without a password stored in any file.</p>
+
+<div class="step" id="s4-1">
+  <div class="shead"><span class="n">Step 4.1</span><span class="where">Terminal + browser</span><h3>Log in to AWS</h3></div>
+  <div class="why"><code>aws login</code> opens your browser. You sign in as usual, and the terminal receives temporary credentials that last some hours.</div>
+  <div class="cmd"><pre>aws login --region ap-southeast-2
+aws configure set region ap-southeast-2
+aws sts get-caller-identity</pre></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
+    <tr><td><code>aws login</code></td><td>Opens the browser sign-in and saves a temporary session.</td></tr>
+    <tr><td><code>aws configure set region</code></td><td>Makes Sydney the default region for every AWS command.</td></tr>
+    <tr><td><code>aws sts get-caller-identity</code></td><td>Asks AWS "who am I?". Your 12-digit account number means the login works.</td></tr>
+  </tbody></table></div>
+  <details class="out"><summary>What you should see</summary><pre>{
+    "UserId": "AIDA...",
+    "Account": "123456789012",
+    "Arn": "arn:aws:iam::123456789012:user/you"
+}</pre></details>
+  <div class="box tip"><p>The login expires after some hours. If a later command says the token or session expired, run <code>aws login --region ap-southeast-2</code> again.</p></div>
+</div>
+
+<div class="step" id="s4-2">
+  <div class="shead"><span class="n">Step 4.2</span><span class="where">Terminal + browser</span><h3>Log in to Databricks</h3></div>
+  <div class="why">This saves a login profile called <code>DEFAULT</code> in the file <code>~/.databrickscfg</code>. Terraform and the Asset Bundle both read it.</div>
+  <p>Replace <code>WORKSPACE_URL</code> with your address from Step 1.2:</p>
+  <div class="cmd"><pre>databricks auth login --host WORKSPACE_URL --profile DEFAULT</pre></div>
+  <p>The browser opens. Click to approve the login. Then check it:</p>
+  <div class="cmd"><pre>databricks current-user me</pre></div>
+  <details class="out"><summary>What you should see</summary><pre>{
+  "active": true,
+  "displayName": "...",
+  "userName": "you@example.com",
+  ...</pre></details>
+</div>
+</section>
+
+<!-- ============================ PART 5 ============================ -->
+<section class="part" id="p5">
+<h2>Part 5. Create the cloud set-up with Terraform</h2>
+<p class="intro">Terraform reads the <code>.tf</code> files and creates everything the project needs, in AWS and Databricks, with one command. It also remembers what it made, so it can show changes or delete it all later.</p>
+
+<div class="step" id="s5-1">
+  <div class="shead"><span class="n">Step 5.1</span><span class="where">Terminal</span><h3>Fill in your settings</h3></div>
+  <div class="why">The <code>.tf</code> files are the same for everyone. Your own values go in <code>terraform.tfvars</code>, which is never uploaded to GitHub.</div>
+  <div class="cmd"><pre>cd ~/aws-ecommerce-data-pipeline/infra/terraform
+cp terraform.tfvars.example terraform.tfvars
+nano terraform.tfvars</pre></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
+    <tr><td><code>cd …/infra/terraform</code></td><td>Goes to the Terraform folder.</td></tr>
+    <tr><td><code>cp … terraform.tfvars</code></td><td>Makes your own settings file from the example.</td></tr>
+    <tr><td><code>nano terraform.tfvars</code></td><td>Opens it in <b>nano</b>, a simple editor inside Terminal.</td></tr>
+  </tbody></table></div>
+  <div class="lbl">In nano, change two lines, then save and close</div>
+  <p>Move with the arrow keys and type normally. To save: <code>Ctrl + O</code>, then Enter. To close: <code>Ctrl + X</code>. (We use nano, not TextEdit, because TextEdit can turn straight quotes <code>"</code> into curly quotes, which Terraform cannot read.)</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Line</th><th>Set it to</th><th>Why</th></tr></thead><tbody>
+    <tr><td><code>bucket_suffix</code></td><td>any 4 to 6 digits, e.g. <code>"58317"</code></td><td>S3 bucket names are unique worldwide. Your bucket becomes <code>ecom-landing-dev-58317</code>.</td></tr>
+    <tr><td><code>github_repo</code></td><td><code>"YOUR_GITHUB_USER/aws-ecommerce-data-pipeline"</code></td><td>Only GitHub Actions from this repository may upload to your bucket.</td></tr>
+  </tbody></table></div>
+  <p>Leave everything else as it is:</p>
+  <ul>
+    <li><code>create_airflow_role = true</code> lets Terraform create the role for the Airflow EC2.</li>
+  </ul>
+  <div class="lbl">One check before you save: has this AWS account connected to GitHub before?</div>
+  <p>The line <code>github_oidc_provider_exists</code> depends on the answer. An AWS account can trust GitHub only once (one "OIDC provider"). If yours already does, Terraform must reuse it instead of creating a second one, or <code>terraform apply</code> fails with <code>EntityAlreadyExists</code>. Run this in Terminal:</p>
+  <div class="cmd"><pre>aws iam list-open-id-connect-providers</pre></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>You see</th><th>Meaning</th><th>Set in terraform.tfvars</th></tr></thead><tbody>
+    <tr><td><code>"OpenIDConnectProviderList": []</code></td><td>The account has never trusted GitHub. Terraform creates the trust.</td><td><code>github_oidc_provider_exists = false</code> (already in the file)</td></tr>
+    <tr><td>An ARN ending in <code>token.actions.githubusercontent.com</code></td><td>The account already trusts GitHub, for example from an earlier project.</td><td><code>github_oidc_provider_exists = true</code></td></tr>
+  </tbody></table></div>
+  <p>You can also check in the console: IAM → <b>Identity providers</b>. An entry <code>token.actions.githubusercontent.com</code> means <code>true</code>; an empty list means <code>false</code>.</p>
+</div>
+
+<div class="step" id="s5-2">
+  <div class="shead"><span class="n">Step 5.2</span><span class="where">Terminal</span><h3>Give Terraform your AWS login</h3></div>
+  <div class="why">Terraform cannot read the <code>aws login</code> session directly. This line copies the temporary credentials into the terminal, where Terraform finds them.</div>
+  <div class="cmd"><pre>eval "$(aws configure export-credentials --format env)"
+echo $AWS_ACCESS_KEY_ID</pre></div>
+  <details class="out"><summary>What you should see</summary><pre>ASIA...   (a key id is printed)</pre></details>
+  <div class="box warn"><p>Run the <code>eval</code> line again in every new Terminal window, and after every <code>aws login</code>, before any <code>terraform</code> command.</p></div>
+</div>
+
+<div class="step" id="s5-3">
+  <div class="shead"><span class="n">Step 5.3</span><span class="where">Terminal</span><h3>terraform init</h3></div>
+  <div class="why">Downloads the plugins ("providers") Terraform needs to talk to AWS and Databricks. You run it once per folder.</div>
+  <div class="cmd"><pre>terraform init</pre></div>
+  <details class="out"><summary>What you should see</summary><pre>Initializing provider plugins...
+- Installing hashicorp/aws v5...
+- Installing databricks/databricks v1...
+- Installing hashicorp/time v0...
+Terraform has been successfully initialized!</pre></details>
+</div>
+
+<div class="step" id="s5-4">
+  <div class="shead"><span class="n">Step 5.4</span><span class="where">Terminal</span><h3>terraform plan</h3></div>
+  <div class="why">A dry run. It shows what Terraform <b>would</b> create and changes nothing. Always read it before applying.</div>
+  <div class="cmd"><pre>terraform plan</pre></div>
+  <details class="out"><summary>What you should see</summary><pre>Plan: 31 to add, 0 to change, 0 to destroy.</pre></details>
+  <div class="lbl">What the 31 resources are</div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Where</th><th>What</th><th>Why</th></tr></thead><tbody>
+    <tr><td>AWS</td><td>S3 bucket <code>ecom-landing-dev-&lt;number&gt;</code>: private, encrypted, old raw files deleted after 180 days</td><td>Raw files, DAG code and all Delta tables live here.</td></tr>
+    <tr><td>AWS</td><td>IAM role <code>ecom-databricks-s3-access-dev</code> and its bucket policy</td><td>Lets Databricks read and write this bucket, nothing else.</td></tr>
+    <tr><td>AWS</td><td>SNS topic <code>ecom-pipeline-alerts-dev</code></td><td>Airflow sends a message here when a task fails.</td></tr>
+    <tr><td>AWS</td><td>IAM role and instance profile <code>ecom-airflow-ec2-role</code>, with Session Manager</td><td>What the Airflow server may do: read its DAGs and the manifests, send alerts.</td></tr>
+    <tr><td>AWS</td><td>GitHub trust (OIDC) and role <code>ecom-github-deploy-dev</code></td><td>Lets GitHub Actions upload the DAGs, with no stored password.</td></tr>
+    <tr><td>Databricks</td><td>Storage credential and external location</td><td>Unity Catalog's key to the bucket.</td></tr>
+    <tr><td>Databricks</td><td>Catalog <code>ecom_dev</code>; schemas bronze, silver, gold, ops; volume <code>ops.checkpoints</code></td><td>Where every table of the pipeline is created.</td></tr>
+  </tbody></table></div>
+</div>
+
+<div class="step" id="s5-5">
+  <div class="shead"><span class="n">Step 5.5</span><span class="where">Terminal</span><h3>terraform apply</h3></div>
+  <div class="why">Creates everything from the plan. It asks you to confirm first.</div>
+  <div class="cmd"><pre>terraform apply</pre></div>
+  <ol>
+    <li>Terraform prints the plan again and asks <b>Enter a value:</b></li>
+    <li>Type <b>yes</b> and press Enter.</li>
+    <li>Wait 2 to 3 minutes. It waits 30 seconds on purpose, so the new IAM role is ready before Databricks uses it.</li>
+  </ol>
+  <details class="out" open><summary>What you should see</summary><pre>Apply complete! Resources: 31 added, 0 changed, 0 destroyed.
+
+Outputs:
+airflow_instance_profile = "ecom-airflow-ec2-role"
+alerts_topic_arn = "arn:aws:sns:ap-southeast-2:123456789012:ecom-pipeline-alerts-dev"
+catalog = "ecom_dev"
+github_deploy_role_arn = "arn:aws:iam::123456789012:role/ecom-github-deploy-dev"
+iam_role_arn = "arn:aws:iam::123456789012:role/ecom-databricks-s3-access-dev"
+landing_bucket = "ecom-landing-dev-58317"
+landing_root = "s3://ecom-landing-dev-58317"</pre></details>
+  <div class="box tip"><p><b>Copy these outputs into your note.</b> The next parts need <code>landing_bucket</code>, <code>landing_root</code>, <code>github_deploy_role_arn</code>, <code>airflow_instance_profile</code> and <code>alerts_topic_arn</code>. To print them again later: <code>terraform output</code></p></div>
+  <div class="box warn"><p>Error "failed to validate" or 403 on the external location? Wait a minute and run <code>terraform apply</code> again; IAM changes take a moment. Still failing in an Organization account: see Part 13.</p></div>
+</div>
+
+<div class="step" id="s5-6">
+  <div class="shead"><span class="n">Step 5.6</span><span class="where">Browser</span><h3>Look at what Terraform made</h3></div>
+  <div class="why">Seeing it once makes the next parts easier to follow.</div>
+  <ol>
+    <li>AWS console → <b>S3</b>: the bucket <code>ecom-landing-dev-&lt;number&gt;</code> exists and is empty.</li>
+    <li>AWS console → <b>IAM</b> → <b>Roles</b>: <code>ecom-databricks-s3-access-dev</code>, <code>ecom-airflow-ec2-role</code>, <code>ecom-github-deploy-dev</code>.</li>
+    <li>Databricks → <b>Catalog</b>: <code>ecom_dev</code> with the schemas bronze, silver, gold, ops. The ops schema has the volume <code>checkpoints</code>.</li>
+  </ol>
+</div>
+</section>
+
+<!-- ============================ PART 6 ============================ -->
+<section class="part" id="p6">
+<h2>Part 6. Deploy the Databricks jobs</h2>
+<p class="intro">The Asset Bundle (<code>databricks.yml</code> and <code>resources/jobs.yml</code>) uploads the Python code to your workspace and creates the two jobs from the YAML. Nobody builds jobs by clicking.</p>
+
+<div class="step" id="s6-1">
+  <div class="shead"><span class="n">Step 6.1</span><span class="where">Terminal</span><h3>Validate and deploy the bundle</h3></div>
+  <div class="why"><code>validate</code> checks the YAML. <code>deploy</code> uploads <code>src/</code> and <code>generator/</code> and creates the jobs. <code>landing_root</code> tells the jobs where your bucket is.</div>
+  <p>Replace <code>58317</code> with your own number (your <code>landing_root</code> output):</p>
+  <div class="cmd"><pre>cd ~/aws-ecommerce-data-pipeline
+databricks bundle validate -t dev --var landing_root=s3://ecom-landing-dev-58317
+databricks bundle deploy -t dev --var landing_root=s3://ecom-landing-dev-58317</pre></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Part of the command</th><th>Meaning</th></tr></thead><tbody>
+    <tr><td><code>bundle validate</code></td><td>Checks the bundle files for mistakes. Changes nothing.</td></tr>
+    <tr><td><code>bundle deploy</code></td><td>Uploads the code and creates or updates the jobs.</td></tr>
+    <tr><td><code>-t dev</code></td><td>Uses the <code>dev</code> target from <code>databricks.yml</code>.</td></tr>
+    <tr><td><code>--var landing_root=…</code></td><td>Your bucket, passed to every job.</td></tr>
+  </tbody></table></div>
+  <details class="out"><summary>What you should see</summary><pre>Validation OK!
+Uploading bundle files to /Workspace/Users/you@example.com/.bundle/ecom_platform_v2/dev/files...
+Deploying resources...
+Deployment complete!</pre></details>
+  <div class="lbl">The two jobs it creates</div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Job</th><th>What it does</th></tr></thead><tbody>
+    <tr><td><code>ecom_generate_source_data_dev</code></td><td>The shop simulator. Writes the 10 daily files and a manifest to S3 for a range of days.</td></tr>
+    <tr><td><code>ecom_daily_pipeline_dev</code></td><td>Processes one day in 6 tasks: ingest → silver → CDC/SCD → gold facts → marts → checks.</td></tr>
+  </tbody></table></div>
+  <p><b>Check:</b> Databricks → <b>Jobs &amp; Pipelines</b> shows both jobs.</p>
+  <div class="box tip"><p>Changed Python code later? Run the same <code>databricks bundle deploy</code> line again. It uploads only what changed.</p></div>
+</div>
+</section>
+
+<!-- ============================ PART 7 ============================ -->
+<section class="part" id="p7">
+<h2>Part 7. Connect GitHub Actions to AWS</h2>
+<p class="intro">From now on, every <code>git push</code> makes GitHub check the code and upload the <code>airflow/</code> folder to <code>s3://&lt;bucket&gt;/scripts/airflow/</code>. The Airflow server copies new DAGs from there every 30 seconds. That is how a DAG goes from GitHub into Airflow with no manual copying.</p>
+
+<div class="step" id="s7-1">
+  <div class="shead"><span class="n">Step 7.1</span><span class="where">AWS console + Terminal</span><h3>Check the IAM role GitHub will use, and copy the two values</h3></div>
+  <div class="why">GitHub needs permission to upload into your bucket. You do <b>not</b> create this IAM role by hand: Terraform already made it in Part 5 (file <code>infra/terraform/github.tf</code>). Here you look at it once, so you know what it allows, and copy its ARN.</div>
+  <div class="lbl">What Terraform made for GitHub in Part 5</div>
+  <div class="scroll"><table class="stack"><thead><tr><th>AWS item</th><th>Name</th><th>What it does</th></tr></thead><tbody>
+    <tr><td>Identity provider (OIDC)</td><td><code>token.actions.githubusercontent.com</code></td><td>Tells AWS to trust login tokens that GitHub signs. Made only when <code>github_oidc_provider_exists = false</code>.</td></tr>
+    <tr><td>IAM role</td><td><code>ecom-github-deploy-dev</code></td><td>The role a GitHub Actions run gets for a few minutes. Its trust policy allows only runs from <code>repo:YOUR_GITHUB_USER/aws-ecommerce-data-pipeline</code>, the value of <code>github_repo</code>.</td></tr>
+    <tr><td>Inline policy on the role</td><td><code>ecom-deploy-airflow-code</code></td><td>Allows only list, read, write and delete under <code>s3://&lt;bucket&gt;/scripts/</code>. GitHub cannot touch your data, tables or anything else.</td></tr>
+  </tbody></table></div>
+  <div class="lbl">Option A: get the values from Terraform (fastest)</div>
+  <div class="cmd"><pre>cd ~/aws-ecommerce-data-pipeline/infra/terraform
+terraform output -raw github_deploy_role_arn; echo
+terraform output -raw landing_bucket; echo</pre></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
+    <tr><td><code>terraform output -raw github_deploy_role_arn</code></td><td>Prints the role's ARN without quotes, ready to paste.</td></tr>
+    <tr><td><code>terraform output -raw landing_bucket</code></td><td>Prints the bucket name.</td></tr>
+    <tr><td><code>; echo</code></td><td>Adds a line break, so the next line starts clean.</td></tr>
+  </tbody></table></div>
+  <details class="out" open><summary>What you should see</summary><pre>arn:aws:iam::123456789012:role/ecom-github-deploy-dev
+ecom-landing-dev-58317</pre></details>
+  <div class="box warn"><p>The first line is <b>empty</b>? Then <code>github_repo</code> in <code>terraform.tfvars</code> was left empty and Terraform skipped the GitHub part. Set it (Step 5.1), run the <code>eval</code> line (Step 5.2) and <code>terraform apply</code> again.</p></div>
+  <div class="lbl">Option B: find the same values in the AWS console</div>
+  <ol>
+    <li>AWS console → <b>IAM</b> → <b>Roles</b>. Type <code>ecom-github-deploy</code> in the search box.</li>
+    <li>Click <b>ecom-github-deploy-dev</b>.</li>
+    <li>At the top, under <b>Summary</b>, find <b>ARN</b> and click the copy icon next to it. It looks like <code>arn:aws:iam::123456789012:role/ecom-github-deploy-dev</code>.</li>
+    <li>Click the <b>Trust relationships</b> tab. Check that it shows <code>repo:YOUR_GITHUB_USER/aws-ecommerce-data-pipeline:*</code> with <b>your</b> username, spelled exactly as on GitHub. A wrong name here is the most common reason the deploy fails.</li>
+    <li>Click the <b>Permissions</b> tab: one policy, <code>ecom-deploy-airflow-code</code>.</li>
+    <li>For the bucket name: AWS console → <b>S3</b> → copy the name <code>ecom-landing-dev-&lt;number&gt;</code>.</li>
+  </ol>
+  <p>Paste both values into your note. You need them in the next step.</p>
+</div>
+
+<div class="step" id="s7-2">
+  <div class="shead"><span class="n">Step 7.2</span><span class="where">GitHub</span><h3>Add two repository variables</h3></div>
+  <div class="why">The workflow <code>.github/workflows/deploy.yml</code> reads them: which AWS role to log in with, and which bucket to upload to. They are <b>Variables, not Secrets</b>; there is no password in them. GitHub logs in with the role, so no AWS access key is ever stored in GitHub.</div>
+  <ol>
+    <li>Open <b>your fork</b> on GitHub (not the teacher's repository) and click <b>Settings</b>.</li>
+    <li>Left menu: <b>Secrets and variables</b> → <b>Actions</b>.</li>
+    <li>Click the <b>Variables</b> tab, then <b>New repository variable</b>.</li>
+    <li>Name: <code>V2_AWS_DEPLOY_ROLE_ARN</code>. Value: the role ARN from Step 7.1. Click <b>Add variable</b>.</li>
+    <li>Click <b>New repository variable</b> again. Name: <code>V2_ECOM_BUCKET</code>. Value: the bucket name from Step 7.1. Click <b>Add variable</b>.</li>
+  </ol>
+  <div class="scroll"><table class="stack"><thead><tr><th>Name (type it exactly)</th><th>Value</th><th>Comes from</th></tr></thead><tbody>
+    <tr><td><code>V2_AWS_DEPLOY_ROLE_ARN</code></td><td>e.g. <code>arn:aws:iam::123456789012:role/ecom-github-deploy-dev</code></td><td><code>terraform output -raw github_deploy_role_arn</code>, or IAM → Roles → <code>ecom-github-deploy-dev</code> → ARN</td></tr>
+    <tr><td><code>V2_ECOM_BUCKET</code></td><td>e.g. <code>ecom-landing-dev-58317</code>. Only the name: no <code>s3://</code>, no slash</td><td><code>terraform output -raw landing_bucket</code>, or the S3 console</td></tr>
+  </tbody></table></div>
+  <p>You should now see both names under <b>Repository variables</b>. If the fork also has other variables (for example from an older version of the project), leave them; this workflow reads only the two names starting with <code>V2_</code>.</p>
+</div>
+
+<div class="step" id="s7-3">
+  <div class="shead"><span class="n">Step 7.3</span><span class="where">GitHub + Terminal</span><h3>Run the deploy once</h3></div>
+  <div class="why">The bucket is still empty. This first run puts the Airflow files there, before the EC2 server starts and looks for them.</div>
+  <ol>
+    <li>In your fork, open the <b>Actions</b> tab.</li>
+    <li>Click <b>Deploy to AWS</b> in the left list. (GitHub shows the name from the master branch. Choosing the branch <b>advanced</b> in the next click runs the v2 version.)</li>
+    <li>Click <b>Run workflow</b>, choose branch <b>advanced</b>, click the green <b>Run workflow</b>.</li>
+    <li>Wait about a minute until both jobs, <b>Check the code</b> and <b>Upload Airflow to S3</b>, show a green tick.</li>
+    <li>Check from Terminal (use your bucket name):</li>
+  </ol>
+  <div class="cmd"><pre>aws s3 ls s3://ecom-landing-dev-58317/scripts/airflow/ --recursive</pre></div>
+  <details class="out"><summary>What you should see</summary><pre>... scripts/airflow/.env.example
+... scripts/airflow/dags/ecom_v2_backfill.py
+... scripts/airflow/dags/ecom_v2_daily_pipeline.py
+... scripts/airflow/dags/ecom_v2_end_to_end.py
+... scripts/airflow/docker-compose.yml</pre></details>
+  <div class="lbl">What the workflow does</div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Part</th><th>In plain words</th></tr></thead><tbody>
+    <tr><td>Job <b>Check the code</b></td><td>Compiles every Python file. A typo stops the deploy here.</td></tr>
+    <tr><td><code>configure-aws-credentials</code> (OIDC)</td><td>GitHub shows AWS a short-lived token. AWS checks it comes from your repository and lends it the deploy role for a few minutes.</td></tr>
+    <tr><td><code>aws s3 sync airflow/ …/scripts/airflow/ --delete</code></td><td>Makes the S3 folder an exact copy of <code>airflow/</code>: new and changed files are uploaded, deleted files are removed.</td></tr>
+  </tbody></table></div>
+</div>
+</section>
+
+<!-- ============================ PART 8 ============================ -->
+<section class="part" id="p8">
+<h2>Part 8. Airflow on an EC2 server</h2>
+<p class="intro">One small Linux server runs Airflow in Docker. A start-up script ("user data") installs everything on the first boot, so you never type set-up commands on the server.</p>
+
+<div class="step" id="s8-1">
+  <div class="shead"><span class="n">Step 8.1</span><span class="where">AWS console</span><h3>Launch the EC2 instance</h3></div>
+  <div class="why">Each setting has a reason. Keep them exactly as written.</div>
+  <ol>
+    <li>AWS console → <b>EC2</b> (region Sydney) → <b>Launch instance</b>.</li>
+    <li><b>Name:</b> <code>ecom-airflow</code></li>
+    <li><b>Application and OS Images:</b> keep <b>Amazon Linux 2023</b> (the default). The start-up script is written for it.</li>
+    <li><b>Instance type:</b> <b>t3.large</b> (2 vCPU, 8 GB memory). Airflow and Postgres in Docker need about 4 to 6 GB.</li>
+    <li><b>Key pair:</b> choose <b>Proceed without a key pair</b>. We open a terminal through Session Manager, not SSH keys.</li>
+    <li><b>Network settings</b> → click <b>Edit</b>:
+      <ul>
+        <li>Auto-assign public IP: <b>Enable</b></li>
+        <li>Create security group, name <code>ecom-airflow-sg</code></li>
+        <li><b>Remove</b> the SSH (port 22) rule</li>
+        <li><b>Add security group rule:</b> Type <b>Custom TCP</b>, Port <b>8080</b>, Source <b>My IP</b></li>
+      </ul>
+      Only your own internet address can open the Airflow page.</li>
+    <li><b>Configure storage:</b> <b>30 GiB</b>, gp3. Docker images and logs need more than the default 8 GiB.</li>
+    <li>Open <b>Advanced details</b>:
+      <ul>
+        <li><b>IAM instance profile:</b> <code>ecom-airflow-ec2-role</code>. These are the server's AWS permissions, made by Terraform, so no keys are stored on the server.</li>
+        <li><b>User data:</b> paste the script below.</li>
+      </ul></li>
+    <li>In the pasted script, change <code>YOUR_BUCKET_NAME</code> on the line <code>BUCKET=</code> to your <code>landing_bucket</code>, e.g. <code>ecom-landing-dev-58317</code>. Optional: paste your <code>alerts_topic_arn</code> between the quotes of <code>ALERTS_TOPIC_ARN=""</code>.</li>
+    <li>Click <b>Launch instance</b>.</li>
+  </ol>
+  <div class="lbl">User data script</div>
+  <div class="cmd"><pre class="tall">#!/bin/bash
+# EC2 user data for Amazon Linux 2023: bootstraps the Airflow server.
+# Paste into &quot;Advanced details -&gt; User data&quot; when launching the instance,
+# after setting BUCKET below (v2: the landing bucket, terraform output landing_bucket;
+# ALERTS_TOPIC_ARN is optional). It runs once, as root, on first boot.
+# Log: /var/log/cloud-init-output.log   (look for &quot;BOOTSTRAP FINISHED&quot;)
+#
+# What it does:
+#   1. installs Docker and the Docker Compose plugin
+#   2. copies the Airflow folder that CI/CD deployed to s3://BUCKET/scripts/airflow/
+#   3. writes /home/ec2-user/airflow/.env with a random admin password
+#   4. starts Airflow (docker compose up -d)
+# AWS access comes from the instance role ecom-airflow-ec2-role; no keys.
+set -euxo pipefail
+
+BUCKET=&quot;YOUR_BUCKET_NAME&quot;
+REGION=&quot;ap-southeast-2&quot;
+ALERTS_TOPIC_ARN=&quot;&quot;            # optional (v2): terraform output alerts_topic_arn
+AIRFLOW_HOME_DIR=/home/ec2-user/airflow
+
+# 1. Docker + Compose
+dnf update -y
+dnf install -y docker
+systemctl enable --now docker
+usermod -aG docker ec2-user
+mkdir -p /usr/local/lib/docker/cli-plugins
+curl -sSL &quot;https://github.com/docker/compose/releases/latest/download/docker-compose-linux-$(uname -m)&quot; \
+  -o /usr/local/lib/docker/cli-plugins/docker-compose
+chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+
+# 2. Airflow files deployed by GitHub Actions
+mkdir -p &quot;$AIRFLOW_HOME_DIR&quot;
+aws s3 sync &quot;s3://${BUCKET}/scripts/airflow/&quot; &quot;$AIRFLOW_HOME_DIR/&quot; --region &quot;$REGION&quot;
+mkdir -p &quot;$AIRFLOW_HOME_DIR/dags&quot; &quot;$AIRFLOW_HOME_DIR/logs&quot;
+
+# 3. Settings (never committed to Git)
+ADMIN_PASSWORD=&quot;$(openssl rand -base64 18 | tr -dc &#x27;A-Za-z0-9&#x27; | head -c 16)&quot;
+FERNET_KEY=&quot;$(python3 -c &#x27;import base64,os;print(base64.urlsafe_b64encode(os.urandom(32)).decode())&#x27;)&quot;
+cat &gt; &quot;$AIRFLOW_HOME_DIR/.env&quot; &lt;&lt;EOF
+ECOM_BUCKET=${BUCKET}
+AWS_REGION=${REGION}
+AIRFLOW_UID=1000
+AIRFLOW_ADMIN_USER=admin
+AIRFLOW_ADMIN_PASSWORD=${ADMIN_PASSWORD}
+FERNET_KEY=${FERNET_KEY}
+ALERTS_TOPIC_ARN=${ALERTS_TOPIC_ARN}
+EOF
+chown -R ec2-user:ec2-user &quot;$AIRFLOW_HOME_DIR&quot;
+chmod 600 &quot;$AIRFLOW_HOME_DIR/.env&quot;
+
+# 4. Start Airflow (first start takes 5-8 minutes: image pull, Databricks provider install, database setup)
+cd &quot;$AIRFLOW_HOME_DIR&quot;
+docker compose up -d
+
+docker compose ps
+echo &quot;BOOTSTRAP FINISHED&quot;</pre></div>
+  <div class="box warn"><p>Copy the script with the <b>Copy</b> button on this page. Do not paste it through TextEdit or Pages first: they can change quotes and break the script.</p></div>
+</div>
+
+<div class="step" id="s8-2">
+  <div class="shead"><span class="n">Step 8.2</span><span class="where">Read only</span><h3>What the start-up script does</h3></div>
+  <div class="why">It runs once, as the server's administrator, on the first boot. Its log is <code>/var/log/cloud-init-output.log</code>.</div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Part of the script</th><th>What it does</th></tr></thead><tbody>
+    <tr><td><code>set -euxo pipefail</code></td><td>Stops at the first error and prints every command into the log, so you can see where it failed.</td></tr>
+    <tr><td><code>dnf install -y docker</code> … <code>systemctl enable --now docker</code></td><td>Installs Docker and starts it now and after every reboot.</td></tr>
+    <tr><td><code>curl … docker-compose</code></td><td>Installs the Docker Compose plugin, which starts several containers from one file.</td></tr>
+    <tr><td><code>aws s3 sync s3://BUCKET/scripts/airflow/ …</code></td><td>Copies the Airflow folder that GitHub Actions uploaded (Part 7) onto the server. It needs no keys because of the instance role.</td></tr>
+    <tr><td><code>ADMIN_PASSWORD=$(openssl rand …)</code></td><td>Makes a random password for the Airflow login, so no password is ever in GitHub.</td></tr>
+    <tr><td><code>FERNET_KEY=…</code></td><td>A random key Airflow uses to encrypt the passwords it stores, like your Databricks token.</td></tr>
+    <tr><td><code>cat &gt; .env &lt;&lt;EOF …</code></td><td>Writes all settings into <code>/home/ec2-user/airflow/.env</code>. docker-compose reads them.</td></tr>
+    <tr><td><code>docker compose up -d</code></td><td>Starts Airflow in the background.</td></tr>
+    <tr><td><code>echo "BOOTSTRAP FINISHED"</code></td><td>The last line in the log when everything worked.</td></tr>
+  </tbody></table></div>
+</div>
+
+<div class="step" id="s8-3">
+  <div class="shead"><span class="n">Step 8.3</span><span class="where">Read only</span><h3>What docker-compose starts</h3></div>
+  <div class="why"><code>airflow/docker-compose.yml</code> describes 5 containers. They restart by themselves after a crash or a reboot.</div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Container</th><th>Job</th></tr></thead><tbody>
+    <tr><td><code>postgres</code></td><td>Airflow's database: DAG runs, task states, connections, variables.</td></tr>
+    <tr><td><code>airflow-init</code></td><td>Runs once: creates the database tables and the admin user, then stops.</td></tr>
+    <tr><td><code>airflow-webserver</code></td><td>The web page on port 8080.</td></tr>
+    <tr><td><code>airflow-scheduler</code></td><td>Reads the DAG files, decides what runs when, and runs the tasks.</td></tr>
+    <tr><td><code>dag-sync</code></td><td>Every <b>30 seconds</b> runs <code>aws s3 sync s3://BUCKET/scripts/airflow/dags/ ./dags</code>. This is how a pushed DAG reaches Airflow.</td></tr>
+  </tbody></table></div>
+  <div class="lbl">Settings the file passes to every Airflow container</div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Setting</th><th>Meaning</th></tr></thead><tbody>
+    <tr><td><code>_PIP_ADDITIONAL_REQUIREMENTS</code></td><td>Installs <code>apache-airflow-providers-databricks==7.0.0</code> (the version Airflow 2.10.5 pins) at every start. It gives the <code>DatabricksRunNowOperator</code>.</td></tr>
+    <tr><td><code>AIRFLOW_VAR_ECOM_V2_LANDING_BUCKET</code></td><td>Becomes the Airflow Variable <code>ecom_v2_landing_bucket</code> = your bucket. The S3 sensor watches it.</td></tr>
+    <tr><td><code>AIRFLOW_VAR_ECOM_V2_JOB_NAME</code>, <code>AIRFLOW_VAR_ECOM_V2_GENERATOR_JOB_NAME</code></td><td>The two Databricks job names from Part 6.</td></tr>
+    <tr><td><code>AIRFLOW_VAR_ECOM_V2_ALERTS_TOPIC_ARN</code></td><td>Where failure alerts go. Empty means no alerts.</td></tr>
+    <tr><td><code>DAGS_ARE_PAUSED_AT_CREATION: true</code></td><td>A new DAG starts paused. Nothing runs until you switch it on.</td></tr>
+  </tbody></table></div>
+</div>
+
+<div class="step" id="s8-4">
+  <div class="shead"><span class="n">Step 8.4</span><span class="where">AWS console → Session Manager</span><h3>Wait for the first start, then get the password</h3></div>
+  <div class="why">The first boot takes 8 to 10 minutes: updates, Docker, the Airflow image (about 1 GB), the Databricks plugin and the database.</div>
+  <ol>
+    <li>Wait 10 minutes after launching.</li>
+    <li>EC2 → <b>Instances</b> → select <code>ecom-airflow</code> → <b>Connect</b>.</li>
+    <li>Choose the <b>Session Manager</b> tab → <b>Connect</b>. A terminal opens in the browser.</li>
+    <li>Run:</li>
+  </ol>
+  <div class="cmd"><pre>sudo tail -n 5 /var/log/cloud-init-output.log
+sudo grep AIRFLOW_ADMIN_PASSWORD /home/ec2-user/airflow/.env</pre></div>
+  <details class="out" open><summary>What you should see</summary><pre>...
+BOOTSTRAP FINISHED
+...
+AIRFLOW_ADMIN_PASSWORD=Xy7kQ2mP9aB4cD1e</pre></details>
+  <p>Save the password in your note. Then check the containers:</p>
+  <div class="cmd"><pre>sudo su - ec2-user
+cd ~/airflow
+docker compose ps</pre></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
+    <tr><td><code>sudo su - ec2-user</code></td><td>Switches from the Session Manager user to <code>ec2-user</code>, who owns the Airflow folder and may use Docker.</td></tr>
+    <tr><td><code>cd ~/airflow</code></td><td>Goes to the Airflow folder.</td></tr>
+    <tr><td><code>docker compose ps</code></td><td>Lists the running containers.</td></tr>
+  </tbody></table></div>
+  <details class="out"><summary>What you should see</summary><pre>NAME                          STATUS
+airflow-airflow-scheduler-1   Up 2 minutes (healthy)
+airflow-airflow-webserver-1   Up 2 minutes (healthy)
+airflow-dag-sync-1            Up 3 minutes
+airflow-postgres-1            Up 3 minutes (healthy)</pre></details>
+  <div class="box warn"><p>Session Manager says the instance is not connected? Wait 2 more minutes.</p><p>No "BOOTSTRAP FINISHED" after 15 minutes? Run <code>sudo tail -n 60 /var/log/cloud-init-output.log</code> and read the last error.</p></div>
+</div>
+
+<div class="step" id="s8-5">
+  <div class="shead"><span class="n">Step 8.5</span><span class="where">Browser</span><h3>Open Airflow</h3></div>
+  <div class="why">The security group lets only your IP reach port 8080.</div>
+  <ol>
+    <li>EC2 → select <code>ecom-airflow</code> → copy the <b>Public IPv4 address</b>.</li>
+    <li>Open <code>http://PUBLIC_IP:8080</code> in the browser. Use <b>http</b>, not https.</li>
+    <li>Log in with user <b>admin</b> and the password from Step 8.4.</li>
+    <li>You should see 3 DAGs, all paused: <code>ecom_v2_backfill</code>, <code>ecom_v2_daily_pipeline</code>, <code>ecom_v2_end_to_end</code>.</li>
+  </ol>
+  <div class="box tip"><p>Page does not load? Your internet IP may have changed. EC2 → <b>Security groups</b> → <code>ecom-airflow-sg</code> → <b>Edit inbound rules</b> → port 8080, Source <b>My IP</b> → <b>Save rules</b>.</p></div>
+</div>
+</section>
+
+<!-- ============================ PART 9 ============================ -->
+<section class="part" id="p9">
+<h2>Part 9. Connect Airflow to Databricks</h2>
+<p class="intro">Airflow starts the Databricks jobs through Databricks' API, so it needs a token: a password made only for programs, which you can delete at any time.</p>
+
+<div class="step" id="s9-1">
+  <div class="shead"><span class="n">Step 9.1</span><span class="where">Databricks</span><h3>Create a Databricks token</h3></div>
+  <div class="why">The token lets Airflow act as you. You enter it only in Airflow, never in GitHub or in a file.</div>
+  <ol>
+    <li>Databricks → click your initial (top right) → <b>Settings</b>.</li>
+    <li><b>Developer</b> → <b>Access tokens</b> → <b>Manage</b>.</li>
+    <li>Click <b>Generate new token</b>. Comment: <code>airflow-ec2</code>. Lifetime: <b>90</b> days.</li>
+    <li>Click <b>Generate</b> and copy the token now. It is shown only once.</li>
+  </ol>
+</div>
+
+<div class="step" id="s9-2">
+  <div class="shead"><span class="n">Step 9.2</span><span class="where">Airflow</span><h3>Set the connection databricks_default</h3></div>
+  <div class="why">All three DAGs use the connection with exactly this name.</div>
+  <ol>
+    <li>Airflow → <b>Admin</b> → <b>Connections</b>.</li>
+    <li>Search <code>databricks_default</code>. If it exists, click its <b>edit</b> (pencil) icon. If not, click <b>+</b>.</li>
+    <li>Fill in the fields from the table, then click <b>Save</b>.</li>
+  </ol>
+  <div class="scroll"><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody>
+    <tr><td>Connection Id</td><td><code>databricks_default</code></td></tr>
+    <tr><td>Connection Type</td><td><b>Databricks</b></td></tr>
+    <tr><td>Host</td><td>Your <b>WORKSPACE_URL</b>, e.g. <code>https://dbc-1a2b3c4d-5e6f.cloud.databricks.com</code></td></tr>
+    <tr><td>Login</td><td>leave empty</td></tr>
+    <tr><td>Password</td><td>the token</td></tr>
+  </tbody></table></div>
+  <div class="box tip"><p>No "Databricks" type in the list? The plugin is still installing. Wait 2 minutes and reload the page.</p></div>
+  <p>The S3 sensor uses the connection <code>aws_default</code>, which Airflow creates by itself. It stays empty on purpose: with no keys, Airflow uses the EC2's role.</p>
+</div>
+</section>
+
+<!-- ============================ PART 10 ============================ -->
+<section class="part" id="p10">
+<h2>Part 10. Run everything with one click</h2>
+<p class="intro">The DAG <code>ecom_v2_end_to_end</code> generates 4 days of demo data, then runs the pipeline for each day, oldest first.</p>
+
+<div class="step" id="s10-1">
+  <div class="shead"><span class="n">Step 10.1</span><span class="where">Airflow</span><h3>Switch the DAG on and trigger it</h3></div>
+  <div class="why">A paused DAG accepts a trigger but does not run it, so switch it on first.</div>
+  <ol>
+    <li>In the DAG list, switch the toggle next to <code>ecom_v2_end_to_end</code> <b>on</b>.</li>
+    <li>Click the DAG name.</li>
+    <li>Click <b>Trigger</b> (▶) → <b>Trigger DAG w/ config</b>.</li>
+    <li>Keep the default settings shown below and click <b>Trigger</b>.</li>
+    <li>Open the <b>Graph</b> view to watch.</li>
+  </ol>
+  <div class="cmd"><pre>{"start_date": "2026-12-10", "end_date": "2026-12-13", "orders_per_day": "100", "demo": "true"}</pre></div>
+  <div class="lbl">What runs</div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Task</th><th>What happens</th><th>Time</th></tr></thead><tbody>
+    <tr><td><code>generate_data</code></td><td>Starts the Databricks job <code>ecom_generate_source_data_dev</code>: 10 files and a manifest per day land in S3.</td><td>about 3 min</td></tr>
+    <tr><td><code>list_dates</code></td><td>Makes the list 2026-12-10, 12-11, 12-12, 12-13.</td><td>seconds</td></tr>
+    <tr><td><code>run_day [0]</code> … <code>[3]</code></td><td>Starts <code>ecom_daily_pipeline_dev</code> once per day, one after another, oldest first. Customer history needs date order.</td><td>about 5 to 8 min per day</td></tr>
+  </tbody></table></div>
+  <p>The whole run takes about 30 to 40 minutes. All green means done.</p>
+  <div class="box warn"><p>Run it on an empty set-up. Running the same days a second time stops at task 3 on purpose ("older than the last loaded day"). To start again from zero, see Step 12.2.</p></div>
+</div>
+
+<div class="step" id="s10-2">
+  <div class="shead"><span class="n">Step 10.2</span><span class="where">Databricks</span><h3>Watch it in Databricks</h3></div>
+  <div class="why">Airflow only starts the jobs and waits. The real work happens in Databricks.</div>
+  <ol>
+    <li><b>Jobs &amp; Pipelines</b> → <code>ecom_daily_pipeline_dev</code>.</li>
+    <li>Click a run → <b>Timeline</b>. The 6 tasks turn green one after another.</li>
+    <li>Click a task to read its output. Every check prints PASS or FAIL.</li>
+  </ol>
+</div>
+
+<div class="step" id="s10-3">
+  <div class="shead"><span class="n">Step 10.3</span><span class="where">Databricks SQL Editor</span><h3>Check the results</h3></div>
+  <div class="why">Proves the data really went through every layer.</div>
+  <p>Open <b>SQL Editor</b>, paste, and click <b>Run</b>:</p>
+  <div class="cmd"><pre>SELECT ingest_date, status FROM ecom_dev.ops.pipeline_runs ORDER BY ingest_date;
+
+SELECT ingest_date, dimension, op, count(*) AS changes
+FROM ecom_dev.ops.cdc_changes GROUP BY 1, 2, 3 ORDER BY 1, 2, 3;
+
+SELECT customer_id, version, city, effective_from, effective_to, is_current
+FROM ecom_dev.gold.dim_customer WHERE customer_id = 'C0000016' ORDER BY version;</pre></div>
+  <details class="out"><summary>What you should see</summary><pre>Query 1: 4 rows with status SUCCESS (2026-12-10 to 2026-12-13)
+Query 2: CDC changes from 12-11 on: I, U, D for customers and products; F from 12-12
+Query 3: C0000016 version 1 Chennai (closed 2026-12-11), version 2 Mumbai (current)</pre></details>
+  <p>The demo data is the same for everyone (the generator is repeatable), so you should see these exact customers.</p>
+</div>
+</section>
+
+<!-- ============================ PART 11 ============================ -->
+<section class="part" id="p11">
+<h2>Part 11. Add a DAG: it deploys itself</h2>
+<p class="intro">Nobody copies files to the server. You push to GitHub, Actions uploads to S3, and dag-sync copies to Airflow within 30 seconds.</p>
+
+<div class="step" id="s11-1">
+  <div class="shead"><span class="n">Step 11.1</span><span class="where">Terminal</span><h3>Push a test DAG and watch it appear</h3></div>
+  <div class="why">Proves the whole chain works: laptop → GitHub → S3 → EC2 → Airflow.</div>
+  <p>This creates a tiny DAG file and pushes it:</p>
+  <div class="cmd"><pre>cd ~/aws-ecommerce-data-pipeline
+cat &gt; airflow/dags/hello_v2.py &lt;&lt;'EOF'
+from datetime import datetime
+from airflow import DAG
+from airflow.operators.bash import BashOperator
+
+with DAG("hello_v2", start_date=datetime(2026, 12, 1), schedule=None, catchup=False) as dag:
+    BashOperator(task_id="say_hello", bash_command="echo hello from GitHub")
+EOF
+git add airflow/dags/hello_v2.py
+git commit -m "Add hello_v2 DAG"
+git push</pre></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
+    <tr><td><code>cat &gt; … &lt;&lt;'EOF' … EOF</code></td><td>Writes the lines between the two EOFs into the new file <code>hello_v2.py</code>.</td></tr>
+    <tr><td><code>git add</code></td><td>Marks the new file to be saved.</td></tr>
+    <tr><td><code>git commit -m</code></td><td>Saves it in your local history with a message.</td></tr>
+    <tr><td><code>git push</code></td><td>Sends it to GitHub. This starts the Actions deploy.</td></tr>
+  </tbody></table></div>
+  <ol>
+    <li><code>git push</code> uses the GitHub sign-in from Step 2.4, so no password is asked.</li>
+    <li>GitHub → <b>Actions</b>: the run turns green in about 1 minute.</li>
+    <li>Within 30 seconds, dag-sync copies the file to the server.</li>
+    <li>Refresh Airflow after 1 to 2 minutes: <code>hello_v2</code> is in the list.</li>
+  </ol>
+  <p>Deleting the file and pushing removes the DAG the same way.</p>
+</div>
+
+<div class="step" id="s11-2">
+  <div class="shead"><span class="n">Step 11.2</span><span class="where">Read only</span><h3>The three v2 DAGs</h3></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>DAG</th><th>Use it for</th><th>Tasks</th></tr></thead><tbody>
+    <tr><td><code>ecom_v2_end_to_end</code></td><td>The demo, with one click.</td><td><code>generate_data</code> → <code>list_dates</code> → <code>run_day</code> per date, one at a time.</td></tr>
+    <tr><td><code>ecom_v2_daily_pipeline</code></td><td>Normal daily use, one day.</td><td><code>wait_for_manifest</code> (waits until the day's manifest is in S3, checking every minute for up to 2 hours) → <code>run_databricks_job</code>. Trigger with config <code>{"ingest_date": "2026-12-14"}</code>; empty means yesterday. Sends an SNS alert on failure.</td></tr>
+    <tr><td><code>ecom_v2_backfill</code></td><td>Re-running a range of days that already have files.</td><td><code>list_dates</code> → <code>run_day</code> per date, oldest first.</td></tr>
+  </tbody></table></div>
+</div>
+</section>
+
+<!-- ============================ PART 12 ============================ -->
+<section class="part" id="p12">
+<h2>Part 12. Everyday use</h2>
+<p class="intro">Small tasks you will need again.</p>
+
+<div class="step" id="s12-1">
+  <div class="shead"><span class="n">Step 12.1</span><span class="where">AWS console</span><h3>Stop and start the EC2 to save money</h3></div>
+  <div class="why">A t3.large costs money every hour it runs (roughly US$0.10 an hour in Sydney; check the EC2 pricing page). When stopped, you pay only for the 30 GiB disk.</div>
+  <ol>
+    <li>EC2 → select <code>ecom-airflow</code> → <b>Instance state</b> → <b>Stop instance</b>.</li>
+    <li>Later: <b>Instance state</b> → <b>Start instance</b>. Airflow comes back by itself in 2 to 3 minutes.</li>
+  </ol>
+  <div class="box warn"><p>After every start the <b>Public IPv4 address changes</b>. Copy the new one. Your Databricks token and DAG history are kept.</p></div>
+</div>
+
+<div class="step" id="s12-2">
+  <div class="shead"><span class="n">Step 12.2</span><span class="where">Terminal</span><h3>Start the demo again from zero</h3></div>
+  <div class="why">The pipeline refuses to re-load days older than the last loaded one. <code>tools/reset_dev.py</code> deletes all pipeline data (tables, Auto Loader memory, raw files) but keeps the set-up.</div>
+  <div class="cmd"><pre>cd ~/aws-ecommerce-data-pipeline
+python3 tools/reset_dev.py --catalog ecom_dev --bucket ecom-landing-dev-58317</pre></div>
+  <ol>
+    <li>Type <code>ecom_dev</code> when asked, to confirm.</li>
+    <li>Trigger <code>ecom_v2_end_to_end</code> again (Step 10.1).</li>
+  </ol>
+</div>
+
+<div class="step" id="s12-3">
+  <div class="shead"><span class="n">Step 12.3</span><span class="where">Terminal</span><h3>After changing Databricks code</h3></div>
+  <div class="why">Python in <code>src/</code> or <code>generator/</code>, or <code>resources/jobs.yml</code>, only reaches Databricks when you deploy it.</div>
+  <div class="cmd"><pre>databricks bundle deploy -t dev --var landing_root=s3://ecom-landing-dev-58317</pre></div>
+  <p>Also commit and push, so GitHub has the same code.</p>
+</div>
+</section>
+
+<!-- ============================ PART 13 ============================ -->
+<section class="part" id="p13">
+<h2>Part 13. Troubleshooting</h2>
+<p class="intro">The problems people actually hit, and the fix.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>You see</th><th>Why</th><th>Fix</th></tr></thead><tbody>
+  <tr><td><code>command not found: aws</code> (or terraform, databricks)</td><td>Terminal was open before the install, or Homebrew is not on the path.</td><td>Close Terminal with <code>Cmd + Q</code> and reopen; run the two Homebrew lines from Step 2.1.</td></tr>
+  <tr><td><code>git push</code>: "Authentication failed" or asks for a password</td><td>Git is not signed in to GitHub.</td><td>Run <code>gh auth login</code> again (Step 2.4) and choose HTTPS + Yes.</td></tr>
+  <tr><td><code>git commit</code>: "Please tell me who you are"</td><td>Git does not know your name yet.</td><td>Run the two <code>git config</code> lines from Step 2.4.</td></tr>
+  <tr><td>Terraform: <code>No valid credential sources found</code></td><td>Terraform does not see the <code>aws login</code> session.</td><td>Run the <code>eval</code> line from Step 5.2, then the terraform command again.</td></tr>
+  <tr><td>Terraform: <code>ExpiredToken</code></td><td>The AWS login expired.</td><td><code>aws login --region ap-southeast-2</code>, then the <code>eval</code> line, then try again.</td></tr>
+  <tr><td>Terraform: bucket <code>already exists</code></td><td>Someone in the world has that name.</td><td>Change <code>bucket_suffix</code> and run <code>terraform apply</code> again.</td></tr>
+  <tr><td>Terraform: external location 403 or "not configured correctly"</td><td>IAM not ready yet, or an Organization policy blocks Databricks.</td><td>Wait 1 to 2 minutes and apply again. In a company or college account, ask its admin, or use a personal account.</td></tr>
+  <tr><td>Terraform: <code>EntityAlreadyExists</code> … <code>token.actions.githubusercontent.com</code></td><td>The AWS account already trusts GitHub.</td><td>Set <code>github_oidc_provider_exists = true</code> in terraform.tfvars and run <code>terraform apply</code> again (Step 5.1).</td></tr>
+  <tr><td>GitHub Actions: deploy job skipped</td><td>The two repository variables are missing or misspelled.</td><td>Check <code>V2_AWS_DEPLOY_ROLE_ARN</code> and <code>V2_ECOM_BUCKET</code> (Step 7.2).</td></tr>
+  <tr><td>GitHub Actions: <code>Not authorized to perform sts:AssumeRoleWithWebIdentity</code></td><td><code>github_repo</code> in terraform.tfvars does not match your fork exactly.</td><td>Fix it (<code>user/repo</code>, case matters), <code>terraform apply</code>, run the workflow again. Check in IAM → Roles → <code>ecom-github-deploy-dev</code> → <b>Trust relationships</b> (Step 7.1).</td></tr>
+  <tr><td>Airflow page does not open</td><td>Instance stopped, new public IP, or your own IP changed.</td><td>Start it, use the new IP, set port 8080 to <b>My IP</b> again.</td></tr>
+  <tr><td>DAG list is empty</td><td>The EC2 started before Part 7 uploaded the files.</td><td>Run the workflow (Step 7.3) and wait 1 minute.</td></tr>
+  <tr><td>No "Databricks" connection type</td><td>The plugin installs when the containers start.</td><td>Wait 2 to 3 minutes after a start, then reload.</td></tr>
+  <tr><td><code>run_day</code> fails: "older than the last loaded day"</td><td>Those days were already loaded.</td><td>Reset (Step 12.2), then trigger again.</td></tr>
+  <tr><td><code>generate_data</code> or <code>run_day</code> fails at once with 401 or 403</td><td>Wrong or expired token, or wrong host.</td><td>Do Part 9 again: Host = workspace URL, Password = a new token.</td></tr>
+  <tr><td>A pipeline task is red in Databricks</td><td>A data check failed, or a code error.</td><td>Click the red task and read the last lines of its output.</td></tr>
+</tbody></table></div>
+</section>
+
+<!-- ============================ PART 14 ============================ -->
+<section class="part" id="p14">
+<h2>Part 14. Delete everything</h2>
+<p class="intro">When the course is over, this stops all costs. The order matters: jobs first, the cloud set-up next, the EC2 last.</p>
+
+<div class="step" id="s14-1">
+  <div class="shead"><span class="n">Step 14.1</span><span class="where">Terminal</span><h3>Delete the jobs and the cloud set-up</h3></div>
+  <div class="why"><code>bundle destroy</code> deletes the jobs. <code>terraform destroy</code> deletes everything Terraform made, including the bucket and catalog with their data.</div>
+  <div class="cmd"><pre>cd ~/aws-ecommerce-data-pipeline
+databricks bundle destroy -t dev --var landing_root=s3://ecom-landing-dev-58317
+cd infra/terraform
+eval "$(aws configure export-credentials --format env)"
+terraform destroy</pre></div>
+  <p>Type <b>yes</b> when asked.</p>
+  <div class="box warn"><p><code>terraform destroy</code> deletes all data in the bucket and the catalog for good.</p></div>
+</div>
+
+<div class="step" id="s14-2">
+  <div class="shead"><span class="n">Step 14.2</span><span class="where">AWS console + Databricks</span><h3>Delete the server and the token</h3></div>
+  <ol>
+    <li>EC2 → select <code>ecom-airflow</code> → <b>Instance state</b> → <b>Terminate instance</b>.</li>
+    <li>EC2 → <b>Security groups</b> → delete <code>ecom-airflow-sg</code> (after the instance is terminated).</li>
+    <li>Databricks → <b>Settings</b> → <b>Developer</b> → <b>Access tokens</b> → delete the <code>airflow-ec2</code> token.</li>
+  </ol>
+</div>
+</section>
+
+<footer>Example values in this guide (bucket number 58317, account 123456789012, workspace dbc-1a2b3c4d-5e6f) are made up: use your own. Ticks are saved in this browser only.</footer>
+</main>
+</div>
+
+<script>
+{
+  const KEY = "ecom-setup-guide-mac";
+  let done = {};
+  try { done = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) {}
+  const steps = [...document.querySelectorAll(".step")];
+  const nav = document.getElementById("nav");
+
+  // side menu built from the headings
+  nav.innerHTML = [...document.querySelectorAll("section.part")].map(sec => {
+    const h = sec.querySelector("h2").textContent;
+    const subs = [...sec.querySelectorAll(".step")].map(s =>
+      '<a class="st" href="#' + s.id + '" data-s="' + s.id + '">' + s.querySelector(".n").textContent.replace("Step ", "") + " " + s.querySelector("h3").textContent + "</a>").join("");
+    return '<a class="part" href="#' + sec.id + '">' + h + "</a>" + subs;
+  }).join("");
+
+  // copy button on every command
+  document.querySelectorAll(".cmd").forEach(c => {
+    const b = document.createElement("button");
+    b.className = "copy"; b.type = "button"; b.textContent = "Copy";
+    b.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(c.querySelector("pre").textContent); b.textContent = "Copied ✓"; }
+      catch (e) { b.textContent = "Select and copy"; }
+      setTimeout(() => { b.textContent = "Copy"; }, 1600);
+    });
+    c.appendChild(b);
+  });
+
+  // "I finished this step" tick on every step
+  const render = () => {
+    const n = steps.filter(s => done[s.id]).length;
+    document.getElementById("bar").style.width = (n / steps.length * 100) + "%";
+    document.getElementById("ptext").textContent = n + " of " + steps.length + " steps done";
+    steps.forEach(s => {
+      s.classList.toggle("done", !!done[s.id]);
+      const a = nav.querySelector('[data-s="' + s.id + '"]');
+      if (a) a.classList.toggle("done", !!done[s.id]);
+    });
+  };
+  steps.forEach(s => {
+    const l = document.createElement("label");
+    l.className = "chk";
+    l.innerHTML = '<input type="checkbox" id="c-' + s.id + '"> I finished this step';
+    const box = l.querySelector("input");
+    box.checked = !!done[s.id];
+    box.addEventListener("change", () => {
+      done[s.id] = box.checked;
+      try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) {}
+      render();
+    });
+    s.appendChild(l);
+  });
+  render();
+
+  // highlight the step you are reading in the side menu
+  const spy = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) {
+      nav.querySelectorAll("a.on").forEach(a => a.classList.remove("on"));
+      const a = nav.querySelector('[data-s="' + e.target.id + '"]');
+      if (a) a.classList.add("on");
+    }
+  }), { rootMargin: "-20% 0px -70% 0px" });
+  steps.forEach(s => spy.observe(s));
+}
+</script>
+</body>
+</html>
