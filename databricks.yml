@@ -16,15 +16,12 @@ variables:
     description: Generator volume
     default: "100000"
 
-# Only the v2 code goes to the workspace (the repo also holds v1 and docs)
+# Only the Databricks code (src/, generator/) goes to the workspace
 sync:
   exclude:
     - "airflow/**"
-    - "data_generator/**"
-    - "glue_jobs/**"
     - "docs/**"
     - "infra/**"
-    - "iam/**"
     - "sql/**"
     - "tests/**"
     - "tools/**"

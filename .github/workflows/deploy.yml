@@ -59,8 +59,7 @@ jobs:
       - name: Upload the Airflow folder (DAGs + docker-compose)
         run: |
           aws s3 sync airflow/ "s3://$BUCKET/scripts/airflow/" --delete \
-            --exclude "logs/*" --exclude ".env" --exclude "*__pycache__*" \
-            --exclude "dags/ecom_daily_pipeline.py"
+            --exclude "logs/*" --exclude ".env" --exclude "*__pycache__*"
 
       - name: Summary
         run: |

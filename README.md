@@ -52,8 +52,6 @@ two GitHub repository variables and run the workflow → launch the Airflow EC2 
 ## Version 1
 
 The beginner version (AWS Glue, Apache Iceberg, Athena, Lambda) is on the `master` branch and
-the tag `v1-beginner`. Its files are still in this branch but are **not used by v2**:
-`glue_jobs/`, `data_generator/`, `iam/`, `sql/01_*` to `sql/05_*`, `infra/deploy_glue_jobs.py`,
-`infra/airflow_tunnel.sh`, `infra/check_regions.sh`, `airflow/dags/ecom_daily_pipeline.py`, and
-the v1 pages in `docs/` (`guide.html`, `build-along.html`, `quick-build.html`,
+the tag `v1-beginner`. Its code is not in this branch. A few v1 pages are still kept in
+`docs/` for reference (`guide.html`, `build-along.html`, `quick-build.html`,
 `project-explained.html`, `code-walkthrough.html`, `architecture.html`).
