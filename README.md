@@ -1,68 +1,59 @@
-# AWS E-commerce Data Pipeline
+# E-commerce data platform v2 (AWS + Databricks)
 
-An end-to-end AWS data engineering project: a daily batch pipeline that
-lands raw e-commerce data in S3, cleans it with AWS Glue (PySpark), stores
-curated Apache Iceberg tables queried with Athena, and is orchestrated by
-Apache Airflow running in Docker on EC2.
+A daily batch lakehouse: a PySpark generator writes 10 raw e-commerce datasets to S3, a
+6-task Databricks serverless job turns them into bronze, silver and gold Delta tables in
+Unity Catalog (with md5-based CDC, SCD Type 2 and Type 1 history, marts and data checks),
+and Airflow on EC2 starts everything. Terraform builds the cloud set-up, a Databricks Asset
+Bundle deploys the jobs, and GitHub Actions ships the Airflow DAGs to S3.
 
 ```
- Developer ──git push──▶ GitHub Actions (CI/CD) ──▶ s3://BUCKET/scripts/   Glue scripts, DAGs, Lambda zip
-                                               ├──▶ Glue job definitions (created/updated from code)
-                                               └──▶ Lambda code
-
- Source delivery (simulated: you run a Lambda by hand) ──▶ S3 raw/ + control/manifests/…/manifest.json
-                                                                                     │
- Airflow on EC2:  S3 sensor (manifest) ──▶ Glue job 1 ──▶ Glue job 2 (Iceberg) ──▶ Athena quality checks
-                                           raw → processed     processed → curated
+ git push ──▶ GitHub Actions ──▶ s3://BUCKET/scripts/airflow/ ──(every 30 s)──▶ Airflow on EC2
+                                                                                  │ starts
+ Databricks job "generate" ──▶ s3://BUCKET/landing/<dataset>/ingest_date=D/       ▼
+                               s3://BUCKET/control/manifests/…      Databricks job "daily pipeline"
+                                                                    1 ingest ─▶ 2 silver ─▶ 3 cdc
+                                                                    ─▶ 4 gold ─▶ 5 marts ─▶ 6 dq
+                                                                    tables in Unity Catalog ecom_dev
 ```
 
-![Architecture](docs/architecture.png)
+**Documentation site:** https://swapnil-pixel.github.io/aws-ecommerce-data-pipeline/
+(how the project works, architecture, data model, one guide per Python file, and the
+from-scratch setup guides for Windows and Mac).
 
-**Step-by-step build guide:** [`docs/guide.html`](docs/guide.html): an interactive, click-by-click guide. Download it and open it in a browser, or use the shared link from your instructor.
+## What is in the repo
 
-## Features
+| Folder | What it holds |
+|---|---|
+| `generator/` | `bulk_generate_spark.py`: the shop simulator (10 datasets per day + a manifest; `--demo true` = about 100 customers with every CDC case) |
+| `src/ecom/` | The 6 pipeline tasks: `ingest`, `silver`, `cdc`, `gold`, `marts`, `dq`, plus `common` helpers |
+| `resources/jobs.yml`, `databricks.yml` | Asset Bundle: the two Databricks jobs (`ecom_generate_source_data_dev`, `ecom_daily_pipeline_dev`) |
+| `infra/terraform/` | S3 bucket, IAM roles, SNS alerts, GitHub deploy role, Unity Catalog catalog, schemas and volume |
+| `infra/ec2_user_data.sh` | First-boot script that installs Docker and starts Airflow on the EC2 |
+| `airflow/` | `docker-compose.yml` (Airflow 2.10.5 + the 30-second DAG sync from S3) and the DAGs: `ecom_v2_end_to_end` (one click), `ecom_v2_daily_pipeline`, `ecom_v2_backfill` |
+| `.github/workflows/deploy.yml` | Checks the Python code, then uploads `airflow/` to S3 (needs the repo variables `V2_AWS_DEPLOY_ROLE_ARN` and `V2_ECOM_BUCKET`) |
+| `tools/` | `run_local.py` (run the pipeline on your laptop), `dbsql.py` (SQL from the terminal), `reset_dev.py` (wipe the dev data to start again) |
+| `sql/v2_cdc_checks.sql` | Independent recount of the CDC changes and SCD2 rules |
+| `tests/` | Unit tests for the generator (`pytest`, needs local PySpark) |
+| `docs/` | The documentation site (GitHub Pages) and the scripts that build some of its pages |
 
-- Medallion layers: raw, processed (Parquet), curated (Iceberg star schema)
-- Messy source data: duplicates, late-arriving orders, status updates, invalid records
-- Bad records quarantined in `processed/_rejected/` with a reason
-- Iceberg `MERGE INTO` upserts for `fact_orders`
-- SCD Type 2 `dim_customers`, SCD Type 1 `dim_products`
-- Idempotent jobs: safe retries and backfills
-- Data quality gate in Airflow using Athena
-- CI/CD with GitHub Actions: tests, then deploys Glue scripts, Glue job definitions, Lambda code and DAGs
-- Event-driven start: an Airflow S3 sensor waits for the source delivery's manifest file
-- IAM roles everywhere, GitHub logs in with OIDC: no access keys anywhere
+## Set it up
 
-## Repository layout
+Follow the setup guide for your computer; every command is explained:
 
-| Path | What it is |
-| --- | --- |
-| `data_generator/generate_data.py` | Simulated source system: daily orders, customers, products, plus a manifest |
-| `data_generator/lambda_function.py` | Test data simulator as a Lambda; run by hand, not part of the pipeline |
-| `glue_jobs/raw_to_processed.py` | Glue job 1: schema, validation, de-duplication, Parquet |
-| `glue_jobs/processed_to_curated.py` | Glue job 2: Iceberg MERGE, SCD2, daily aggregate |
-| `sql/` | Athena SQL, run in order: explore raw, processed tables, Iceberg tables, analytics, Iceberg features |
-| `iam/` | Permission policies for the Glue, Lambda, EC2 and GitHub deploy roles |
-| `infra/deploy_glue_jobs.py` | Glue job definitions as code; CI/CD creates or updates the jobs |
-| `infra/ec2_user_data.sh` | Bootstraps the Airflow server: Docker, files from S3, `.env`, start |
-| `airflow/` | Docker Compose for Airflow 2.10 (+ S3 DAG sync) and the `ecom_daily_pipeline` DAG |
-| `.github/workflows/deploy.yml` | CI/CD pipeline: test, then deploy to AWS on every push to `master` |
+- Windows: https://swapnil-pixel.github.io/aws-ecommerce-data-pipeline/setup-guide/index.html
+- Mac: https://swapnil-pixel.github.io/aws-ecommerce-data-pipeline/setup-guide-mac/index.html
 
-## How it is deployed
+In short: install Git, AWS CLI, Terraform, Databricks CLI and Python → `terraform apply` in
+`infra/terraform` → `databricks bundle deploy -t dev --var landing_root=s3://<bucket>` → set the
+two GitHub repository variables and run the workflow → launch the Airflow EC2 with
+`infra/ec2_user_data.sh` → add the `databricks_default` connection → trigger
+`ecom_v2_end_to_end` in Airflow.
 
-| You change | Push to `master`, then CI/CD | Live in AWS |
-| --- | --- | --- |
-| `glue_jobs/*.py` | uploads to `s3://BUCKET/scripts/glue_jobs/` | next Glue run |
-| `infra/deploy_glue_jobs.py` | updates the Glue job definitions | next Glue run |
-| `data_generator/*.py` | updates Lambda `ecom-source-data-generator` | next export |
-| `airflow/dags/*.py` | uploads to `s3://BUCKET/scripts/airflow/dags/` | within 60 s (dag-sync on EC2) |
+## Version 1
 
-One-time setup (console): S3 bucket, IAM roles, GitHub OIDC provider, Lambda (test data simulator),
-Glue databases and crawler, Athena tables (`sql/02`, `sql/03`), EC2 with `infra/ec2_user_data.sh`.
-GitHub repository variables: `AWS_DEPLOY_ROLE_ARN`, `ECOM_BUCKET`.
-
-## Cost
-
-Run in `ap-southeast-2`. Glue runs cost a few cents each (2 G.1X workers, about 2 minutes).
-Lambda is free at this volume.
-EC2 t3.large is about $0.08 per hour: stop it between sessions, and delete the resources when finished.
+The beginner version (AWS Glue, Apache Iceberg, Athena, Lambda) is on the `master` branch and
+the tag `v1-beginner`. Its files are still in this branch but are **not used by v2**:
+`glue_jobs/`, `data_generator/`, `iam/`, `sql/01_*` to `sql/05_*`, `infra/deploy_glue_jobs.py`,
+`infra/airflow_tunnel.sh`, `infra/check_regions.sh`, `airflow/dags/ecom_daily_pipeline.py`, and
+the v1 pages in `docs/` (`guide.html`, `build-along.html`, `quick-build.html`,
+`project-explained.html`, `code-walkthrough.html`, `architecture.html`).
