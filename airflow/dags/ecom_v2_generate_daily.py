@@ -15,6 +15,8 @@ v2: the fake shop delivers ONE new day of data every day, then starts the daily 
 
 Runs by itself every day at 02:00 UTC (07:30 in India) once you switch it on in Airflow.
 You can also trigger it by hand; set "day" to generate a specific date instead of the next one.
+Scheduled runs use the volume in the Airflow Variables ecom_v2_daily_orders_per_day and
+ecom_v2_daily_demo (defaults "100" and "true"); change them in Admin -> Variables.
 
 Why "the next day" and not today's date: the pipeline builds customer history day by day,
 and stops on purpose if a day deletes more than 2% of customers. Jumping from the demo's
@@ -36,6 +38,11 @@ import ecom_v2_notify as notify
 
 LANDING_BUCKET = Variable.get("ecom_v2_landing_bucket", default_var="ecom-landing-dev-4821")
 GENERATOR_JOB = Variable.get("ecom_v2_generator_job_name", default_var="ecom_generate_source_data_dev")
+# Volume of the daily automatic runs: change them in Airflow -> Admin -> Variables, no code change.
+# ecom_v2_daily_orders_per_day: "100" (demo) ... "1000000" (big)
+# ecom_v2_daily_demo:           "true" (about 100 customers) or "false" (full-size shop)
+DAILY_ORDERS = Variable.get("ecom_v2_daily_orders_per_day", default_var="100")
+DAILY_DEMO = Variable.get("ecom_v2_daily_demo", default_var="true")
 FIRST_DAY = "2026-12-10"            # the shop's first day when S3 has no manifest yet
 MANIFESTS = "control/manifests/"    # one folder per day: control/manifests/ingest_date=YYYY-MM-DD/
 
@@ -49,8 +56,8 @@ with DAG(
     params={
         "day": Param("", type="string", title="Day to generate (YYYY-MM-DD)",
                      description="Leave empty for the day after the newest one in S3."),
-        "orders_per_day": Param("100", type="string", title="Orders per day"),
-        "demo": Param("true", type="string", enum=["true", "false"], title="Demo mode (small data, every CDC case)"),
+        "orders_per_day": Param(DAILY_ORDERS, type="string", title="Orders per day"),
+        "demo": Param(DAILY_DEMO, type="string", enum=["true", "false"], title="Demo mode (small data, every CDC case)"),
     },
     tags=["ecom", "v2", "databricks", "generator"],
 ) as dag:
