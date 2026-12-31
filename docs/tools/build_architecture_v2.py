@@ -35,11 +35,6 @@ def file_symbol(sid, name):
     return f'<symbol id="{sid}" viewBox="{vb}">{inner}</symbol>'
 
 
-def iceberg_symbol(sid):
-    s = (ICONS / "ib.svg").read_text()
-    inner = re.search(r"<svg[^>]*>(.*)</svg>", s, re.S).group(1)
-    return f'<symbol id="{sid}" viewBox="598 8 196 196">{inner}</symbol>'
-
 SYMBOLS = [
     aws_symbol("s3", "Arch_Storage/48/Arch_Amazon-Simple-Storage-Service_48.svg"),
     aws_symbol("ec2", "Arch_Compute/48/Arch_Amazon-EC2_48.svg"),

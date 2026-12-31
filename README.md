@@ -52,6 +52,4 @@ two GitHub repository variables and run the workflow → launch the Airflow EC2 
 ## Version 1
 
 The beginner version (AWS Glue, Apache Iceberg, Athena, Lambda) is on the `master` branch and
-the tag `v1-beginner`. Its code is not in this branch. A few v1 pages are still kept in
-`docs/` for reference (`guide.html`, `build-along.html`, `quick-build.html`,
-`project-explained.html`, `code-walkthrough.html`, `architecture.html`).
+the tag `v1-beginner`. None of its code or documents are in this branch.
