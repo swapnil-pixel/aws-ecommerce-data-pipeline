@@ -341,6 +341,7 @@ aws sts get-caller-identity</pre></div>
   <div class="cmd"><pre>cd ~/aws-ecommerce-data-pipeline/infra/terraform
 cp terraform.tfvars.example terraform.tfvars
 notepad terraform.tfvars</pre></div>
+  <div class="box warn"><p>Run the <code>cp</code> line <b>only this first time</b>. Running it again later copies the blank example <b>over</b> your settings; a <code>terraform apply</code> with those values would then try to delete and rebuild your bucket and catalog. To change a setting later, only open the file again.</p></div>
   <div class="scroll"><table class="stack"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
     <tr><td><code>cd …/infra/terraform</code></td><td>Goes to the Terraform folder.</td></tr>
     <tr><td><code>cp … terraform.tfvars</code></td><td>Makes your own settings file from the example.</td></tr>
@@ -367,18 +368,27 @@ notepad terraform.tfvars</pre></div>
 </div>
 
 <div class="step" id="s5-2">
-  <div class="shead"><span class="n">Step 5.2</span><span class="where">Git Bash</span><h3>Give Terraform your AWS login</h3></div>
-  <div class="why">Terraform cannot read the <code>aws login</code> session directly. This line copies the temporary credentials into the terminal, where Terraform finds them.</div>
-  <div class="cmd"><pre>eval "$(aws configure export-credentials --format env)"
-echo $AWS_ACCESS_KEY_ID</pre></div>
-  <details class="out"><summary>What you should see</summary><pre>ASIA...   (a key id is printed)</pre></details>
-  <div class="box warn"><p>Run the <code>eval</code> line again in every new Git Bash window, and after every <code>aws login</code>, before any <code>terraform</code> command.</p></div>
+  <div class="shead"><span class="n">Step 5.2</span><span class="where">Git Bash</span><h3>Give Terraform your AWS login: the <code>tf</code> shortcut</h3></div>
+  <div class="why">Terraform cannot read the <code>aws login</code> session directly; it needs the temporary credentials handed to it. Those credentials last only about 15 minutes. If you copied them into your terminal window, they would expire there and break every later <code>aws</code> command with "refreshed credentials are still expired". So we make a small shortcut, <code>tf</code>, that hands Terraform <b>fresh</b> credentials every time and keeps them out of your window. You create it once.</div>
+  <div class="cmd"><pre>echo 'tf() { ( eval "$(aws configure export-credentials --format env)" &amp;&amp; terraform "$@" ) }' &gt;&gt; ~/.bashrc
+source ~/.bashrc
+tf -version</pre></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Part</th><th>What it does</th></tr></thead><tbody>
+    <tr><td><code>tf() { … }</code></td><td>Creates a command named <code>tf</code>.</td></tr>
+    <tr><td><code>( … )</code></td><td>Runs inside a temporary sub-terminal: the credentials disappear when it ends and never stay in your window.</td></tr>
+    <tr><td><code>eval "$(aws configure export-credentials --format env)"</code></td><td>Takes fresh temporary credentials from your <code>aws login</code>.</td></tr>
+    <tr><td><code>terraform "$@"</code></td><td>Runs Terraform with whatever you type after <code>tf</code>.</td></tr>
+    <tr><td><code>&gt;&gt; ~/.bashrc</code> and <code>source ~/.bashrc</code></td><td>Saves the shortcut for every new Git Bash window and loads it in this one.</td></tr>
+  </tbody></table></div>
+  <details class="out"><summary>What you should see</summary><pre>Terraform v1.1x.x
+on ...</pre></details>
+  <div class="box warn"><p>From now on type <code>tf</code> instead of <code>terraform</code>: <code>tf init</code>, <code>tf plan</code>, <code>tf apply</code>, <code>tf output</code>. Plain <code>aws …</code> commands need nothing extra.</p></div>
 </div>
 
 <div class="step" id="s5-3">
   <div class="shead"><span class="n">Step 5.3</span><span class="where">Git Bash</span><h3>terraform init</h3></div>
   <div class="why">Downloads the plugins ("providers") Terraform needs to talk to AWS and Databricks. You run it once per folder.</div>
-  <div class="cmd"><pre>terraform init</pre></div>
+  <div class="cmd"><pre>tf init</pre></div>
   <details class="out"><summary>What you should see</summary><pre>Initializing provider plugins...
 - Installing hashicorp/aws v5...
 - Installing databricks/databricks v1...
@@ -389,13 +399,14 @@ Terraform has been successfully initialized!</pre></details>
 <div class="step" id="s5-4">
   <div class="shead"><span class="n">Step 5.4</span><span class="where">Git Bash</span><h3>terraform plan</h3></div>
   <div class="why">A dry run. It shows what Terraform <b>would</b> create and changes nothing. Always read it before applying.</div>
-  <div class="cmd"><pre>terraform plan</pre></div>
-  <details class="out"><summary>What you should see</summary><pre>Plan: 31 to add, 0 to change, 0 to destroy.</pre></details>
-  <div class="lbl">What the 31 resources are</div>
+  <div class="cmd"><pre>tf plan</pre></div>
+  <details class="out"><summary>What you should see</summary><pre>Plan: 24 to add, 0 to change, 0 to destroy.</pre></details>
+  <p>24 with an <code>alert_email</code>; 23 if you left it empty. One less again if your account already trusted GitHub (<code>github_oidc_provider_exists = true</code>).</p>
+  <div class="lbl">What the 24 resources are</div>
   <div class="scroll"><table class="stack"><thead><tr><th>Where</th><th>What</th><th>Why</th></tr></thead><tbody>
     <tr><td>AWS</td><td>S3 bucket <code>ecom-landing-dev-&lt;number&gt;</code>: private, encrypted, old raw files deleted after 180 days</td><td>Raw files, DAG code and all Delta tables live here.</td></tr>
     <tr><td>AWS</td><td>IAM role <code>ecom-databricks-s3-access-dev</code> and its bucket policy</td><td>Lets Databricks read and write this bucket, nothing else.</td></tr>
-    <tr><td>AWS</td><td>SNS topic <code>ecom-pipeline-alerts-dev</code></td><td>Airflow sends a message here when a task fails.</td></tr>
+    <tr><td>AWS</td><td>SNS topic <code>ecom-pipeline-alerts-dev</code> and the email subscription for <code>alert_email</code></td><td>Airflow sends the SUCCESS and FAILED emails through it.</td></tr>
     <tr><td>AWS</td><td>IAM role and instance profile <code>ecom-airflow-ec2-role</code>, with Session Manager</td><td>What the Airflow server may do: read its DAGs and the manifests, send alerts.</td></tr>
     <tr><td>AWS</td><td>GitHub trust (OIDC) and role <code>ecom-github-deploy-dev</code></td><td>Lets GitHub Actions upload the DAGs, with no stored password.</td></tr>
     <tr><td>Databricks</td><td>Storage credential and external location</td><td>Unity Catalog's key to the bucket.</td></tr>
@@ -406,13 +417,13 @@ Terraform has been successfully initialized!</pre></details>
 <div class="step" id="s5-5">
   <div class="shead"><span class="n">Step 5.5</span><span class="where">Git Bash</span><h3>terraform apply</h3></div>
   <div class="why">Creates everything from the plan. It asks you to confirm first.</div>
-  <div class="cmd"><pre>terraform apply</pre></div>
+  <div class="cmd"><pre>tf apply</pre></div>
   <ol>
     <li>Terraform prints the plan again and asks <b>Enter a value:</b></li>
     <li>Type <b>yes</b> and press Enter.</li>
     <li>Wait 2 to 3 minutes. It waits 30 seconds on purpose, so the new IAM role is ready before Databricks uses it.</li>
   </ol>
-  <details class="out" open><summary>What you should see</summary><pre>Apply complete! Resources: 31 added, 0 changed, 0 destroyed.
+  <details class="out" open><summary>What you should see</summary><pre>Apply complete! Resources: 24 added, 0 changed, 0 destroyed.
 
 Outputs:
 airflow_instance_profile = "ecom-airflow-ec2-role"
@@ -422,7 +433,7 @@ github_deploy_role_arn = "arn:aws:iam::123456789012:role/ecom-github-deploy-dev"
 iam_role_arn = "arn:aws:iam::123456789012:role/ecom-databricks-s3-access-dev"
 landing_bucket = "ecom-landing-dev-58317"
 landing_root = "s3://ecom-landing-dev-58317"</pre></details>
-  <div class="box tip"><p><b>Copy these outputs into Notepad.</b> The next parts need <code>landing_bucket</code>, <code>landing_root</code>, <code>github_deploy_role_arn</code>, <code>airflow_instance_profile</code> and <code>alerts_topic_arn</code>. To print them again later: <code>terraform output</code></p></div>
+  <div class="box tip"><p><b>Copy these outputs into Notepad.</b> The next parts need <code>landing_bucket</code>, <code>landing_root</code>, <code>github_deploy_role_arn</code>, <code>airflow_instance_profile</code> and <code>alerts_topic_arn</code>. To print them again later: <code>tf output</code></p></div>
   <div class="box warn"><p>Error "failed to validate" or 403 on the external location? Wait a minute and run <code>terraform apply</code> again; IAM changes take a moment. Still failing in an Organization account: see Part 13.</p></div>
 </div>
 
@@ -485,16 +496,16 @@ Deployment complete!</pre></details>
   </tbody></table></div>
   <div class="lbl">Option A: get the values from Terraform (fastest)</div>
   <div class="cmd"><pre>cd ~/aws-ecommerce-data-pipeline/infra/terraform
-terraform output -raw github_deploy_role_arn; echo
-terraform output -raw landing_bucket; echo</pre></div>
+tf output -raw github_deploy_role_arn; echo
+tf output -raw landing_bucket; echo</pre></div>
   <div class="scroll"><table class="stack"><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
-    <tr><td><code>terraform output -raw github_deploy_role_arn</code></td><td>Prints the role's ARN without quotes, ready to paste.</td></tr>
-    <tr><td><code>terraform output -raw landing_bucket</code></td><td>Prints the bucket name.</td></tr>
+    <tr><td><code>tf output -raw github_deploy_role_arn</code></td><td>Prints the role's ARN without quotes, ready to paste.</td></tr>
+    <tr><td><code>tf output -raw landing_bucket</code></td><td>Prints the bucket name.</td></tr>
     <tr><td><code>; echo</code></td><td>Adds a line break, so the next line starts clean.</td></tr>
   </tbody></table></div>
   <details class="out" open><summary>What you should see</summary><pre>arn:aws:iam::123456789012:role/ecom-github-deploy-dev
 ecom-landing-dev-58317</pre></details>
-  <div class="box warn"><p>The first line is <b>empty</b>? Then <code>github_repo</code> in <code>terraform.tfvars</code> was left empty and Terraform skipped the GitHub part. Set it (Step 5.1), run the <code>eval</code> line (Step 5.2) and <code>terraform apply</code> again.</p></div>
+  <div class="box warn"><p>The first line is <b>empty</b>? Then <code>github_repo</code> in <code>terraform.tfvars</code> was left empty and Terraform skipped the GitHub part. Set it (Step 5.1), run <code>tf apply</code> again.</p></div>
   <div class="lbl">Option B: find the same values in the AWS console</div>
   <ol>
     <li>AWS console → <b>IAM</b> → <b>Roles</b>. Type <code>ecom-github-deploy</code> in the search box.</li>
@@ -934,8 +945,9 @@ python tools/reset_dev.py --catalog ecom_dev --bucket ecom-landing-dev-58317</pr
 <div class="scroll"><table class="stack"><thead><tr><th>You see</th><th>Why</th><th>Fix</th></tr></thead><tbody>
   <tr><td><code>git commit</code>: "Please tell me who you are"</td><td>Git does not know your name yet.</td><td>Run the two <code>git config</code> lines from Step 2.3.</td></tr>
   <tr><td><code>aws: command not found</code></td><td>Git Bash was open before the install.</td><td>Close and reopen Git Bash; else restart Windows.</td></tr>
-  <tr><td>Terraform: <code>No valid credential sources found</code></td><td>Terraform does not see the <code>aws login</code> session.</td><td>Run the <code>eval</code> line from Step 5.2, then the terraform command again.</td></tr>
-  <tr><td>Terraform: <code>ExpiredToken</code></td><td>The AWS login expired.</td><td><code>aws login --region ap-southeast-2</code>, then the <code>eval</code> line, then try again.</td></tr>
+  <tr><td>Terraform: <code>No valid credential sources found</code></td><td>Terraform does not see the <code>aws login</code> session.</td><td>Use <code>tf</code> instead of <code>terraform</code> (Step 5.2).</td></tr>
+  <tr><td>Any <code>aws</code> command: "Credentials were refreshed, but the refreshed credentials are still expired"</td><td>Old copied credentials are stuck in this terminal window (from running the <code>eval</code> line by itself).</td><td>Run <code>unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_CREDENTIAL_EXPIRATION</code> (or open a new window), then the command again. Use <code>tf</code> for Terraform.</td></tr>
+  <tr><td>Terraform: <code>ExpiredToken</code></td><td>The AWS login expired.</td><td><code>aws login --region ap-southeast-2</code>, then the <code>tf</code> command again.</td></tr>
   <tr><td>Terraform: bucket <code>already exists</code></td><td>Someone in the world has that name.</td><td>Change <code>bucket_suffix</code> and run <code>terraform apply</code> again.</td></tr>
   <tr><td>Terraform: external location 403 or "not configured correctly"</td><td>IAM not ready yet, or an Organization policy blocks Databricks.</td><td>Wait 1 to 2 minutes and apply again. In a company or college account, ask its admin, or use a personal account.</td></tr>
   <tr><td>Terraform: <code>EntityAlreadyExists</code> … <code>token.actions.githubusercontent.com</code></td><td>The AWS account already trusts GitHub.</td><td>Set <code>github_oidc_provider_exists = true</code> in terraform.tfvars and run <code>terraform apply</code> again (Step 5.1).</td></tr>
@@ -963,8 +975,7 @@ python tools/reset_dev.py --catalog ecom_dev --bucket ecom-landing-dev-58317</pr
   <div class="cmd"><pre>cd ~/aws-ecommerce-data-pipeline
 databricks bundle destroy -t dev --var landing_root=s3://ecom-landing-dev-58317
 cd infra/terraform
-eval "$(aws configure export-credentials --format env)"
-terraform destroy</pre></div>
+tf destroy</pre></div>
   <p>Type <b>yes</b> when asked.</p>
   <div class="box warn"><p><code>terraform destroy</code> deletes all data in the bucket and the catalog for good.</p></div>
 </div>
